@@ -1,3 +1,4 @@
+import { logoutUser } from '../services/authService'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -26,6 +27,7 @@ import {
   X,
 } from 'lucide-react'
 import './UserDashboard.css'
+import { useAuth } from '../context/AuthContext'
 
 // Initial mock complaints data
 const INITIAL_COMPLAINTS = [
@@ -175,7 +177,18 @@ const INITIAL_NOTIFICATIONS = [
 ]
 
 function UserDashboard() {
-  const [activeNav, setActiveNav] = useState('Dashboard')
+  const { user } = useAuth()
+  const displayName = user?.fullName?.trim() || 'there'
+  const firstName = displayName === 'there' ? 'there' : displayName.split(' ')[0]
+  const userInitials =
+    displayName === 'there'
+      ? '?'
+      : displayName
+          .split(' ')
+          .map((part) => part[0])
+          .join('')
+          .slice(0, 2)
+          .toUpperCase()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
@@ -306,19 +319,14 @@ function UserDashboard() {
         </div>
 
         <nav className="sidebar-nav">
-          <button
-            type="button"
-            className={`sidebar-nav__item ${
-              activeNav === 'Dashboard' ? 'sidebar-nav__item--active' : ''
-            }`}
-            onClick={() => {
-              setActiveNav('Dashboard')
-              setSidebarOpen(false)
-            }}
+          <Link
+            to="/user/dashboard"
+            className="sidebar-nav__item sidebar-nav__item--active"
+            onClick={() => setSidebarOpen(false)}
           >
             <LayoutDashboard size={18} />
             <span>Dashboard</span>
-          </button>
+          </Link>
 
           <Link
             to="/user/submit-complaint"
@@ -352,9 +360,7 @@ function UserDashboard() {
 
           <Link
             to="/user/feedback"
-            className={`sidebar-nav__item ${
-              activeNav === 'Feedback' ? 'sidebar-nav__item--active' : ''
-            }`}
+            className="sidebar-nav__item"
             onClick={() => setSidebarOpen(false)}
           >
             <MessageSquare size={18} />
@@ -374,16 +380,14 @@ function UserDashboard() {
 
           <Link
             to="/user/settings"
-            className={`sidebar-nav__item ${
-              activeNav === 'Settings' ? 'sidebar-nav__item--active' : ''
-            }`}
+            className="sidebar-nav__item"
             onClick={() => setSidebarOpen(false)}
           >
             <Settings size={18} />
             <span>Settings</span>
           </Link>
 
-          <Link to="/login" className="sidebar-nav__item" onClick={() => setSidebarOpen(false)}>
+          <Link to="/login" className="sidebar-nav__item" onClick={() => { logoutUser(); setSidebarOpen(false) }}>
             <LogOut size={18} />
             <span>Logout</span>
           </Link>
@@ -391,12 +395,10 @@ function UserDashboard() {
 
         <div className="sidebar-footer">
           <div className="sidebar-user">
-            <div className="sidebar-avatar" aria-hidden="true">
-              AM
-            </div>
+            <div className="sidebar-avatar" aria-hidden="true">{userInitials}</div>
             <div className="sidebar-user__info">
-              <span className="sidebar-user__name">Alex Morgan</span>
-              <span className="sidebar-user__role">Student • CS Dept</span>
+              <span className="sidebar-user__name">{displayName}</span>
+              <span className="sidebar-user__role">{user?.department ? `Student • ${user.department}` : 'Student'}</span>
             </div>
           </div>
         </div>
@@ -418,7 +420,7 @@ function UserDashboard() {
               <Menu size={20} />
             </button>
             <div className="header-greeting">
-              <h1>Welcome back, Alex 👋</h1>
+              <h1>Welcome back, {firstName} 👋</h1>
               <p>Here&apos;s what&apos;s happening with your campus complaints today.</p>
             </div>
           </div>
@@ -497,8 +499,8 @@ function UserDashboard() {
                   aria-label="Toggle profile menu"
                   aria-expanded={profileDropdownOpen}
                 >
-                  <div className="profile-avatar">AM</div>
-                  <span className="profile-name">Alex Morgan</span>
+                  <div className="profile-avatar">{userInitials}</div>
+                  <span className="profile-name">{displayName}</span>
                   <ChevronDown
                     size={15}
                     className={`profile-dropdown-arrow ${
@@ -510,8 +512,8 @@ function UserDashboard() {
                 {profileDropdownOpen && (
                   <div className="profile-dropdown" role="menu">
                     <div className="profile-dropdown__header">
-                      <p className="profile-dropdown__name">Alex Morgan</p>
-                      <p className="profile-dropdown__email">alex.morgan@campus.edu</p>
+                      <p className="profile-dropdown__name">{displayName}</p>
+                      <p className="profile-dropdown__email">{user?.email || ''}</p>
                     </div>
                     <Link
                       to="/user/profile"
@@ -521,17 +523,14 @@ function UserDashboard() {
                       <User size={15} />
                       <span>My Profile</span>
                     </Link>
-                    <button
-                      type="button"
+                    <Link
+                      to="/user/settings"
                       className="profile-dropdown__item"
-                      onClick={() => {
-                        setToastMessage('Account settings opened.')
-                        setProfileDropdownOpen(false)
-                      }}
+                      onClick={() => setProfileDropdownOpen(false)}
                     >
                       <Settings size={15} />
                       <span>Settings</span>
-                    </button>
+                    </Link>
                     <button
                       type="button"
                       className="profile-dropdown__item"
@@ -546,7 +545,7 @@ function UserDashboard() {
                     <Link
                       to="/login"
                       className="profile-dropdown__item profile-dropdown__item--danger"
-                      onClick={() => setProfileDropdownOpen(false)}
+                      onClick={() => { logoutUser(); setProfileDropdownOpen(false) }}
                     >
                       <LogOut size={15} />
                       <span>Sign Out</span>

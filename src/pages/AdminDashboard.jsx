@@ -1,3 +1,4 @@
+import { logoutUser } from '../services/authService'
 import { useState, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -29,6 +30,7 @@ import {
   X,
 } from 'lucide-react'
 import './AdminDashboard.css'
+import { useAuth } from '../context/AuthContext'
 
 // Initial Admin Complaints Data
 const INITIAL_ADMIN_COMPLAINTS = [
@@ -200,9 +202,20 @@ const INITIAL_SYSTEM_ACTIVITY = [
 ]
 
 function AdminDashboard() {
+  const { user } = useAuth()
+  const displayName = user?.fullName?.trim() || 'there'
+  const firstName = displayName === 'there' ? 'there' : displayName.split(' ')[0]
+  const userInitials =
+    displayName === 'there'
+      ? '?'
+      : displayName
+          .split(' ')
+          .map((part) => part[0])
+          .join('')
+          .slice(0, 2)
+          .toUpperCase()
   // Navigation & responsive state
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [activeNav, setActiveNav] = useState('Dashboard')
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false)
 
   // Filters & search state
@@ -265,17 +278,6 @@ function AdminDashboard() {
       text: `Technician ${techObj.name} successfully dispatched to ticket ${selectedTicket.id}!`,
     })
     setTimeout(() => setToastMessage(null), 4000)
-  }
-
-  // Toast trigger for upcoming admin modules
-  const handleNavClick = (moduleName) => {
-    setActiveNav(moduleName)
-    setSidebarOpen(false)
-    setToastMessage({
-      type: 'info',
-      text: `${moduleName} operations module is active. Showing campus system records.`,
-    })
-    setTimeout(() => setToastMessage(null), 3000)
   }
 
   // Quick export mock handler
@@ -355,9 +357,7 @@ function AdminDashboard() {
         <nav className="sidebar-nav">
           <Link
             to="/admin/dashboard"
-            className={`sidebar-nav__item ${
-              activeNav === 'Dashboard' ? 'sidebar-nav__item--active' : ''
-            }`}
+            className="sidebar-nav__item sidebar-nav__item--active"
             onClick={() => setSidebarOpen(false)}
           >
             <LayoutDashboard size={18} />
@@ -400,42 +400,36 @@ function AdminDashboard() {
             <span>Manage Departments</span>
           </Link>
 
-          <button
-            type="button"
-            className={`sidebar-nav__item ${
-              activeNav === 'Reports & Analytics' ? 'sidebar-nav__item--active' : ''
-            }`}
-            onClick={() => handleNavClick('Reports & Analytics')}
+          <Link
+            to="/admin/reports"
+            className="sidebar-nav__item"
+            onClick={() => setSidebarOpen(false)}
           >
             <BarChart3 size={18} />
             <span>Reports & Analytics</span>
-          </button>
+          </Link>
 
-          <button
-            type="button"
-            className={`sidebar-nav__item ${
-              activeNav === 'Manage Feedback' ? 'sidebar-nav__item--active' : ''
-            }`}
-            onClick={() => handleNavClick('Manage Feedback')}
+          <Link
+            to="/admin/feedback"
+            className="sidebar-nav__item"
+            onClick={() => setSidebarOpen(false)}
           >
             <MessageSquare size={18} />
             <span>Manage Feedback</span>
-          </button>
+          </Link>
 
           <div className="sidebar-divider" />
 
-          <button
-            type="button"
-            className={`sidebar-nav__item ${
-              activeNav === 'Settings' ? 'sidebar-nav__item--active' : ''
-            }`}
-            onClick={() => handleNavClick('Settings')}
+          <Link
+            to="/admin/settings"
+            className="sidebar-nav__item"
+            onClick={() => setSidebarOpen(false)}
           >
             <Settings size={18} />
             <span>Settings</span>
-          </button>
+          </Link>
 
-          <Link to="/login" className="sidebar-nav__item" onClick={() => setSidebarOpen(false)}>
+          <Link to="/login" className="sidebar-nav__item" onClick={() => { logoutUser(); setSidebarOpen(false) }}>
             <LogOut size={18} />
             <span>Logout</span>
           </Link>
@@ -446,12 +440,10 @@ function AdminDashboard() {
             <div
               className="sidebar-avatar"
               style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
-            >
-              AD
-            </div>
+            >{userInitials}</div>
             <div className="sidebar-user__info">
-              <span className="sidebar-user__name">Dr. Eleanor Vance</span>
-              <span className="sidebar-user__role">Facility Director • Super Admin</span>
+              <span className="sidebar-user__name">{displayName}</span>
+              <span className="sidebar-user__role">Administrator</span>
             </div>
           </div>
         </div>
@@ -474,7 +466,7 @@ function AdminDashboard() {
             </button>
             <div className="admin-greeting">
               <h1>
-                <span>Welcome, Administrator</span>
+                <span>Welcome, {firstName}</span>
                 <span className="admin-portal-badge">Live Operations</span>
               </h1>
               <p>Campus maintenance command center • System health and real-time technician dispatch.</p>
@@ -554,35 +546,29 @@ function AdminDashboard() {
               {profileDropdownOpen && (
                 <div className="profile-dropdown">
                   <div className="profile-dropdown__header">
-                    <p className="profile-dropdown__name">Dr. Eleanor Vance</p>
-                    <p className="profile-dropdown__email">admin.ops@campus-facilities.edu</p>
+                    <p className="profile-dropdown__name">{displayName}</p>
+                    <p className="profile-dropdown__email">{user?.email || ''}</p>
                   </div>
-                  <button
-                    type="button"
+                  <Link
+                    to="/admin/dashboard"
                     className="profile-dropdown__item"
-                    onClick={() => {
-                      setProfileDropdownOpen(false)
-                      handleNavClick('Dashboard')
-                    }}
+                    onClick={() => setProfileDropdownOpen(false)}
                   >
                     <LayoutDashboard size={15} />
                     <span>Admin Overview</span>
-                  </button>
-                  <button
-                    type="button"
+                  </Link>
+                  <Link
+                    to="/admin/settings"
                     className="profile-dropdown__item"
-                    onClick={() => {
-                      setProfileDropdownOpen(false)
-                      handleNavClick('Settings')
-                    }}
+                    onClick={() => setProfileDropdownOpen(false)}
                   >
                     <Settings size={15} />
                     <span>Portal Settings</span>
-                  </button>
+                  </Link>
                   <Link
                     to="/login"
                     className="profile-dropdown__item profile-dropdown__item--danger"
-                    onClick={() => setProfileDropdownOpen(false)}
+                    onClick={() => { logoutUser(); setProfileDropdownOpen(false) }}
                   >
                     <LogOut size={15} />
                     <span>Sign Out</span>
@@ -729,10 +715,9 @@ function AdminDashboard() {
               </div>
             </button>
 
-            <button
-              type="button"
+            <Link
+              to="/admin/users"
               className="quick-action-tile"
-              onClick={() => handleNavClick('Manage Users')}
             >
               <div className="quick-action-icon">
                 <Users size={20} />
@@ -741,12 +726,11 @@ function AdminDashboard() {
                 <span className="quick-action-title">Manage Users</span>
                 <span className="quick-action-sub">Student & staff directory</span>
               </div>
-            </button>
+            </Link>
 
-            <button
-              type="button"
+            <Link
+              to="/admin/technicians"
               className="quick-action-tile"
-              onClick={() => handleNavClick('Manage Technicians')}
             >
               <div className="quick-action-icon">
                 <HardHat size={20} />
@@ -755,7 +739,7 @@ function AdminDashboard() {
                 <span className="quick-action-title">Technician Roster</span>
                 <span className="quick-action-sub">View on-duty work orders</span>
               </div>
-            </button>
+            </Link>
 
             <button
               type="button"

@@ -1,5 +1,7 @@
+import { logoutUser } from '../services/authService'
 import { useState, useRef } from 'react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
 import {
   AlertCircle,
   Bell,
@@ -32,19 +34,6 @@ import {
 } from 'lucide-react'
 import './UserProfile.css'
 
-// Default mock student user profile data
-const DEFAULT_USER_PROFILE = {
-  fullName: 'Alex Morgan',
-  email: 'alex.morgan@campus.edu',
-  studentId: 'STU-2024-8842',
-  department: 'Computer Science & IT',
-  phoneNumber: '+1 (555) 482-9013',
-  accountCreatedDate: 'September 15, 2024',
-  role: 'Student / User',
-  residence: 'Hostel Block A, Room 204',
-  emergencyContact: '+1 (555) 309-8812 (Guardian)',
-}
-
 const DEPARTMENTS = [
   'Computer Science & IT',
   'Civil Facilities & Engineering',
@@ -57,14 +46,47 @@ const DEPARTMENTS = [
 ]
 
 function UserProfile() {
+  const { user } = useAuth()
+  
   // Navigation & responsive state
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false)
 
   // Profile data & edit mode state
-  const [userProfile, setUserProfile] = useState(DEFAULT_USER_PROFILE)
+  const [userProfile, _setUserProfile] = useState(() => {
+    if (!user) return null
+    
+    // Convert backend user data to frontend profile structure
+    return {
+      fullName: user.fullName || '',
+      email: user.email || '',
+      studentId: user.studentStaffId || '',
+      department: user.department || '',
+      phoneNumber: user.phone || '',
+      accountCreatedDate: user.createdAt ? new Date(user.createdAt).toLocaleDateString('en-US', { 
+        year: 'numeric', 
+        month: 'long', 
+        day: 'numeric' 
+      }) : 'N/A',
+      role: user.role ? user.role.charAt(0).toUpperCase() + user.role.slice(1) : 'User',
+      residence: 'Hostel Block A, Room 204', // Note: This field doesn't exist in backend model
+      emergencyContact: '+1 (555) 309-8812 (Guardian)', // Note: This field doesn't exist in backend model
+    }
+  })
   const [editMode, setEditMode] = useState(false)
-  const [formData, setFormData] = useState({ ...DEFAULT_USER_PROFILE })
+  const [formData, setFormData] = useState(() => {
+    if (!user) return {}
+    
+    return {
+      fullName: user.fullName || '',
+      email: user.email || '',
+      studentId: user.studentStaffId || '',
+      department: user.department || '',
+      phoneNumber: user.phone || '',
+      residence: 'Hostel Block A, Room 204',
+      emergencyContact: '+1 (555) 309-8812 (Guardian)',
+    }
+  })
   const [errors, setErrors] = useState({})
   const [isSaving, setIsSaving] = useState(false)
   const [toastMessage, setToastMessage] = useState(null)
@@ -73,6 +95,32 @@ function UserProfile() {
   // Profile avatar state
   const [avatarImage, setAvatarImage] = useState(null)
   const fileInputRef = useRef(null)
+
+  // Show loading or redirect if user not authenticated
+  if (!user) {
+    return (
+      <div className="profile-layout">
+        <div className="profile-main" style={{ padding: '2rem' }}>
+          <h2>Authentication Required</h2>
+          <p>Please log in to view your profile.</p>
+          <Link to="/login" className="btn-save-profile" style={{ marginTop: '1rem' }}>
+            Go to Login
+          </Link>
+        </div>
+      </div>
+    )
+  }
+
+  if (!userProfile) {
+    return (
+      <div className="profile-layout">
+        <div className="profile-main" style={{ padding: '2rem', textAlign: 'center' }}>
+          <Loader2 size={24} className="animate-spin" />
+          <p style={{ marginTop: '1rem' }}>Loading user profile...</p>
+        </div>
+      </div>
+    )
+  }
 
   // Form field change handler
   const handleInputChange = (field, value) => {
@@ -140,7 +188,7 @@ function UserProfile() {
     setEditMode(false)
   }
 
-  // Save changes handler
+  // Save changes handler - shows API required message
   const handleSaveChanges = (e) => {
     e.preventDefault()
     const validationErrors = validateForm()
@@ -155,14 +203,12 @@ function UserProfile() {
 
     setIsSaving(true)
 
-    // Simulate mock save latency
+    // Show API required message instead of fake save
     setTimeout(() => {
-      setUserProfile({ ...formData })
       setIsSaving(false)
-      setEditMode(false)
       setToastMessage({
-        type: 'success',
-        text: 'Profile details updated successfully! Your account information has been saved.',
+        type: 'info',
+        text: 'Profile update API not available. Real user profile updates require backend implementation.',
       })
     }, 600)
   }
@@ -328,7 +374,7 @@ function UserProfile() {
             <span>Settings</span>
           </Link>
 
-          <Link to="/login" className="sidebar-nav__item" onClick={() => setSidebarOpen(false)}>
+          <Link to="/login" className="sidebar-nav__item" onClick={() => { logoutUser(); setSidebarOpen(false) }}>
             <LogOut size={18} />
             <span>Logout</span>
           </Link>
@@ -434,7 +480,7 @@ function UserProfile() {
                     <Link
                       to="/login"
                       className="profile-dropdown__item profile-dropdown__item--danger"
-                      onClick={() => setProfileDropdownOpen(false)}
+                      onClick={() => { logoutUser(); setProfileDropdownOpen(false) }}
                     >
                       <LogOut size={15} />
                       <span>Sign Out</span>
@@ -638,8 +684,8 @@ function UserProfile() {
                   <span>Personal & Academic Information</span>
                 </h3>
                 {editMode ? (
-                  <span style={{ fontSize: '0.8rem', color: '#2563eb', fontWeight: 600 }}>
-                    Editing Mode Active
+                  <span style={{ fontSize: '0.8rem', color: '#dc2626', fontWeight: 600 }}>
+                    Edit Mode (Demo - No Backend API)
                   </span>
                 ) : (
                   <span style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>
@@ -734,9 +780,29 @@ function UserProfile() {
                   </div>
                 ) : (
                   /* ==========================================================
-                     Interactive Editable Form Mode
+                     Interactive Editable Form Mode with API Requirement Notice
                      ========================================================== */
-                  <form onSubmit={handleSaveChanges} className="profile-edit-form" noValidate>
+                  <>
+                    <div className="api-notice-card">
+                      <div className="api-notice-icon">
+                        <AlertCircle size={20} />
+                      </div>
+                      <div className="api-notice-content">
+                        <h4>Backend API Required</h4>
+                        <p>
+                          Profile editing is currently in demo mode. Real profile updates require a 
+                          backend API endpoint that would send PUT/PATCH requests to update user data.
+                        </p>
+                        <p style={{ fontSize: '0.85rem', marginTop: '0.5rem' }}>
+                          <strong>Fields that could be updated:</strong> Full Name, Phone Number, Department
+                        </p>
+                        <p style={{ fontSize: '0.85rem', marginTop: '0.5rem', color: '#dc2626' }}>
+                          Note: Campus Residence and Emergency Contact fields are not available in the backend User model.
+                        </p>
+                      </div>
+                    </div>
+
+                    <form onSubmit={handleSaveChanges} className="profile-edit-form" noValidate>
                     <div className="form-row">
                       <div className="form-group">
                         <label htmlFor="fullName" className="form-label">
@@ -919,17 +985,18 @@ function UserProfile() {
                         {isSaving ? (
                           <>
                             <Loader2 size={16} className="animate-spin" />
-                            <span>Saving Changes...</span>
+                            <span>Demo Saving...</span>
                           </>
                         ) : (
                           <>
                             <Save size={16} />
-                            <span>Save Profile</span>
+                            <span>Demo Save (API Required)</span>
                           </>
                         )}
                       </button>
                     </div>
                   </form>
+                  </>
                 )}
               </div>
             </div>
@@ -966,13 +1033,16 @@ function UserProfile() {
                 </div>
               </div>
 
-              {/* Maintenance Activity Mini Stats */}
+              {/* Maintenance Activity Mini Stats (Demo Data) */}
               <div className="profile-card">
                 <div className="profile-card__header">
                   <h4 className="profile-card__title">
                     <Sparkles size={16} style={{ color: '#0284c7' }} />
-                    <span>Maintenance Activity</span>
+                    <span>Maintenance Activity (Demo)</span>
                   </h4>
+                  <span style={{ fontSize: '0.7rem', color: '#64748b', fontStyle: 'italic' }}>
+                    Sample data - requires backend API
+                  </span>
                 </div>
                 <div className="profile-card__body">
                   <div className="stats-mini-grid">

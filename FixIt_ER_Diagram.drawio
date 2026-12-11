@@ -1,0 +1,37 @@
+<mxfile host="app.diagrams.net" type="device">
+  <diagram name="FixIt ER Diagram" id="fixit-er">
+    <mxGraphModel dx="1100" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1160" pageHeight="760" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="FixIt — ER Diagram (PostgreSQL)" style="text;html=1;fontSize=18;fontStyle=1;align=center;" vertex="1" parent="1">
+          <mxGeometry x="380" y="10" width="400" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" value="Source: backend/db/schema.sql — 4 tables. No separate tasks table: an assigned task is a complaint with assigned_technician set." style="text;html=1;fontSize=11;align=center;" vertex="1" parent="1">
+          <mxGeometry x="180" y="40" width="800" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl-users" value="&lt;b&gt;users&lt;/b&gt;&lt;hr&gt;id UUID &lt;b&gt;PK&lt;/b&gt;&lt;br&gt;full_name VARCHAR(100)&lt;br&gt;email VARCHAR(254) UNIQUE&lt;br&gt;password_hash VARCHAR(128)&lt;br&gt;role ENUM: user / admin / technician / manager&lt;br&gt;student_staff_id VARCHAR(50) UNIQUE&lt;br&gt;department VARCHAR(120)&lt;br&gt;phone VARCHAR(30)&lt;br&gt;reset_password_token VARCHAR(64)&lt;br&gt;reset_password_expires TIMESTAMPTZ&lt;br&gt;created_at TIMESTAMPTZ&lt;br&gt;updated_at TIMESTAMPTZ" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fontSize=12;spacingLeft=8;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="30" y="90" width="300" height="240" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl-complaints" value="&lt;b&gt;complaints&lt;/b&gt;&lt;hr&gt;id UUID &lt;b&gt;PK&lt;/b&gt;&lt;br&gt;title VARCHAR(150)&lt;br&gt;description TEXT&lt;br&gt;category VARCHAR(100)&lt;br&gt;location VARCHAR(200)&lt;br&gt;priority ENUM: low / medium / high / urgent&lt;br&gt;status ENUM: pending / approved / assigned /&lt;br&gt;in-progress / resolved / rejected&lt;br&gt;created_by UUID &lt;b&gt;FK -&gt; users.id&lt;/b&gt;&lt;br&gt;assigned_technician UUID &lt;b&gt;FK -&gt; users.id&lt;/b&gt; (nullable)&lt;br&gt;created_at TIMESTAMPTZ&lt;br&gt;updated_at TIMESTAMPTZ" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fontSize=12;spacingLeft=8;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="430" y="90" width="320" height="240" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl-feedback" value="&lt;b&gt;feedback&lt;/b&gt;&lt;hr&gt;id UUID &lt;b&gt;PK&lt;/b&gt;&lt;br&gt;complaint_id UUID &lt;b&gt;FK -&gt; complaints.id&lt;/b&gt; (ON DELETE CASCADE)&lt;br&gt;user_id UUID &lt;b&gt;FK -&gt; users.id&lt;/b&gt;&lt;br&gt;rating SMALLINT (1-5)&lt;br&gt;comments TEXT&lt;br&gt;suggestion TEXT&lt;br&gt;created_at TIMESTAMPTZ&lt;br&gt;updated_at TIMESTAMPTZ&lt;br&gt;UNIQUE (complaint_id, user_id)" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fontSize=12;spacingLeft=8;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="430" y="380" width="320" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl-notifications" value="&lt;b&gt;notifications&lt;/b&gt;&lt;hr&gt;id UUID &lt;b&gt;PK&lt;/b&gt;&lt;br&gt;recipient_id UUID &lt;b&gt;FK -&gt; users.id&lt;/b&gt;&lt;br&gt;type ENUM: complaint_submitted / complaint_assigned /&lt;br&gt;status_updated / feedback_received&lt;br&gt;title VARCHAR(160)&lt;br&gt;message VARCHAR(500)&lt;br&gt;related_complaint_id UUID &lt;b&gt;FK -&gt; complaints.id&lt;/b&gt;&lt;br&gt;(ON DELETE SET NULL, nullable)&lt;br&gt;is_read BOOLEAN (default false)&lt;br&gt;created_at TIMESTAMPTZ&lt;br&gt;updated_at TIMESTAMPTZ" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fontSize=12;spacingLeft=8;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="830" y="90" width="300" height="240" as="geometry" />
+        </mxCell>
+        <mxCell id="note" value="&lt;b&gt;How to read it&lt;/b&gt;&lt;br&gt;1 user creates many complaints.&lt;br&gt;1 user can be assigned many complaints.&lt;br&gt;1 complaint has at most 1 feedback per user.&lt;br&gt;1 user receives many notifications." style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fontSize=12;spacingLeft=8;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="830" y="380" width="300" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="e-created" value="1 : N — creates" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;" edge="1" parent="1" source="tbl-users" target="tbl-complaints"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e-assigned" value="1 : N — assigned to" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;" edge="1" parent="1" source="tbl-users" target="tbl-complaints"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e-feedback-user" value="1 : N — gives" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;" edge="1" parent="1" source="tbl-users" target="tbl-feedback"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e-feedback-complaint" value="1 : N — receives" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;" edge="1" parent="1" source="tbl-complaints" target="tbl-feedback"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e-notify-user" value="1 : N — receives" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;" edge="1" parent="1" source="tbl-users" target="tbl-notifications"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e-notify-complaint" value="1 : N — about" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;" edge="1" parent="1" source="tbl-complaints" target="tbl-notifications"><mxGeometry relative="1" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

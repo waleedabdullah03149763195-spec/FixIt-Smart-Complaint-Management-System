@@ -1,0 +1,259 @@
+/* ==========================================================================
+   Technician Assigned Tasks Styles
+   FixIt – Smart Complaint & Maintenance Management System
+   ========================================================================== */
+
+.assigned-tasks-layout {
+  display: flex;
+  min-height: 100vh;
+  background: #f4f6fa;
+  color: var(--slate);
+  position: relative;
+}
+
+.assigned-tasks-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.assigned-tasks-content {
+  padding: 2rem;
+  max-width: 1380px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.4rem;
+}
+
+/* ==========================================================================
+   Tabs + Search & Filter Toolbar
+   ========================================================================== */
+.assigned-tabs-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.assigned-status-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.assigned-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.95rem;
+  border-radius: 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--slate);
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.assigned-tab-btn:hover {
+  background: #f1f5f9;
+  color: var(--navy);
+}
+
+.assigned-tab-btn--active {
+  background: var(--navy);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+}
+
+.assigned-tab-btn--active:hover {
+  background: var(--navy);
+  color: #ffffff;
+}
+
+.assigned-tab-count {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: var(--navy);
+}
+
+.assigned-tab-btn--active .assigned-tab-count {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+.assigned-toolbar-card {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1.1rem 1.35rem;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.02);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.assigned-toolbar-left {
+  flex: 1;
+  min-width: 240px;
+  max-width: 360px;
+}
+
+.assigned-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+/* ==========================================================================
+   Task Table & Action Controls
+   ========================================================================== */
+.assigned-table-card {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.03);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.assigned-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.btn-start-task {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.42rem 0.78rem;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: #059669;
+  color: #ffffff;
+  border: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.btn-start-task:hover {
+  background: #047857;
+  transform: translateY(-1px);
+}
+
+.status-update-select {
+  padding: 0.38rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #f8fafc;
+  color: var(--navy);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.status-update-select:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+/* ==========================================================================
+   Responsive Mobile Task Cards
+   ========================================================================== */
+.assigned-mobile-cards {
+  display: none;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1rem;
+}
+
+.assigned-mobile-card {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1.1rem;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.assigned-mobile-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.assigned-mobile-card__meta {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.45rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.assigned-mobile-card__meta strong {
+  color: var(--navy);
+  font-weight: 600;
+}
+
+.assigned-mobile-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding-top: 0.65rem;
+  border-top: 1px solid #f1f5f9;
+}
+
+/* ==========================================================================
+   Responsive Breakpoints
+   ========================================================================== */
+@media (max-width: 768px) {
+  .assigned-tasks-content {
+    padding: 1.25rem 1rem;
+  }
+
+  .assigned-toolbar-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .assigned-toolbar-left {
+    max-width: 100%;
+  }
+
+  .assigned-toolbar-right {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .assigned-desktop-table {
+    display: none;
+  }
+
+  .assigned-mobile-cards {
+    display: flex;
+  }
+}

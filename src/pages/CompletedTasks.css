@@ -1,0 +1,279 @@
+/* ==========================================================================
+   Technician Completed Tasks Styles
+   FixIt – Smart Complaint & Maintenance Management System
+   ========================================================================== */
+
+.completed-tasks-layout {
+  display: flex;
+  min-height: 100vh;
+  background: #f4f6fa;
+  color: var(--slate);
+  position: relative;
+}
+
+.completed-tasks-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.completed-tasks-content {
+  padding: 2rem;
+  max-width: 1380px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+/* ==========================================================================
+   Completion Statistics Cards
+   ========================================================================== */
+.completed-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.15rem;
+}
+
+.completed-stat-card {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.25rem 1.4rem;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.75rem;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.completed-stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06);
+}
+
+.completed-stat-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.completed-stat-label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin-bottom: 0.25rem;
+}
+
+.completed-stat-val {
+  font-family: var(--font-display);
+  font-size: 1.85rem;
+  font-weight: 800;
+  color: var(--navy);
+  line-height: 1.1;
+}
+
+.completed-stat-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.completed-stat-foot {
+  font-size: 0.77rem;
+  color: var(--muted);
+  padding-top: 0.55rem;
+  border-top: 1px solid #f1f5f9;
+}
+
+/* ==========================================================================
+   Toolbar, Table & Resolution Summary Cells
+   ========================================================================== */
+.completed-toolbar-card {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1.15rem 1.4rem;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.02);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.completed-toolbar-left {
+  flex: 1;
+  min-width: 240px;
+  max-width: 380px;
+}
+
+.completed-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+}
+
+.completed-table-card {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.03);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.resolution-summary-snippet {
+  max-width: 270px;
+  font-size: 0.82rem;
+  color: var(--slate);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.remarks-pill-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  margin-top: 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #047857;
+  background: #ecfdf5;
+  padding: 0.14rem 0.48rem;
+  border-radius: 6px;
+}
+
+/* ==========================================================================
+   Mobile Cards View
+   ========================================================================== */
+.completed-mobile-cards {
+  display: none;
+  flex-direction: column;
+  gap: 0.95rem;
+  padding: 1rem;
+}
+
+.completed-mobile-card {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1.1rem;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.completed-mobile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.completed-mobile-meta {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.45rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.completed-mobile-meta strong {
+  color: var(--navy);
+  font-weight: 600;
+}
+
+.completed-mobile-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid #f1f5f9;
+}
+
+/* ==========================================================================
+   Resolution Notes & Remarks Blocks in Modal
+   ========================================================================== */
+.resolution-notes-card {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-left: 4px solid #10b981;
+  border-radius: 12px;
+  padding: 0.95rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.resolution-notes-label {
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #065f46;
+}
+
+.resolution-notes-body {
+  font-size: 0.89rem;
+  line-height: 1.55;
+  color: #064e3b;
+}
+
+/* ==========================================================================
+   Responsive Adjustments
+   ========================================================================== */
+@media (max-width: 1100px) {
+  .completed-stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .completed-tasks-content {
+    padding: 1.25rem 1rem;
+  }
+
+  .completed-stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .completed-toolbar-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .completed-toolbar-left {
+    max-width: 100%;
+  }
+
+  .completed-toolbar-right {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .completed-desktop-table {
+    display: none;
+  }
+
+  .completed-mobile-cards {
+    display: flex;
+  }
+}

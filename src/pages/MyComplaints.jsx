@@ -1,4 +1,5 @@
-import { useState, useMemo } from 'react'
+import { logoutUser } from '../services/authService'
+import { useState, useMemo, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Bell,
@@ -25,196 +26,14 @@ import {
   Wrench,
   X,
   XCircle,
+  Loader2,
+  AlertCircle,
 } from 'lucide-react'
+import { getMyComplaints, normalizeComplaintForUI } from '../services/complaintService'
 import './MyComplaints.css'
+import { useAuth } from '../context/AuthContext'
 
-// Comprehensive mock complaints dataset with all required statuses
-const MOCK_COMPLAINTS = [
-  {
-    id: 'CMP-1052',
-    title: 'Severe Water Pipe Burst in 2nd Floor Corridor',
-    department: 'Civil Facilities',
-    location: 'Hostel Block B, West Wing',
-    date: '2026-11-22',
-    displayDate: 'Nov 22, 2026',
-    priority: 'Urgent',
-    status: 'Pending',
-    technician: 'Awaiting Dispatch',
-    category: 'Plumbing & Water',
-    description:
-      'Main overhead line connection broke and water is leaking rapidly into the walkway, posing an imminent slipping and electrical hazard.',
-    timelineStep: 1,
-  },
-  {
-    id: 'CMP-1048',
-    title: 'Faulty AC in Computer Lab 3',
-    department: 'Computer Science & IT',
-    location: 'Science Block C, Room 302',
-    date: '2026-11-21',
-    displayDate: 'Nov 21, 2026',
-    priority: 'High',
-    status: 'In Progress',
-    technician: 'Mike Vance (HVAC Tech)',
-    category: 'HVAC & Air Conditioning',
-    description:
-      'The split AC unit is making a loud buzzing noise and not cooling. Ambient temperature in the lab is exceeding 30°C during practical sessions.',
-    timelineStep: 3,
-  },
-  {
-    id: 'CMP-1046',
-    title: 'Broken Window Latch in Lecture Hall 4B',
-    department: 'Civil Facilities',
-    location: 'Academic Complex, 4th Floor',
-    date: '2026-11-20',
-    displayDate: 'Nov 20, 2026',
-    priority: 'Medium',
-    status: 'Pending',
-    technician: 'Assigned to Carpentry Team',
-    category: 'Furniture & Carpentry',
-    description:
-      'Window frame latch is broken, causing wind noise and rain to blow directly inside during storm conditions.',
-    timelineStep: 2,
-  },
-  {
-    id: 'CMP-1042',
-    title: 'Broken Projector in Seminar Hall 102',
-    department: 'Computer Science & IT',
-    location: 'Academic Complex, Ground Floor',
-    date: '2026-11-19',
-    displayDate: 'Nov 19, 2026',
-    priority: 'Medium',
-    status: 'Resolved',
-    technician: 'David Cole (AV Support)',
-    category: 'IT & Audio-Visual',
-    description:
-      'HDMI port on the podium was damaged and flickering red color. Replaced HDMI transmitter module and tested presentation display.',
-    timelineStep: 4,
-  },
-  {
-    id: 'CMP-1040',
-    title: 'Elevator Emergency Call Button Unresponsive',
-    department: 'Hostel & Residential',
-    location: 'Hostel Tower A, Lift 2',
-    date: '2026-11-18',
-    displayDate: 'Nov 18, 2026',
-    priority: 'Urgent',
-    status: 'In Progress',
-    technician: 'Schindler OEM Service Crew',
-    category: 'Elevators & Campus Mobility',
-    description:
-      'Intercom call button inside Lift 2 does not ring the security guard cabin. Technicians dispatched for circuit testing.',
-    timelineStep: 3,
-  },
-  {
-    id: 'CMP-1039',
-    title: 'Flickering LED Lights in Central Library Hall',
-    department: 'Central Library',
-    location: 'Central Library, 1st Floor Study Area',
-    date: '2026-11-17',
-    displayDate: 'Nov 17, 2026',
-    priority: 'Low',
-    status: 'Resolved',
-    technician: 'Sarah Jenkins (Electrician)',
-    category: 'Electrical & Power',
-    description:
-      'Two ceiling LED panels were flickering intermittently. Ballast and wiring connectors were replaced.',
-    timelineStep: 4,
-  },
-  {
-    id: 'CMP-1037',
-    title: 'Request to install private mini-fridge in dorm',
-    department: 'Hostel & Residential',
-    location: 'Hostel Block A, Room 314',
-    date: '2026-11-16',
-    displayDate: 'Nov 16, 2026',
-    priority: 'Low',
-    status: 'Rejected',
-    technician: 'Campus Housing Authority',
-    category: 'Electrical & Power',
-    rejectionReason:
-      'Campus housing safety regulations strictly prohibit personal high-wattage refrigeration appliances in non-suite residential rooms.',
-    description:
-      'Resident requested personal electrical wiring installation for a private refrigerator.',
-    timelineStep: 1,
-  },
-  {
-    id: 'CMP-1035',
-    title: 'Damaged Chair & Desk Set in Room 104',
-    department: 'Campus Administration',
-    location: 'Lecture Hall Complex, Room 104',
-    date: '2026-11-15',
-    displayDate: 'Nov 15, 2026',
-    priority: 'Low',
-    status: 'Pending',
-    technician: 'Queued for Furniture Repair',
-    category: 'Furniture & Carpentry',
-    description:
-      'Row 4 desk hinge is cracked and loose, needs carpentry tightening or seat replacement.',
-    timelineStep: 1,
-  },
-  {
-    id: 'CMP-1032',
-    title: 'Power Socket Sparking in Chemistry Lab',
-    department: 'Science Laboratories',
-    location: 'Chemistry Block, Organic Lab 2',
-    date: '2026-11-13',
-    displayDate: 'Nov 13, 2026',
-    priority: 'Urgent',
-    status: 'Resolved',
-    technician: 'Robert Chen (Senior Electrician)',
-    category: 'Electrical & Power',
-    description:
-      'Bench 4 socket threw sparks when centrifuge was plugged in. Replaced faulty 16A socket and inspected local breaker.',
-    timelineStep: 4,
-  },
-  {
-    id: 'CMP-1029',
-    title: 'Request to repaint dorm room walls with custom design',
-    department: 'Hostel & Residential',
-    location: 'Hostel Block B, Room 112',
-    date: '2026-11-11',
-    displayDate: 'Nov 11, 2026',
-    priority: 'Low',
-    status: 'Rejected',
-    technician: 'Hostel Warden Office',
-    category: 'Civil & Structural',
-    rejectionReason:
-      'Custom wall repainting is prohibited. Structural and aesthetic modifications are managed exclusively during annual summer maintenance cycles.',
-    description:
-      'Student submitted a request for personal painter access to paint bedroom walls with dark gray paint.',
-    timelineStep: 1,
-  },
-  {
-    id: 'CMP-1028',
-    title: 'Door Lock Jammed in Room 204',
-    department: 'Hostel & Residential',
-    location: 'Hostel Block A, 2nd Floor',
-    date: '2026-11-10',
-    displayDate: 'Nov 10, 2026',
-    priority: 'Medium',
-    status: 'Resolved',
-    technician: 'Arthur Pendelton (Locksmith)',
-    category: 'Furniture & Carpentry',
-    description:
-      'Cylinder lock was seized and key was stuck. Replaced cylinder mechanism and tested with 2 master keys.',
-    timelineStep: 4,
-  },
-  {
-    id: 'CMP-1025',
-    title: 'Wi-Fi Access Point Frequent Disconnections',
-    department: 'Computer Science & IT',
-    location: 'Central Library, 3rd Floor Silent Zone',
-    date: '2026-11-08',
-    displayDate: 'Nov 08, 2026',
-    priority: 'High',
-    status: 'In Progress',
-    technician: 'Network Infrastructure Team',
-    category: 'IT & Audio-Visual',
-    description:
-      'Cisco AP is dropping DHCP leases every 15 minutes under heavy student load. Firmware update and channel rebalancing in progress.',
-    timelineStep: 3,
-  },
-]
+
 
 const DEPARTMENTS = [
   'All Departments',
@@ -232,6 +51,17 @@ const PRIORITIES = ['All Priorities', 'Low', 'Medium', 'High', 'Urgent']
 const ITEMS_PER_PAGE = 5
 
 function MyComplaints() {
+  const { user } = useAuth()
+  const displayName = user?.fullName?.trim() || 'there'
+  const userInitials =
+    displayName === 'there'
+      ? '?'
+      : displayName
+          .split(' ')
+          .map((part) => part[0])
+          .join('')
+          .slice(0, 2)
+          .toUpperCase()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
@@ -248,6 +78,11 @@ function MyComplaints() {
     },
   ])
 
+  // Complaint data states
+  const [complaints, setComplaints] = useState([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState(null)
+
   // Filter & Search states
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('All Statuses')
@@ -256,9 +91,30 @@ function MyComplaints() {
   const [sortBy, setSortBy] = useState('date-desc') // 'date-desc', 'date-asc'
   const [currentPage, setCurrentPage] = useState(1)
 
+  // Fetch complaints on component mount
+  useEffect(() => {
+    const fetchComplaints = async () => {
+      setIsLoading(true)
+      setError(null)
+      try {
+        const response = await getMyComplaints()
+        const complaintsList = Array.isArray(response?.complaints) ? response.complaints : []
+        const normalizedComplaints = complaintsList.map(normalizeComplaintForUI).filter(Boolean)
+        setComplaints(normalizedComplaints)
+      } catch (err) {
+        setError(err.message || 'Failed to load complaints. Please try again.')
+        setComplaints([])
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
+    fetchComplaints()
+  }, [])
+
   // Filter and sort complaints
   const filteredComplaints = useMemo(() => {
-    return MOCK_COMPLAINTS.filter((item) => {
+    return complaints.filter((item) => {
       // Search by title or ID
       const query = searchQuery.trim().toLowerCase()
       const matchesSearch =
@@ -267,29 +123,36 @@ function MyComplaints() {
         item.id.toLowerCase().includes(query) ||
         item.location.toLowerCase().includes(query)
 
-      // Status
-      const matchesStatus =
-        statusFilter === 'All Statuses' ||
-        item.status.toLowerCase() === statusFilter.toLowerCase()
+      // Status - map backend status to UI status
+      const itemStatus = item.status.toLowerCase()
+      let matchesStatus = true
+      if (statusFilter !== 'All Statuses') {
+        const filterStatus = statusFilter.toLowerCase()
+        if (filterStatus === 'pending') matchesStatus = itemStatus === 'pending'
+        else if (filterStatus === 'in progress') matchesStatus = itemStatus.includes('progress') || itemStatus === 'in-progress' || itemStatus === 'assigned'
+        else if (filterStatus === 'resolved') matchesStatus = itemStatus === 'resolved'
+        else if (filterStatus === 'rejected') matchesStatus = itemStatus === 'rejected'
+        else matchesStatus = itemStatus === filterStatus
+      }
 
       // Priority
       const matchesPriority =
         priorityFilter === 'All Priorities' ||
         item.priority.toLowerCase() === priorityFilter.toLowerCase()
 
-      // Department
+      // Department - use department field from normalized complaint
       const matchesDept =
         deptFilter === 'All Departments' ||
-        item.department.toLowerCase() === deptFilter.toLowerCase()
+        (item.department && item.department.toLowerCase() === deptFilter.toLowerCase())
 
       return matchesSearch && matchesStatus && matchesPriority && matchesDept
     }).sort((a, b) => {
       if (sortBy === 'date-desc') {
-        return new Date(b.date) - new Date(a.date)
+        return new Date(b.date || b.createdAt) - new Date(a.date || a.createdAt)
       }
-      return new Date(a.date) - new Date(b.date)
+      return new Date(a.date || a.createdAt) - new Date(b.date || b.createdAt)
     })
-  }, [searchQuery, statusFilter, priorityFilter, deptFilter, sortBy])
+  }, [complaints, searchQuery, statusFilter, priorityFilter, deptFilter, sortBy])
 
   // Pagination calculation
   const totalPages = Math.ceil(filteredComplaints.length / ITEMS_PER_PAGE) || 1
@@ -424,7 +287,7 @@ function MyComplaints() {
             <span>Settings</span>
           </Link>
 
-          <Link to="/login" className="sidebar-nav__item" onClick={() => setSidebarOpen(false)}>
+          <Link to="/login" className="sidebar-nav__item" onClick={() => { logoutUser(); setSidebarOpen(false) }}>
             <LogOut size={18} />
             <span>Logout</span>
           </Link>
@@ -432,12 +295,10 @@ function MyComplaints() {
 
         <div className="sidebar-footer">
           <div className="sidebar-user">
-            <div className="sidebar-avatar" aria-hidden="true">
-              AM
-            </div>
+            <div className="sidebar-avatar" aria-hidden="true">{userInitials}</div>
             <div className="sidebar-user__info">
-              <span className="sidebar-user__name">Alex Morgan</span>
-              <span className="sidebar-user__role">Student • CS Dept</span>
+              <span className="sidebar-user__name">{displayName}</span>
+              <span className="sidebar-user__role">{user?.department ? `Student • ${user.department}` : 'Student'}</span>
             </div>
           </div>
         </div>
@@ -523,8 +384,8 @@ function MyComplaints() {
                   aria-label="Toggle profile menu"
                   aria-expanded={profileDropdownOpen}
                 >
-                  <div className="profile-avatar">AM</div>
-                  <span className="profile-name">Alex Morgan</span>
+                  <div className="profile-avatar">{userInitials}</div>
+                  <span className="profile-name">{displayName}</span>
                   <ChevronDown
                     size={15}
                     className={`profile-dropdown-arrow ${
@@ -536,8 +397,8 @@ function MyComplaints() {
                 {profileDropdownOpen && (
                   <div className="profile-dropdown" role="menu">
                     <div className="profile-dropdown__header">
-                      <p className="profile-dropdown__name">Alex Morgan</p>
-                      <p className="profile-dropdown__email">alex.morgan@campus.edu</p>
+                      <p className="profile-dropdown__name">{displayName}</p>
+                      <p className="profile-dropdown__email">{user?.email || ''}</p>
                     </div>
                     <Link
                       to="/user/dashboard"
@@ -566,7 +427,7 @@ function MyComplaints() {
                     <Link
                       to="/login"
                       className="profile-dropdown__item profile-dropdown__item--danger"
-                      onClick={() => setProfileDropdownOpen(false)}
+                      onClick={() => { logoutUser(); setProfileDropdownOpen(false) }}
                     >
                       <LogOut size={15} />
                       <span>Sign Out</span>
@@ -698,7 +559,7 @@ function MyComplaints() {
             <div className="filter-summary-bar">
               <span>
                 Showing <strong>{filteredComplaints.length}</strong> of{' '}
-                <strong>{MOCK_COMPLAINTS.length}</strong> complaints
+                <strong>{complaints.length}</strong> complaints
               </span>
 
               {hasActiveFilters && (
@@ -748,7 +609,37 @@ function MyComplaints() {
               Complaints List: Desktop Table & Mobile Cards
               ================================================================ */}
           <div className="complaints-table-card">
-            {filteredComplaints.length === 0 ? (
+            {isLoading ? (
+              /* Loading State */
+              <div className="complaints-empty-state">
+                <div className="empty-state-icon" aria-hidden="true">
+                  <Loader2 size={28} className="spinner" />
+                </div>
+                <h3>Loading Complaints</h3>
+                <p>
+                  Fetching your complaint history from the server...
+                </p>
+              </div>
+            ) : error ? (
+              /* Error State */
+              <div className="complaints-empty-state">
+                <div className="empty-state-icon" aria-hidden="true" style={{ color: '#ef4444' }}>
+                  <AlertCircle size={28} />
+                </div>
+                <h3>Failed to Load Complaints</h3>
+                <p>
+                  {error}
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => window.location.reload()}
+                >
+                  <RotateCcw size={15} />
+                  <span>Retry</span>
+                </button>
+              </div>
+            ) : filteredComplaints.length === 0 ? (
               /* Empty State */
               <div className="complaints-empty-state">
                 <div className="empty-state-icon" aria-hidden="true">
@@ -756,17 +647,25 @@ function MyComplaints() {
                 </div>
                 <h3>No Complaints Found</h3>
                 <p>
-                  No maintenance records match your active search terms or filter combinations.
-                  Try resetting the filters or searching with a different keyword.
+                  {complaints.length === 0
+                    ? "You haven't submitted any complaints yet. Submit your first maintenance request!"
+                    : "No maintenance records match your active search terms or filter combinations. Try resetting the filters or searching with a different keyword."}
                 </p>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={handleClearFilters}
-                >
-                  <RotateCcw size={15} />
-                  <span>Reset All Filters</span>
-                </button>
+                {complaints.length === 0 ? (
+                  <Link to="/user/submit-complaint" className="btn btn-primary">
+                    <PlusCircle size={15} />
+                    <span>Submit Your First Complaint</span>
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={handleClearFilters}
+                  >
+                    <RotateCcw size={15} />
+                    <span>Reset All Filters</span>
+                  </button>
+                )}
               </div>
             ) : (
               <>

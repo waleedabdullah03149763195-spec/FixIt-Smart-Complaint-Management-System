@@ -13,7 +13,7 @@ import {
   Send,
   Wrench,
 } from 'lucide-react'
-import { requestPasswordResetDemo } from '../services/authDemo'
+import { forgotPassword } from '../services/authService'
 import './ForgotPassword.css'
 
 const COOLDOWN_DURATION = 30 // seconds for resend cooldown
@@ -71,7 +71,7 @@ function ForgotPassword() {
 
     try {
       const cleanEmail = email.trim()
-      const result = await requestPasswordResetDemo({ email: cleanEmail })
+      const result = await forgotPassword({ email: cleanEmail })
 
       if (result.success) {
         setSubmittedEmail(cleanEmail)
@@ -79,13 +79,19 @@ function ForgotPassword() {
         setCooldown(COOLDOWN_DURATION)
         setFeedback({
           type: 'success',
-          message: 'Reset instructions have been generated.',
+          message: result.message || 'Reset instructions have been generated.',
         })
       } else {
         setError('Unable to send reset instructions. Please try again.')
       }
-    } catch {
-      setError('An unexpected error occurred. Please try again.')
+    } catch (err) {
+      if (err?.status >= 500) {
+        setError(
+          'Password reset email service is currently unavailable. Please try again later.'
+        )
+      } else {
+        setError(err?.message || 'An unexpected error occurred. Please try again.')
+      }
     } finally {
       setIsSubmitting(false)
     }
@@ -98,16 +104,19 @@ function ForgotPassword() {
     setFeedback(null)
 
     try {
-      await requestPasswordResetDemo({ email: submittedEmail })
+      await forgotPassword({ email: submittedEmail })
       setCooldown(COOLDOWN_DURATION)
       setFeedback({
         type: 'success',
         message: 'A fresh reset link has been dispatched to your email!',
       })
-    } catch {
+    } catch (err) {
       setFeedback({
         type: 'error',
-        message: 'Failed to resend the reset link. Please try again.',
+        message:
+          err?.status >= 500
+            ? 'Password reset email service is currently unavailable. Please try again later.'
+            : err?.message || 'Failed to resend the reset link. Please try again.',
       })
     } finally {
       setIsResending(false)

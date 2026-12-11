@@ -1,5 +1,7 @@
+import { logoutUser } from '../services/authService'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
 import {
   AlertCircle,
   Bell,
@@ -93,6 +95,8 @@ const CAMPUS_BUILDINGS = [
 ]
 
 function UserSettings() {
+  const { user } = useAuth()
+  
   // Navigation & UI state
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false)
@@ -118,6 +122,36 @@ function UserSettings() {
   })
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false)
 
+  // Show loading or redirect if user not authenticated
+  if (!user) {
+    return (
+      <div className="settings-layout">
+        <div className="settings-main" style={{ padding: '2rem' }}>
+          <h2>Authentication Required</h2>
+          <p>Please log in to access settings.</p>
+          <Link to="/login" className="btn-settings-save" style={{ marginTop: '1rem' }}>
+            Go to Login
+          </Link>
+        </div>
+      </div>
+    )
+  }
+
+  // Get user initials for UI
+  const getUserInitials = () => {
+    if (!user.fullName) return 'AM'
+    const parts = user.fullName.trim().split(' ')
+    if (parts.length >= 2) {
+      return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+    }
+    return (user.fullName.slice(0, 2) || 'AM').toUpperCase()
+  }
+
+  const userName = user.fullName || 'User'
+  const userEmail = user.email || ''
+  const userRole = user.role ? user.role.charAt(0).toUpperCase() + user.role.slice(1) : 'User'
+  const userDepartment = user.department || ''
+
   // Handle generic setting update
   const updateSetting = (key, value) => {
     setSettings((prev) => ({
@@ -134,17 +168,17 @@ function UserSettings() {
     }))
   }
 
-  // Save changes handler
+  // Save changes handler - shows API required message
   const handleSaveAllSettings = () => {
     setIsSaving(true)
 
-    // Simulate mock save latency
+    // Show API required message instead of fake save
     setTimeout(() => {
-      setSavedSettings({ ...settings })
       setIsSaving(false)
+      setSavedSettings({ ...settings })
       setToastMessage({
-        type: 'success',
-        text: 'All settings and preferences have been updated successfully!',
+        type: 'info',
+        text: 'Settings are in demo mode. Real settings require backend API implementation.',
       })
     }, 600)
   }
@@ -154,7 +188,7 @@ function UserSettings() {
     setSettings({ ...DEFAULT_SETTINGS })
     setToastMessage({
       type: 'info',
-      text: 'Settings restored to factory campus defaults. Click "Save Changes" to apply.',
+      text: 'Settings restored to factory campus defaults. Changes are local/demo only.',
     })
   }
 
@@ -202,6 +236,7 @@ function UserSettings() {
     setIsUpdatingPassword(true)
     setPasswordErrors({})
 
+    // Show demo message instead of fake save
     setTimeout(() => {
       setIsUpdatingPassword(false)
       setPasswordForm({
@@ -210,8 +245,8 @@ function UserSettings() {
         confirmPassword: '',
       })
       setToastMessage({
-        type: 'success',
-        text: 'Security credentials updated! Your demo password was changed successfully.',
+        type: 'info',
+        text: 'Password change is a demo feature. Real password updates require backend API.',
       })
     }, 700)
   }
@@ -330,7 +365,7 @@ function UserSettings() {
             <span>Settings</span>
           </Link>
 
-          <Link to="/login" className="sidebar-nav__item" onClick={() => setSidebarOpen(false)}>
+          <Link to="/login" className="sidebar-nav__item" onClick={() => { logoutUser(); setSidebarOpen(false) }}>
             <LogOut size={18} />
             <span>Logout</span>
           </Link>
@@ -339,11 +374,11 @@ function UserSettings() {
         <div className="sidebar-footer">
           <div className="sidebar-user">
             <div className="sidebar-avatar" aria-hidden="true">
-              AM
+              {getUserInitials()}
             </div>
             <div className="sidebar-user__info">
-              <span className="sidebar-user__name">Alex Morgan</span>
-              <span className="sidebar-user__role">Student • CS Dept</span>
+              <span className="sidebar-user__name">{userName}</span>
+              <span className="sidebar-user__role">{userRole} • {userDepartment || 'Campus'}</span>
             </div>
           </div>
         </div>
@@ -384,16 +419,16 @@ function UserSettings() {
                   onClick={() => setProfileDropdownOpen((prev) => !prev)}
                   aria-expanded={profileDropdownOpen}
                 >
-                  <div className="profile-avatar-thumb">AM</div>
-                  <span className="profile-menu-name">Alex</span>
+                  <div className="profile-avatar-thumb">{getUserInitials()}</div>
+                  <span className="profile-menu-name">{userName.split(' ')[0]}</span>
                   <ChevronDown size={14} color="#64748b" />
                 </button>
 
                 {profileDropdownOpen && (
                   <div className="profile-dropdown">
                     <div className="profile-dropdown__header">
-                      <p className="profile-dropdown__name">Alex Morgan</p>
-                      <p className="profile-dropdown__email">alex.morgan@campus.edu</p>
+                      <p className="profile-dropdown__name">{userName}</p>
+                      <p className="profile-dropdown__email">{userEmail}</p>
                     </div>
                     <Link
                       to="/user/dashboard"
@@ -430,7 +465,7 @@ function UserSettings() {
                     <Link
                       to="/login"
                       className="profile-dropdown__item profile-dropdown__item--danger"
-                      onClick={() => setProfileDropdownOpen(false)}
+                      onClick={() => { logoutUser(); setProfileDropdownOpen(false) }}
                     >
                       <LogOut size={15} />
                       <span>Sign Out</span>
@@ -1083,10 +1118,11 @@ function UserSettings() {
                 >
                   <div className="password-box-header">
                     <Lock size={16} style={{ color: 'var(--navy)' }} />
-                    <h4>Change Account Password</h4>
+                    <h4>Change Account Password (Demo)</h4>
                   </div>
                   <p className="password-box-desc">
-                    Demo security form. Update your password with validation and instant feedback.
+                    <strong>Demo security form only.</strong> Real password updates would require 
+                    a backend API endpoint with proper authentication and hashing.
                   </p>
 
                   <form onSubmit={handlePasswordSubmit} noValidate>
@@ -1250,14 +1286,14 @@ function UserSettings() {
                   <div className="logout-banner-info">
                     <span className="logout-banner-title">
                       <LogOut size={16} />
-                      Active Student Session
+                      Active User Session
                     </span>
                     <span className="logout-banner-desc">
-                      Currently logged in as Alex Morgan on Windows • Chrome Browser. Sign out to end your session.
+                      Currently logged in as {userName} on Windows • Chrome Browser. Sign out to end your session.
                     </span>
                   </div>
 
-                  <Link to="/login" className="btn-logout-confirm">
+                  <Link to="/login" onClick={logoutUser} className="btn-logout-confirm">
                     <LogOut size={15} />
                     <span>Sign Out of FixIt</span>
                   </Link>
@@ -1272,7 +1308,10 @@ function UserSettings() {
           <div className="settings-action-bar">
             <div className="settings-action-bar__left">
               <CheckCircle2 size={16} style={{ color: '#10b981' }} />
-              <span>Settings changes are applied immediately to your local demo state.</span>
+              <span>
+                <strong>Demo mode:</strong> Settings changes are applied locally only. 
+                Backend API required for real persistence.
+              </span>
             </div>
 
             <div className="settings-action-bar__right">
@@ -1306,12 +1345,12 @@ function UserSettings() {
                 {isSaving ? (
                   <>
                     <Loader2 size={16} className="animate-spin" />
-                    <span>Saving...</span>
+                    <span>Demo Saving...</span>
                   </>
                 ) : (
                   <>
                     <Save size={16} />
-                    <span>Save Changes</span>
+                    <span>Demo Save (API Required)</span>
                   </>
                 )}
               </button>

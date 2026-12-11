@@ -1,4 +1,5 @@
-import { useState, useMemo } from 'react'
+import { logoutUser } from '../services/authService'
+import { useState, useMemo, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AlertCircle,
@@ -33,137 +34,9 @@ import {
   Wrench,
   X,
 } from 'lucide-react'
+import { getAvailableTechnicians, assignTechnician, getAllComplaints, normalizeComplaintForUI } from '../services/complaintService'
 import './ManageTechnicians.css'
-
-// Initial Campus Technicians Roster
-const INITIAL_TECHNICIANS_DATA = [
-  {
-    id: 'TECH-101',
-    name: 'Mike Vance',
-    email: 'm.vance@campus-facilities.edu',
-    phone: '+1 (555) 019-3382',
-    department: 'Computer Science & IT',
-    specialization: 'HVAC & Climate Systems',
-    status: 'Busy',
-    assignedTasks: 3,
-    completedTasks: 42,
-    rating: 4.9,
-    active: true,
-  },
-  {
-    id: 'TECH-102',
-    name: 'David Cole',
-    email: 'd.cole@campus-facilities.edu',
-    phone: '+1 (555) 019-4419',
-    department: 'Computer Science & IT',
-    specialization: 'Audio-Visual & Smart Labs',
-    status: 'Available',
-    assignedTasks: 1,
-    completedTasks: 38,
-    rating: 4.8,
-    active: true,
-  },
-  {
-    id: 'TECH-103',
-    name: 'Sarah Jenkins',
-    email: 's.jenkins@campus-facilities.edu',
-    phone: '+1 (555) 019-5521',
-    department: 'Central Library',
-    specialization: 'Electrical & Power Systems',
-    status: 'Busy',
-    assignedTasks: 2,
-    completedTasks: 56,
-    rating: 5.0,
-    active: true,
-  },
-  {
-    id: 'TECH-104',
-    name: 'Arthur Pendelton',
-    email: 'a.pendelton@campus-facilities.edu',
-    phone: '+1 (555) 019-2234',
-    department: 'Hostel & Residential',
-    specialization: 'Carpentry & Locksmith',
-    status: 'Available',
-    assignedTasks: 0,
-    completedTasks: 64,
-    rating: 4.9,
-    active: true,
-  },
-  {
-    id: 'TECH-105',
-    name: 'Robert Chen',
-    email: 'r.chen@campus-facilities.edu',
-    phone: '+1 (555) 019-7718',
-    department: 'Science Laboratories',
-    specialization: 'Senior High-Voltage Electrician',
-    status: 'Available',
-    assignedTasks: 1,
-    completedTasks: 51,
-    rating: 4.7,
-    active: true,
-  },
-  {
-    id: 'TECH-106',
-    name: 'Paul Gomez',
-    email: 'p.gomez@campus-facilities.edu',
-    phone: '+1 (555) 019-8891',
-    department: 'Civil Facilities',
-    specialization: 'Plumbing & Pipe Infrastructure',
-    status: 'Busy',
-    assignedTasks: 2,
-    completedTasks: 47,
-    rating: 4.6,
-    active: true,
-  },
-  {
-    id: 'TECH-107',
-    name: 'Elena Rostova',
-    email: 'e.rostova@campus-facilities.edu',
-    phone: '+1 (555) 019-6632',
-    department: 'Civil Facilities',
-    specialization: 'Structural & Masonry Maintenance',
-    status: 'Busy',
-    assignedTasks: 3,
-    completedTasks: 29,
-    rating: 4.8,
-    active: true,
-  },
-  {
-    id: 'TECH-108',
-    name: 'Marcus Sterling',
-    email: 'm.sterling@campus-facilities.edu',
-    phone: '+1 (555) 019-3390',
-    department: 'Computer Science & IT',
-    specialization: 'Network & Fiber Telecoms',
-    status: 'Unavailable',
-    assignedTasks: 0,
-    completedTasks: 34,
-    rating: 4.5,
-    active: false,
-  },
-]
-
-// Sample Unassigned Complaints for Quick Assignment
-const UNASSIGNED_COMPLAINTS = [
-  {
-    id: 'CMP-1052',
-    title: 'Water Leakage from Ceiling in Corridor',
-    location: 'Hostel Block B, 1st Floor East Wing',
-    department: 'Civil Facilities',
-  },
-  {
-    id: 'CMP-1037',
-    title: 'Broken Door Hinge in Chemistry Prep Room',
-    location: 'Chemistry Block, Room 108',
-    department: 'Science Laboratories',
-  },
-  {
-    id: 'CMP-1018',
-    title: 'Loose Staircase Handrail Near East Gate',
-    location: 'East Campus Entrance Walkway',
-    department: 'Civil Facilities',
-  },
-]
+import { useAuth } from '../context/AuthContext'
 
 const DEPARTMENTS = [
   'All Departments',
@@ -177,13 +50,27 @@ const DEPARTMENTS = [
 const STATUSES = ['All Statuses', 'Available', 'Busy', 'Unavailable']
 
 function ManageTechnicians() {
+  const { user } = useAuth()
+  const displayName = user?.fullName?.trim() || 'there'
+  const userInitials =
+    displayName === 'there'
+      ? '?'
+      : displayName
+          .split(' ')
+          .map((part) => part[0])
+          .join('')
+          .slice(0, 2)
+          .toUpperCase()
   // Navigation & responsive state
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false)
   const [viewMode, setViewMode] = useState('cards') // 'cards' | 'table'
 
   // Master Data & Feedback
-  const [technicians, setTechnicians] = useState(INITIAL_TECHNICIANS_DATA)
+  const [technicians, setTechnicians] = useState([])
+  const [unassignedComplaints, setUnassignedComplaints] = useState([])
+  const [_isLoading, _setIsLoading] = useState(true)
+  const [_error, _setError] = useState(null)
   const [toastMessage, setToastMessage] = useState(null)
 
   // Filters & search
@@ -212,6 +99,69 @@ function ManageTechnicians() {
     status: 'Available',
   })
   const [formErrors, setFormErrors] = useState({})
+
+  // Fetch technicians data
+  useEffect(() => {
+    const fetchTechnicians = async () => {
+      _setIsLoading(true)
+      _setError(null)
+      try {
+        const response = await getAvailableTechnicians()
+        const techniciansList = Array.isArray(response?.technicians) ? response.technicians : []
+        
+        // Map backend technician data to UI format
+        const mappedTechnicians = techniciansList.map(tech => ({
+          id: tech._id || `TECH-${Math.random().toString(36).substr(2, 4)}`,
+          name: tech.fullName || 'Unknown Technician',
+          email: tech.email || '',
+          phone: 'Not provided', // Backend doesn't provide phone
+          department: tech.department || 'General',
+          specialization: 'Technician', // Default specialization
+          status: 'Available', // Default status
+          assignedTasks: 0, // Not provided by backend
+          completedTasks: 0, // Not provided by backend
+          rating: 5.0, // Default rating
+          active: true, // Default active
+        }))
+        
+        setTechnicians(mappedTechnicians)
+      } catch (err) {
+        _setError(err.message || 'Failed to load technicians. Please try again.')
+        setTechnicians([])
+      } finally {
+        _setIsLoading(false)
+      }
+    }
+
+    fetchTechnicians()
+  }, [])
+
+  // Fetch unassigned complaints
+  useEffect(() => {
+    const fetchUnassignedComplaints = async () => {
+      try {
+        const response = await getAllComplaints()
+        const complaintsList = Array.isArray(response?.complaints) ? response.complaints : []
+        
+        // Filter for unassigned complaints (no assignedTechnician)
+        const unassigned = complaintsList
+          .filter(complaint => !complaint.assignedTechnician)
+          .map(normalizeComplaintForUI)
+          .filter(Boolean)
+        
+        setUnassignedComplaints(unassigned)
+      } catch (err) {
+        console.error('Failed to load unassigned complaints:', err)
+        setToastMessage({
+          type: 'error',
+          text: 'Failed to load unassigned complaints. Please try again.',
+        })
+        setTimeout(() => setToastMessage(null), 3500)
+      }
+    }
+
+    fetchUnassignedComplaints()
+  }, [])
 
   // Stats computation
   const stats = useMemo(() => {
@@ -377,27 +327,82 @@ function ManageTechnicians() {
   // 5. Open Assign Complaint Modal
   const handleOpenAssignModal = (tech) => {
     setActiveTech(tech)
-    setSelectedComplaintId(UNASSIGNED_COMPLAINTS[0].id)
-    setAssignModalOpen(true)
+    // Set default selected complaint to the first unassigned complaint if available
+    if (unassignedComplaints.length > 0) {
+      setSelectedComplaintId(unassignedComplaints[0].id)
+      setAssignModalOpen(true)
+    } else {
+      setToastMessage({
+        type: 'error',
+        text: 'No unassigned complaints available to assign.',
+      })
+      setTimeout(() => setToastMessage(null), 3500)
+    }
   }
 
-  const handleConfirmAssignComplaint = () => {
-    if (!activeTech || !selectedComplaintId) return
+  const handleConfirmAssignComplaint = async () => {
+    if (!activeTech || !selectedComplaintId) {
+      setToastMessage({
+        type: 'error',
+        text: 'Please select a complaint to assign.',
+      })
+      setTimeout(() => setToastMessage(null), 3500)
+      return
+    }
 
-    setTechnicians((prev) =>
-      prev.map((t) =>
-        t.id === activeTech.id
-          ? { ...t, assignedTasks: t.assignedTasks + 1, status: 'Busy' }
-          : t
+    try {
+      _setIsLoading(true)
+      // Call the real API to assign technician
+      await assignTechnician(selectedComplaintId, activeTech.id)
+      
+      // Update local state for immediate UI feedback
+      setTechnicians((prev) =>
+        prev.map((t) =>
+          t.id === activeTech.id
+            ? { ...t, assignedTasks: t.assignedTasks + 1, status: 'Busy' }
+            : t
+        )
       )
-    )
 
-    setAssignModalOpen(false)
-    setToastMessage({
-      type: 'success',
-      text: `Complaint #${selectedComplaintId} assigned to ${activeTech.name}. Work order dispatched.`,
-    })
-    setTimeout(() => setToastMessage(null), 3500)
+      // Remove the assigned complaint from unassigned list
+      setUnassignedComplaints((prev) =>
+        prev.filter((complaint) => complaint.id !== selectedComplaintId)
+      )
+
+      setAssignModalOpen(false)
+      setToastMessage({
+        type: 'success',
+        text: `Complaint #${selectedComplaintId} assigned to ${activeTech.name}. Work order dispatched successfully.`,
+      })
+      setTimeout(() => setToastMessage(null), 3500)
+    } catch (err) {
+      console.error('Failed to assign technician:', err)
+      setToastMessage({
+        type: 'error',
+        text: `Failed to assign complaint: ${err.message || 'Please try again.'}`,
+      })
+      setTimeout(() => setToastMessage(null), 3500)
+    } finally {
+      _setIsLoading(false)
+    }
+  }
+
+  // Refresh unassigned complaints data
+  const _refreshUnassignedComplaints = async () => {
+    try {
+      const response = await getAllComplaints()
+      const complaintsList = Array.isArray(response?.complaints) ? response.complaints : []
+      
+      // Filter for unassigned complaints (no assignedTechnician)
+      const unassigned = complaintsList
+        .filter(complaint => !complaint.assignedTechnician)
+        .map(normalizeComplaintForUI)
+        .filter(Boolean)
+      
+      setUnassignedComplaints(unassigned)
+    } catch (err) {
+      console.error('Failed to refresh unassigned complaints:', err)
+    }
   }
 
   // 6. Delete Technician
@@ -419,7 +424,7 @@ function ManageTechnicians() {
   }
 
   // Status Badge Class
-  const getStatusBadgeClass = (status) => {
+  const _getStatusBadgeClass = (status) => {
     switch (status) {
       case 'Available':
         return 'badge-status-pill badge-status-pill--available'
@@ -513,45 +518,36 @@ function ManageTechnicians() {
             <span>Manage Departments</span>
           </Link>
 
-          <button
-            type="button"
+          <Link
+            to="/admin/reports"
             className="sidebar-nav__item"
-            onClick={() => {
-              setToastMessage({ type: 'info', text: 'Reports & analytics module is active.' })
-              setSidebarOpen(false)
-            }}
+            onClick={() => setSidebarOpen(false)}
           >
             <BarChart3 size={18} />
             <span>Reports & Analytics</span>
-          </button>
+          </Link>
 
-          <button
-            type="button"
+          <Link
+            to="/admin/feedback"
             className="sidebar-nav__item"
-            onClick={() => {
-              setToastMessage({ type: 'info', text: 'Campus feedback reviews module is active.' })
-              setSidebarOpen(false)
-            }}
+            onClick={() => setSidebarOpen(false)}
           >
             <MessageSquare size={18} />
             <span>Manage Feedback</span>
-          </button>
+          </Link>
 
           <div className="sidebar-divider" />
 
-          <button
-            type="button"
+          <Link
+            to="/admin/settings"
             className="sidebar-nav__item"
-            onClick={() => {
-              setToastMessage({ type: 'info', text: 'Admin system preferences are configured.' })
-              setSidebarOpen(false)
-            }}
+            onClick={() => setSidebarOpen(false)}
           >
             <Settings size={18} />
             <span>Settings</span>
-          </button>
+          </Link>
 
-          <Link to="/login" className="sidebar-nav__item" onClick={() => setSidebarOpen(false)}>
+          <Link to="/login" className="sidebar-nav__item" onClick={() => { logoutUser(); setSidebarOpen(false) }}>
             <LogOut size={18} />
             <span>Logout</span>
           </Link>
@@ -562,12 +558,10 @@ function ManageTechnicians() {
             <div
               className="sidebar-avatar"
               style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
-            >
-              AD
-            </div>
+            >{userInitials}</div>
             <div className="sidebar-user__info">
-              <span className="sidebar-user__name">Dr. Eleanor Vance</span>
-              <span className="sidebar-user__role">Facility Director • Super Admin</span>
+              <span className="sidebar-user__name">{displayName}</span>
+              <span className="sidebar-user__role">Administrator</span>
             </div>
           </div>
         </div>
@@ -642,8 +636,8 @@ function ManageTechnicians() {
               {profileDropdownOpen && (
                 <div className="profile-dropdown">
                   <div className="profile-dropdown__header">
-                    <p className="profile-dropdown__name">Dr. Eleanor Vance</p>
-                    <p className="profile-dropdown__email">admin.ops@campus-facilities.edu</p>
+                    <p className="profile-dropdown__name">{displayName}</p>
+                    <p className="profile-dropdown__email">{user?.email || ''}</p>
                   </div>
                   <Link
                     to="/admin/dashboard"
@@ -664,7 +658,7 @@ function ManageTechnicians() {
                   <Link
                     to="/login"
                     className="profile-dropdown__item profile-dropdown__item--danger"
-                    onClick={() => setProfileDropdownOpen(false)}
+                    onClick={() => { logoutUser(); setProfileDropdownOpen(false) }}
                   >
                     <LogOut size={15} />
                     <span>Sign Out</span>
@@ -917,7 +911,7 @@ function ManageTechnicians() {
                         </div>
                       </div>
 
-                      <span className={getStatusBadgeClass(tech.status)}>
+                      <span className={_getStatusBadgeClass(tech.status)}>
                         {tech.status}
                       </span>
                     </div>
@@ -1101,7 +1095,7 @@ function ManageTechnicians() {
                       </td>
 
                       <td>
-                        <span className={getStatusBadgeClass(tech.status)}>
+                        <span className={_getStatusBadgeClass(tech.status)}>
                           {tech.status}
                         </span>
                       </td>
@@ -1488,7 +1482,7 @@ function ManageTechnicians() {
                   </h3>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.2rem' }}>
                     <span className="tech-id-badge">{activeTech.id}</span>
-                    <span className={getStatusBadgeClass(activeTech.status)}>
+                    <span className={_getStatusBadgeClass(activeTech.status)}>
                       {activeTech.status}
                     </span>
                   </div>
@@ -1606,29 +1600,36 @@ function ManageTechnicians() {
                   Select Pending Campus Complaint
                 </label>
                 <div className="tech-select-list">
-                  {UNASSIGNED_COMPLAINTS.map((c) => (
-                    <div
-                      key={c.id}
-                      className={`tech-select-option ${
-                        selectedComplaintId === c.id ? 'tech-select-option--active' : ''
-                      }`}
-                      onClick={() => setSelectedComplaintId(c.id)}
-                      role="button"
-                      tabIndex={0}
-                    >
-                      <div>
-                        <div style={{ fontWeight: 700, color: 'var(--primary)', fontSize: '0.85rem' }}>
-                          #{c.id}
-                        </div>
-                        <div style={{ fontWeight: 600, color: 'var(--navy)', fontSize: '0.88rem' }}>
-                          {c.title}
-                        </div>
-                        <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
-                          {c.location}
+                  {unassignedComplaints.length === 0 ? (
+                    <div className="tech-select-option" style={{ textAlign: 'center', padding: '1.5rem' }}>
+                      <AlertCircle size={18} />
+                      <span style={{ marginLeft: '0.5rem', fontSize: '0.8rem' }}>No unassigned complaints available</span>
+                    </div>
+                  ) : (
+                    unassignedComplaints.map((c) => (
+                      <div
+                        key={c.id}
+                        className={`tech-select-option ${
+                          selectedComplaintId === c.id ? 'tech-select-option--active' : ''
+                        }`}
+                        onClick={() => setSelectedComplaintId(c.id)}
+                        role="button"
+                        tabIndex={0}
+                      >
+                        <div>
+                          <div style={{ fontWeight: 700, color: 'var(--primary)', fontSize: '0.85rem' }}>
+                            #{c.id}
+                          </div>
+                          <div style={{ fontWeight: 600, color: 'var(--navy)', fontSize: '0.88rem' }}>
+                            {c.title}
+                          </div>
+                          <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
+                            {c.location}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
               </div>
             </div>

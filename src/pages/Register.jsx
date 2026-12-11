@@ -17,7 +17,7 @@ import {
   User,
   Wrench,
 } from 'lucide-react'
-import { registerWithDemo } from '../services/authDemo'
+import { useAuth } from '../context/AuthContext'
 import './Register.css'
 
 const DEPARTMENTS = [
@@ -45,6 +45,7 @@ const initialValues = {
 }
 
 function Register() {
+  const { register } = useAuth()
   const [values, setValues] = useState(initialValues)
   const [errors, setErrors] = useState({})
   const [showPassword, setShowPassword] = useState(false)
@@ -149,11 +150,10 @@ function Register() {
     setFeedback(null)
 
     try {
-      // Structured demo register call (pure frontend demo - no backend / database connected)
-      const result = await registerWithDemo({
+      const result = await register({
         fullName: values.fullName.trim(),
         email: values.email.trim(),
-        studentId: values.studentId.trim(),
+        studentStaffId: values.studentId.trim(),
         department: values.department,
         phone: values.phone.trim(),
         password: values.password,
@@ -164,15 +164,22 @@ function Register() {
       } else {
         setFeedback({
           type: 'error',
-          title: 'Registration failed',
+          title: 'Registration Failed',
           message: result.message || 'Unable to register at this time.',
         })
       }
-    } catch {
+    } catch (err) {
+      if (err?.errors && typeof err.errors === 'object') {
+        const mappedErrors = { ...err.errors }
+        if (mappedErrors.studentStaffId && !mappedErrors.studentId) {
+          mappedErrors.studentId = mappedErrors.studentStaffId
+        }
+        setErrors(mappedErrors)
+      }
       setFeedback({
         type: 'error',
         title: 'Registration Error',
-        message: 'Unable to process demo registration. Please try again.',
+        message: err?.message || 'Unable to create your account. Please try again.',
       })
     } finally {
       setIsSubmitting(false)
@@ -268,7 +275,7 @@ function Register() {
               </div>
               <h3>Registration Successful!</h3>
               <p>
-                Welcome to FixIt, <strong>{successData.user.fullName}</strong>! Your demo student account
+                Welcome to FixIt, <strong>{successData.user.fullName}</strong>! Your student account
                 has been created successfully.
               </p>
 
@@ -279,7 +286,7 @@ function Register() {
                 </div>
                 <div className="register-success-row">
                   <span>Student ID</span>
-                  <strong>{successData.user.studentId}</strong>
+                  <strong>{successData.user.studentStaffId || successData.user.studentId}</strong>
                 </div>
                 <div className="register-success-row">
                   <span>Department</span>
@@ -348,7 +355,7 @@ function Register() {
                         id="fullName"
                         name="fullName"
                         type="text"
-                        placeholder="e.g. Alex Morgan"
+                        placeholder="Your full name"
                         value={values.fullName}
                         onChange={handleChange}
                         aria-invalid={Boolean(errors.fullName)}
@@ -400,7 +407,7 @@ function Register() {
                         id="email"
                         name="email"
                         type="email"
-                        placeholder="e.g. alex@campus.edu"
+                        placeholder="you@campus.edu"
                         value={values.email}
                         onChange={handleChange}
                         aria-invalid={Boolean(errors.email)}

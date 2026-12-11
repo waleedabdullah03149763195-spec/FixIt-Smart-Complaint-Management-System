@@ -1,0 +1,550 @@
+import crypto from 'crypto'
+import jwt from 'jsonwebtoken'
+import {
+  ensureEmailServiceConfigured,
+  getClientBaseUrl,
+  sendPasswordResetEmail,
+} from '../config/mailer.js'
+import {
+  clearResetToken,
+  comparePassword,
+  createPasswordResetToken,
+  createUser,
+  findUserByEmail,
+  findUserByResetToken,
+  findUserByStaffId,
+  findUserByStudentStaffId,
+  findUsersByRole,
+  setResetToken,
+  updateUserPassword,
+  validateUserData,
+} from '../models/User.js'
+import { createHttpError } from '../middleware/errorHandler.js'
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const PHONE_FORMAT_REGEX = /^[+]?[\d\s().-]+$/
+
+function validateEmailValue(rawEmail) {
+  if (rawEmail === undefined || rawEmail === null) {
+    return { error: 'Email address is required.', normalized: '' }
+  }
+  if (typeof rawEmail !== 'string') {
+    return { error: 'Email address must be a valid string.', normalized: '' }
+  }
+
+  const normalized = rawEmail.trim().toLowerCase()
+  if (!normalized) {
+    return { error: 'Email address is required.', normalized: '' }
+  }
+  if (normalized.length > 254) {
+    return { error: 'Email address cannot exceed 254 characters.', normalized: '' }
+  }
+  if (!EMAIL_REGEX.test(normalized)) {
+    return { error: 'Please provide a valid email address.', normalized: '' }
+  }
+
+  return { error: null, normalized }
+}
+
+function validateNewPasswordValue(rawPassword) {
+  if (rawPassword === undefined || rawPassword === null) {
+    return 'Password is required.'
+  }
+  if (typeof rawPassword !== 'string') {
+    return 'Password must be a valid string.'
+  }
+  if (rawPassword.length === 0 || rawPassword.trim().length === 0) {
+    return 'Password is required.'
+  }
+  if (rawPassword.length < 8) {
+    return 'Password must be at least 8 characters long.'
+  }
+  if (rawPassword.length > 128) {
+    return 'Password cannot exceed 128 characters.'
+  }
+  return null
+}
+
+function validateRegistrationInput(body) {
+  const errors = {}
+  const payload = body && typeof body === 'object' && !Array.isArray(body) ? body : {}
+
+  // fullName (required)
+  if (payload.fullName === undefined || payload.fullName === null) {
+    errors.fullName = 'Full name is required.'
+  } else if (typeof payload.fullName !== 'string') {
+    errors.fullName = 'Full name must be a valid string.'
+  } else {
+    const trimmedFullName = payload.fullName.trim()
+    if (!trimmedFullName) {
+      errors.fullName = 'Full name is required.'
+    } else if (trimmedFullName.length < 2) {
+      errors.fullName = 'Full name must be at least 2 characters long.'
+    } else if (trimmedFullName.length > 100) {
+      errors.fullName = 'Full name cannot exceed 100 characters.'
+    }
+  }
+
+  // email (required)
+  const emailCheck = validateEmailValue(payload.email)
+  if (emailCheck.error) {
+    errors.email = emailCheck.error
+  }
+
+  // password (required)
+  const passwordError = validateNewPasswordValue(payload.password)
+  if (passwordError) {
+    errors.password = passwordError
+  }
+
+  // Public registration is for students / users ONLY.
+  // - A Student ID is REQUIRED.
+  // - A role or a Staff ID sent in the request is IGNORED: nobody can give
+  //   themselves an admin / technician / manager account by sending a
+  //   different role in the payload — registerUser() always forces
+  //   role = 'user' and never stores a staffId from this endpoint.
+  //   Staff accounts are created by an admin through POST /api/rbac/users.
+
+  // studentStaffId (Student ID — required for public registration)
+  let normalizedStudentStaffId
+  if (payload.studentStaffId === undefined || payload.studentStaffId === null) {
+    errors.studentStaffId = 'Student ID is required.'
+  } else if (typeof payload.studentStaffId !== 'string') {
+    errors.studentStaffId = 'Student ID must be a valid string.'
+  } else {
+    const trimmedId = payload.studentStaffId.trim()
+    if (!trimmedId) {
+      errors.studentStaffId = 'Student ID is required.'
+    } else if (trimmedId.length < 3 || trimmedId.length > 50) {
+      errors.studentStaffId = 'Student ID must be between 3 and 50 characters.'
+    } else {
+      normalizedStudentStaffId = trimmedId
+    }
+  }
+
+  // department (optional, validated when provided)
+  let normalizedDepartment = ''
+  if (payload.department !== undefined && payload.department !== null) {
+    if (typeof payload.department !== 'string') {
+      errors.department = 'Department must be a valid string.'
+    } else {
+      const trimmedDepartment = payload.department.trim()
+      if (trimmedDepartment.length > 120) {
+        errors.department = 'Department name cannot exceed 120 characters.'
+      } else {
+        normalizedDepartment = trimmedDepartment
+      }
+    }
+  }
+
+  // phone (optional, validated when provided)
+  let normalizedPhone
+  if (payload.phone !== undefined && payload.phone !== null) {
+    if (typeof payload.phone !== 'string') {
+      errors.phone = 'Phone number must be a valid string.'
+    } else {
+      const trimmedPhone = payload.phone.trim()
+      if (trimmedPhone.length > 0) {
+        const digits = trimmedPhone.replace(/\D/g, '')
+        if (!PHONE_FORMAT_REGEX.test(trimmedPhone) || digits.length < 7 || digits.length > 15) {
+          errors.phone = 'Please provide a valid phone number (7 to 15 digits).'
+        } else {
+          normalizedPhone = trimmedPhone
+        }
+      }
+    }
+  }
+
+  return {
+    errors,
+    sanitized: {
+      fullName: typeof payload.fullName === 'string' ? payload.fullName.trim() : '',
+      email: emailCheck.normalized,
+      password: payload.password,
+      studentStaffId: normalizedStudentStaffId,
+      department: normalizedDepartment,
+      phone: normalizedPhone,
+    },
+  }
+}
+
+function validateLoginInput(body) {
+  const errors = {}
+  const payload = body && typeof body === 'object' && !Array.isArray(body) ? body : {}
+
+  const emailCheck = validateEmailValue(payload.email)
+  if (emailCheck.error) {
+    errors.email = emailCheck.error
+  }
+
+  if (payload.password === undefined || payload.password === null) {
+    errors.password = 'Password is required.'
+  } else if (typeof payload.password !== 'string') {
+    errors.password = 'Password must be a valid string.'
+  } else if (payload.password.length === 0 || payload.password.trim().length === 0) {
+    errors.password = 'Password is required.'
+  }
+
+  return {
+    errors,
+    sanitized: {
+      email: emailCheck.normalized,
+      password: payload.password,
+    },
+  }
+}
+
+function validateForgotPasswordInput(body) {
+  const errors = {}
+  const payload = body && typeof body === 'object' && !Array.isArray(body) ? body : {}
+
+  const emailCheck = validateEmailValue(payload.email)
+  if (emailCheck.error) {
+    errors.email = emailCheck.error
+  }
+
+  return {
+    errors,
+    sanitized: {
+      email: emailCheck.normalized,
+    },
+  }
+}
+
+function validateResetPasswordInput(body) {
+  const errors = {}
+  const payload = body && typeof body === 'object' && !Array.isArray(body) ? body : {}
+
+  let normalizedToken = ''
+  if (payload.token === undefined || payload.token === null) {
+    errors.token = 'Reset token is required.'
+  } else if (typeof payload.token !== 'string') {
+    errors.token = 'Reset token must be a valid string.'
+  } else {
+    normalizedToken = payload.token.trim()
+    if (!normalizedToken) {
+      errors.token = 'Reset token is required.'
+    }
+  }
+
+  const rawPassword = payload.password !== undefined ? payload.password : payload.newPassword
+  const passwordError = validateNewPasswordValue(rawPassword)
+  if (passwordError) {
+    errors.password = passwordError
+  }
+
+  return {
+    errors,
+    sanitized: {
+      token: normalizedToken,
+      password: rawPassword,
+    },
+  }
+}
+
+function generateAuthToken(user) {
+  const jwtSecret = process.env.JWT_SECRET
+  if (!jwtSecret) {
+    throw createHttpError(500, 'Authentication service is not configured.')
+  }
+
+  const expiresIn = process.env.JWT_EXPIRES_IN || '7d'
+
+  return jwt.sign(
+    {
+      id: user._id,
+      role: user.role,
+    },
+    jwtSecret,
+    { expiresIn }
+  )
+}
+
+/**
+ * POST /api/auth/register
+ * Public user registration. Always forces role = "user".
+ */
+export async function registerUser(req, res, next) {
+  try {
+    const { errors, sanitized } = validateRegistrationInput(req.body)
+
+    if (Object.keys(errors).length > 0) {
+      return next(createHttpError(400, 'Validation failed.', errors))
+    }
+
+    const existingEmailUser = await findUserByEmail(sanitized.email)
+    if (existingEmailUser) {
+      const message = 'An account with this email address already exists.'
+      return next(createHttpError(409, message, { email: message }))
+    }
+
+    if (sanitized.studentStaffId) {
+      const existingStudentStaffUser = await findUserByStudentStaffId(
+        sanitized.studentStaffId
+      )
+      if (existingStudentStaffUser) {
+        const message = 'An account with this Student / Staff ID already exists.'
+        return next(createHttpError(409, message, { studentStaffId: message }))
+      }
+    }
+
+    // Explicitly force role = 'user'. The password is hashed (bcrypt) in createUser.
+    const createdUser = await createUser({
+      fullName: sanitized.fullName,
+      email: sanitized.email,
+      password: sanitized.password,
+      role: 'user',
+      studentStaffId: sanitized.studentStaffId,
+      department: sanitized.department,
+      phone: sanitized.phone,
+    })
+
+    return res.status(201).json({
+      success: true,
+      message: 'User registered successfully.',
+      user: createdUser,
+    })
+  } catch (error) {
+    return next(error)
+  }
+}
+
+/**
+ * POST /api/rbac/users  (admin only — see rbacRoutes.js)
+ * An admin creates a technician or manager account. This is the ONLY way
+ * those accounts come into existence: public registration can never create
+ * them, and this endpoint can never create an admin or a plain user.
+ *
+ * Required: fullName, email, password, role ('technician' | 'manager'),
+ * staffId (Technician ID for technicians, Employee ID for managers),
+ * department. The account is verified by the creating admin at creation
+ * time (isVerified = true, createdByAdmin = true) and has NO Student ID.
+ */
+export async function createStaffAccount(req, res, next) {
+  try {
+    const payload = req.body && typeof req.body === 'object' ? req.body : {}
+    const role = typeof payload.role === 'string' ? payload.role.trim().toLowerCase() : ''
+
+    if (role !== 'technician' && role !== 'manager') {
+      return next(
+        createHttpError(
+          400,
+          'Only technician and manager accounts can be created here. Admin accounts are created with the seed script; user accounts use public registration.',
+          { role: 'Role must be technician or manager.' }
+        )
+      )
+    }
+
+    const { errors } = validateUserData({
+      fullName: payload.fullName,
+      email: payload.email,
+      password: payload.password,
+      role,
+      staffId: payload.staffId,
+      department: payload.department,
+      phone: payload.phone,
+    })
+    // validateUserData also flags a Student ID for staff roles — surface it.
+    if (payload.studentStaffId) {
+      errors.studentStaffId =
+        role === 'technician'
+          ? 'Technicians do not have a Student ID.'
+          : 'Managers do not have a Student ID.'
+    }
+
+    if (Object.keys(errors).length > 0) {
+      return next(createHttpError(400, 'Validation failed.', errors))
+    }
+
+    const email = String(payload.email).trim().toLowerCase()
+    if (await findUserByEmail(email)) {
+      const message = 'An account with this email address already exists.'
+      return next(createHttpError(409, message, { email: message }))
+    }
+
+    const staffId = String(payload.staffId).trim()
+    if (await findUserByStaffId(staffId)) {
+      const message = 'An account with this Staff ID already exists.'
+      return next(createHttpError(409, message, { staffId: message }))
+    }
+
+    const createdUser = await createUser({
+      fullName: String(payload.fullName).trim(),
+      email,
+      password: payload.password,
+      role,
+      staffId,
+      isVerified: true,
+      createdByAdmin: true,
+      department: typeof payload.department === 'string' ? payload.department.trim() : '',
+      phone: payload.phone,
+    })
+
+    return res.status(201).json({
+      success: true,
+      message: `${role === 'technician' ? 'Technician' : 'Manager'} account created successfully.`,
+      user: createdUser,
+    })
+  } catch (error) {
+    return next(error)
+  }
+}
+
+/**
+ * GET /api/rbac/users  (admin only — see rbacRoutes.js)
+ * Lists all accounts (safe fields only) so the admin can see who exists
+ * and which staff accounts they have created.
+ */
+export async function listAllUsers(req, res, next) {
+  try {
+    const { role } = req.query || {}
+    let users
+    if (typeof role === 'string' && role.trim()) {
+      users = await findUsersByRole(role.trim().toLowerCase())
+    } else {
+      users = []
+      for (const r of ['admin', 'manager', 'technician', 'user']) {
+        users.push(...(await findUsersByRole(r)))
+      }
+    }
+    return res.status(200).json({ success: true, count: users.length, users })
+  } catch (error) {
+    return next(error)
+  }
+}
+
+/**
+ * POST /api/auth/login
+ * Authenticates a user by normalized email and password and issues a JWT.
+ */
+export async function loginUser(req, res, next) {
+  try {
+    const { errors, sanitized } = validateLoginInput(req.body)
+
+    if (Object.keys(errors).length > 0) {
+      return next(createHttpError(400, 'Validation failed.', errors))
+    }
+
+    const user = await findUserByEmail(sanitized.email, { withPassword: true })
+    const isPasswordValid = user
+      ? await comparePassword(sanitized.password, user.passwordHash)
+      : false
+
+    if (!user || !isPasswordValid) {
+      return next(createHttpError(401, 'Invalid email or password.'))
+    }
+
+    const token = generateAuthToken(user)
+    // Strip the password hash before sending the user back.
+    const safeUser = { ...user }
+    delete safeUser.passwordHash
+
+    return res.status(200).json({
+      success: true,
+      message: 'Login successful.',
+      token,
+      user: safeUser,
+    })
+  } catch (error) {
+    return next(error)
+  }
+}
+
+/**
+ * GET /api/auth/me
+ * Returns the currently authenticated user's safe profile from req.user.
+ */
+export function getCurrentUser(req, res, next) {
+  if (!req.user) {
+    return next(createHttpError(401, 'Authentication required.'))
+  }
+
+  return res.status(200).json({
+    success: true,
+    user: typeof req.user.toJSON === 'function' ? req.user.toJSON() : req.user,
+  })
+}
+
+/**
+ * POST /api/auth/forgot-password
+ * Generates and stores a hashed, time-limited reset token without revealing account existence.
+ */
+export async function forgotPassword(req, res, next) {
+  try {
+    const { errors, sanitized } = validateForgotPasswordInput(req.body)
+
+    if (Object.keys(errors).length > 0) {
+      return next(createHttpError(400, 'Validation failed.', errors))
+    }
+
+    // Verify email transport configuration before querying user to prevent enumeration via 500 vs 200
+    ensureEmailServiceConfigured()
+
+    const user = await findUserByEmail(sanitized.email)
+
+    if (user) {
+      const { rawToken, hashedToken, expires } = createPasswordResetToken()
+      await setResetToken(user._id, hashedToken, expires)
+
+      const resetUrl = `${getClientBaseUrl()}/reset-password?token=${rawToken}`
+
+      try {
+        await sendPasswordResetEmail({
+          to: user.email,
+          fullName: user.fullName,
+          resetUrl,
+        })
+      } catch (mailError) {
+        await clearResetToken(user._id)
+
+        console.error('[FixIt Mail] Failed to deliver password reset email.')
+        return next(
+          mailError?.statusCode
+            ? mailError
+            : createHttpError(500, 'Unable to send password reset email right now. Please try again later.')
+        )
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'If an account with that email exists, password reset instructions have been processed.',
+    })
+  } catch (error) {
+    return next(error)
+  }
+}
+
+/**
+ * POST /api/auth/reset-password
+ * Verifies the reset token hash and expiry, updates the password, and clears reset fields.
+ */
+export async function resetPassword(req, res, next) {
+  try {
+    const { errors, sanitized } = validateResetPasswordInput(req.body)
+
+    if (Object.keys(errors).length > 0) {
+      return next(createHttpError(400, 'Validation failed.', errors))
+    }
+
+    const hashedToken = crypto
+      .createHash('sha256')
+      .update(sanitized.token)
+      .digest('hex')
+
+    const user = await findUserByResetToken(hashedToken)
+
+    if (!user) {
+      return next(createHttpError(400, 'Password reset token is invalid or has expired.'))
+    }
+
+    await updateUserPassword(user.id, sanitized.password)
+
+    return res.status(200).json({
+      success: true,
+      message: 'Password has been reset successfully. You may now log in with your new password.',
+    })
+  } catch (error) {
+    return next(error)
+  }
+}

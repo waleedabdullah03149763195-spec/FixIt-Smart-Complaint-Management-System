@@ -3,28 +3,70 @@ import { Link, useNavigate } from 'react-router-dom'
 import {
   AlertCircle,
   ArrowRight,
+  BarChart3,
   CheckCircle2,
   ClipboardList,
   Eye,
   EyeOff,
+  HardHat,
   Lock,
   Mail,
   Shield,
-  Sparkles,
   User,
   Wrench,
 } from 'lucide-react'
-import { loginWithDemo } from '../services/authDemo'
+import { useAuth } from '../context/AuthContext'
 import './Login.css'
 
+// Login is email + password only. There are no demo accounts: every account
+// must really exist in the database, and the dashboard a user lands on is
+// decided ONLY by the role stored for that account (see AuthContext
+// getDashboardPathForRole). The four buttons below are just a portal
+// selector — they never fill in an email or password and never change
+// how login works.
+const PORTALS = [
+  {
+    role: 'user',
+    label: 'Student / User',
+    hint: 'Student accounts — register on the Sign up page.',
+    icon: User,
+  },
+  {
+    role: 'admin',
+    label: 'Administrator',
+    hint: 'Admin accounts are created by an admin — they cannot be registered here.',
+    icon: Shield,
+  },
+  {
+    role: 'technician',
+    label: 'Technician',
+    hint: 'Technician accounts are created by an admin, with a Technician ID.',
+    icon: HardHat,
+  },
+  {
+    role: 'manager',
+    label: 'Manager',
+    hint: 'Manager accounts are created by an admin and verified by them.',
+    icon: BarChart3,
+  },
+]
+
+const PORTAL_LABELS = {
+  user: 'User',
+  admin: 'Admin',
+  technician: 'Technician',
+  manager: 'Manager',
+}
+
 const initialValues = {
-  email: 'alex.morgan@campus.edu',
-  password: 'password123',
-  rememberMe: true,
+  email: '',
+  password: '',
+  rememberMe: false,
 }
 
 function Login() {
   const navigate = useNavigate()
+  const { login } = useAuth()
   const [selectedRole, setSelectedRole] = useState('user')
   const [values, setValues] = useState(initialValues)
   const [errors, setErrors] = useState({})
@@ -32,21 +74,11 @@ function Login() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [feedback, setFeedback] = useState(null)
 
+  // Portal selector only: it changes the label on the sign-in button and
+  // the help text below it. It never prefills credentials and never
+  // decides where the user goes — the account's real role does that.
   const selectRole = (role) => {
     setSelectedRole(role)
-    if (role === 'admin') {
-      setValues({
-        email: 'admin.ops@campus-facilities.edu',
-        password: 'password123',
-        rememberMe: true,
-      })
-    } else {
-      setValues({
-        email: 'alex.morgan@campus.edu',
-        password: 'password123',
-        rememberMe: true,
-      })
-    }
     setErrors({})
     setFeedback(null)
   }
@@ -58,16 +90,6 @@ function Login() {
       ...prev,
       [name]: nextVal,
     }))
-
-    // Auto-detect admin role if email contains "admin"
-    if (name === 'email' && typeof nextVal === 'string') {
-      if (nextVal.toLowerCase().includes('admin')) {
-        setSelectedRole('admin')
-      } else {
-        setSelectedRole('user')
-      }
-    }
-
     setErrors((prev) => ({ ...prev, [name]: '' }))
     setFeedback(null)
   }
@@ -102,15 +124,12 @@ function Login() {
     setErrors({})
 
     try {
-      const result = await loginWithDemo({
+      const result = await login({
         email: values.email.trim(),
         password: values.password,
-        rememberMe: values.rememberMe,
-        role: selectedRole,
       })
 
       if (result.success) {
-        // Navigate immediately — no setTimeout so React Strict Mode can't cancel it
         navigate(result.redirectTo, { replace: true })
       } else {
         setFeedback({
@@ -119,16 +138,28 @@ function Login() {
           message: result.message || 'Unable to sign in. Please try again.',
         })
       }
-    } catch {
+    } catch (err) {
+      // The backend deliberately returns the same generic error whether
+      // the email does not exist or the password is wrong. When the user
+      // picked a staff portal, explain in plain words why that portal
+      // may not have an account for them — never silently send them to
+      // the user dashboard.
+      const portalLabel = PORTAL_LABELS[selectedRole] || 'User'
+      const message =
+        selectedRole === 'user'
+          ? err?.message || 'Invalid email or password. Please try again.'
+          : `Sign-in failed for the ${portalLabel} portal. Check your email and password — ${portalLabel} accounts are created by an admin and cannot be registered here. If you do not have a ${portalLabel} account, ask an admin to create one for you.`
       setFeedback({
         type: 'error',
-        title: 'Something went wrong',
-        message: 'Unable to process the demo login request. Please try again.',
+        title: 'Sign In Failed',
+        message,
       })
     } finally {
       setIsSubmitting(false)
     }
   }
+
+  const selectedPortal = PORTALS.find((portal) => portal.role === selectedRole)
 
   return (
     <div className="login-page">
@@ -185,39 +216,35 @@ function Login() {
             <p>Enter your details to continue to your account.</p>
           </div>
 
-          <div className="login-demo-roles" aria-label="Demo role selector">
+          <div className="login-demo-roles" aria-label="Portal selector">
             <div className="login-demo-roles__title">
-              <span>
-                <Sparkles size={14} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-                Quick Demo Accounts:
-              </span>
-              <small>Click to switch role</small>
+              <span>Choose your portal:</span>
+              <small>Sign in with your own email and password</small>
             </div>
             <div className="login-demo-roles__grid">
-              <button
-                type="button"
-                className={`login-demo-btn ${selectedRole === 'user' ? 'login-demo-btn--active' : ''}`}
-                onClick={() => selectRole('user')}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <User size={15} />
-                  <strong>Student / User</strong>
-                </div>
-                <span>alex.morgan@campus.edu</span>
-              </button>
-
-              <button
-                type="button"
-                className={`login-demo-btn ${selectedRole === 'admin' ? 'login-demo-btn--active' : ''}`}
-                onClick={() => selectRole('admin')}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <Shield size={15} />
-                  <strong>Administrator</strong>
-                </div>
-                <span>admin.ops@campus-facilities.edu</span>
-              </button>
+              {PORTALS.map((portal) => {
+                const Icon = portal.icon
+                return (
+                  <button
+                    key={portal.role}
+                    type="button"
+                    className={`login-demo-btn ${selectedRole === portal.role ? 'login-demo-btn--active' : ''}`}
+                    onClick={() => selectRole(portal.role)}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                      <Icon size={15} />
+                      <strong>{portal.label}</strong>
+                    </div>
+                    <span>{portal.hint}</span>
+                  </button>
+                )
+              })}
             </div>
+            {selectedPortal && (
+              <p className="login-portal-hint" role="note">
+                Signing in as {selectedPortal.label}. {selectedPortal.hint}
+              </p>
+            )}
           </div>
 
           <form className="login-form" onSubmit={handleSubmit} noValidate>
@@ -317,7 +344,9 @@ function Login() {
                 'Signing In...'
               ) : (
                 <>
-                  <span>Sign In to {selectedRole === 'admin' ? 'Admin' : 'User'} Dashboard</span>
+                  <span>
+                    Sign In to {PORTAL_LABELS[selectedRole] || 'User'} Portal
+                  </span>
                   <ArrowRight size={18} style={{ marginLeft: 6 }} />
                 </>
               )}

@@ -1,16 +1,173 @@
-# React + Vite
+# FixIt — Smart Maintenance & Complaint Management
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+FixIt is a full-stack complaint management system. Users submit maintenance
+complaints, admins assign them to technicians, technicians update task status,
+and managers/admins view reports. Roles: **user**, **admin**, **technician**,
+**manager**.
 
-Currently, two official plugins are available:
+- **Frontend:** React 19 + Vite + React Router (`src/`)
+- **Backend:** Express + PostgreSQL via `pg` (`backend/`)
+- **Auth:** JWT (Bearer token) + role-based access control
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Quick start
 
-## React Compiler
+### 1. Requirements
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- Node.js 20+ and npm
+- PostgreSQL 16+ and pgAdmin (see `POSTGRES_GUIDE.md` for a beginner's guide)
 
-## Expanding the Oxlint configuration
+### 2. Install dependencies
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+```bash
+npm install
+```
+
+### 3. Set up the database
+
+Create the database (in pgAdmin, or with `psql`):
+
+```sql
+CREATE DATABASE fixit_db;
+```
+
+Then create the tables:
+
+```bash
+npm run db:setup
+```
+
+This runs `backend/db/schema.sql` against `DATABASE_URL`. It is safe to run
+more than once.
+
+### 4. Configure environment
+
+```bash
+cp .env.example .env
+```
+
+Edit `.env` and set at least:
+
+```ini
+DATABASE_URL=postgresql://fixit_user:<YOUR_DB_PASSWORD>@localhost:5432/fixit_db
+JWT_SECRET=<a-long-random-string>
+```
+
+Email (`EMAIL_USER` / `EMAIL_APP_PASSWORD`) is only needed for the
+forgot-password flow. **Never commit `.env`.**
+
+### 5. Run it
+
+Two terminals (or one terminal + background job):
+
+```bash
+# Terminal 1 — backend API on http://localhost:5000
+npm run server
+
+# Terminal 2 — frontend on http://localhost:5173
+npm run dev
+```
+
+Open http://localhost:5173, register a normal user account, and log in.
+
+### Admin, technician and manager accounts
+
+Nobody can register as an admin, technician or manager — public
+registration only creates Student / User accounts (a Student ID is
+required). Staff accounts are created by an admin:
+
+1. **Create the first admin** — put the admin email and password in
+   `.env` (see `.env.example`: `ADMIN_EMAIL`, `ADMIN_PASSWORD`,
+   `ADMIN_FULL_NAME`), then run:
+   ```bash
+   npm run seed:admin
+   ```
+   The script refuses to run without those values and never hardcodes an
+   admin password. Use `ADMIN_EMAIL=waleed03149763195@gmail.com` and a long random
+   password you choose (the seed script needs exactly the values in your
+   `.env`). Sign in at the Admin portal with that email/password, and
+   change the password later from the admin panel — never share it on
+   GitHub or in a zip.
+2. **Create technicians and managers** — sign in as that admin and use
+   `POST /api/rbac/users` (or the admin service in
+   `src/services/adminService.js`). A technician needs a **Technician ID**
+   and a manager needs an **Employee ID** (both stored as `staff_id`);
+   neither has a Student ID. The admin verifies them at creation time.
+   The login page has a portal selector (User / Admin / Technician /
+   Manager) — it only changes the button label; the dashboard you land on
+   is always decided by the role stored in the database.
+
+### 6. Tests
+
+Backend tests need a Postgres test database (see `backend/tests/README.md`):
+
+```bash
+npm test
+```
+
+## Project structure
+
+```
+src/                  React frontend (Vite)
+  main.jsx            Entry point (BrowserRouter + AuthProvider)
+  App.jsx             All routes, role-protected
+  pages/              One folder per screen (User/Admin/Technician/Manager)
+  components/         Shared UI (Navbar, Footer, Hero, ...)
+  context/            AuthContext (session restore, role dashboards)
+  services/           apiClient + one service per API resource
+  assets/             Images / icons
+backend/              Express API
+  server.js           App factory + server startup
+  config/             db.js (pg Pool), mailer.js (Gmail SMTP)
+  controllers/        auth, complaint, feedback, notification, report, task, health
+  middleware/         authMiddleware (JWT + roles), errorHandler
+  models/             Postgres data-access (User, Complaint, Feedback, Notification)
+  routes/             One router per resource, mounted under /api/...
+  db/schema.sql       All tables, enums, indexes, triggers
+  tests/              node:test suites (unit + HTTP integration)
+```
+
+## API overview
+
+Base URL: `http://localhost:5000/api` (or `VITE_API_BASE_URL` for the frontend).
+
+| Area | Endpoints |
+| --- | --- |
+| Health | `GET /api/health` |
+| Auth | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` |
+| Complaints | `POST /api/complaints`, `GET /api/complaints/my`, `GET /api/complaints`, `GET/PATCH/DELETE /api/complaints/:id`, `GET /api/complaints/technicians`, `PATCH/DELETE /api/complaints/:id/assign` |
+| Tasks | `GET /api/tasks/my`, `GET /api/tasks/:id`, `PATCH /api/tasks/:id/status` |
+| Feedback | `POST /api/feedback`, `GET /api/feedback/my`, `GET /api/feedback`, `GET /api/feedback/:id` |
+| Notifications | `GET /api/notifications/my`, `PATCH /api/notifications/:id/read`, `PATCH /api/notifications/read-all`, `DELETE /api/notifications/:id` |
+| Reports | `GET /api/reports/overview`, `GET /api/reports/complaints`, `GET /api/reports/technicians` |
+| RBAC | `GET /api/rbac/:role` (user, admin, technician, manager), `POST /api/rbac/users` (admin creates technician/manager), `GET /api/rbac/users` (admin lists accounts) |
+
+Full details: `API_DOCUMENTATION.md`.
+
+## Database — PostgreSQL, not MongoDB
+
+This project was migrated from MongoDB/Mongoose to PostgreSQL. There is no
+MongoDB code left: collections became tables (`users`, `complaints`,
+`feedback`, `notifications`), Mongoose schemas became `backend/db/schema.sql`,
+and every query is a parameterized SQL query (`$1`, `$2`, …). IDs are UUIDs.
+
+Migration mapping:
+
+| Mongo collection | Postgres table | Notes |
+| --- | --- | --- |
+| `users` | `users` | `password` → `password_hash`, `resetPasswordToken` → `reset_password_token` (SHA-256) |
+| `complaints` | `complaints` | `createdBy` → `created_by` (FK), `assignedTechnician` → `assigned_technician` (FK) |
+| `feedback` | `feedback` | `complaint` → `complaint_id`, `user` → `user_id`, plus new `suggestion` column |
+| `notifications` | `notifications` | `recipient` → `recipient_id`, `relatedComplaint` → `related_complaint_id` |
+| (none — tasks) | — | Tasks are complaints with `assigned_technician` set; no separate table |
+
+## Notes / known limitations
+
+- `ManageUsers`, `ManageTechnicians`, `ManageDepartments`, `AdminSettings`
+  and similar admin screens still show demo data in the frontend; the
+  backend endpoints for creating/listing staff accounts
+  (`POST /api/rbac/users`, `GET /api/rbac/users`) now exist, but those
+  screens are not wired to them yet.
+- JWT is stored in `localStorage` — fine for a university project; an httpOnly
+  cookie is the safer production pattern.
+- The backend starts even if Postgres is unreachable (it logs a warning);
+  API calls will then fail until the database is up.

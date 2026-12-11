@@ -1,3 +1,4 @@
+import { logoutUser } from '../services/authService'
 import { useState, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -36,6 +37,7 @@ import {
   Zap,
 } from 'lucide-react'
 import './ManageDepartments.css'
+import { useAuth } from '../context/AuthContext'
 
 // Initial Campus Facility Departments Mock Dataset
 const INITIAL_DEPARTMENTS_DATA = [
@@ -138,6 +140,17 @@ const INITIAL_DEPARTMENTS_DATA = [
 ]
 
 function ManageDepartments() {
+  const { user } = useAuth()
+  const displayName = user?.fullName?.trim() || 'there'
+  const userInitials =
+    displayName === 'there'
+      ? '?'
+      : displayName
+          .split(' ')
+          .map((part) => part[0])
+          .join('')
+          .slice(0, 2)
+          .toUpperCase()
   // Navigation & responsive state
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false)
@@ -427,45 +440,36 @@ function ManageDepartments() {
             <span>Manage Departments</span>
           </Link>
 
-          <button
-            type="button"
+          <Link
+            to="/admin/reports"
             className="sidebar-nav__item"
-            onClick={() => {
-              setToastMessage({ type: 'info', text: 'Reports & analytics module is active.' })
-              setSidebarOpen(false)
-            }}
+            onClick={() => setSidebarOpen(false)}
           >
             <BarChart3 size={18} />
             <span>Reports & Analytics</span>
-          </button>
+          </Link>
 
-          <button
-            type="button"
+          <Link
+            to="/admin/feedback"
             className="sidebar-nav__item"
-            onClick={() => {
-              setToastMessage({ type: 'info', text: 'Campus feedback reviews module is active.' })
-              setSidebarOpen(false)
-            }}
+            onClick={() => setSidebarOpen(false)}
           >
             <MessageSquare size={18} />
             <span>Manage Feedback</span>
-          </button>
+          </Link>
 
           <div className="sidebar-divider" />
 
-          <button
-            type="button"
+          <Link
+            to="/admin/settings"
             className="sidebar-nav__item"
-            onClick={() => {
-              setToastMessage({ type: 'info', text: 'Admin system preferences are configured.' })
-              setSidebarOpen(false)
-            }}
+            onClick={() => setSidebarOpen(false)}
           >
             <Settings size={18} />
             <span>Settings</span>
-          </button>
+          </Link>
 
-          <Link to="/login" className="sidebar-nav__item" onClick={() => setSidebarOpen(false)}>
+          <Link to="/login" className="sidebar-nav__item" onClick={() => { logoutUser(); setSidebarOpen(false) }}>
             <LogOut size={18} />
             <span>Logout</span>
           </Link>
@@ -476,12 +480,10 @@ function ManageDepartments() {
             <div
               className="sidebar-avatar"
               style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
-            >
-              AD
-            </div>
+            >{userInitials}</div>
             <div className="sidebar-user__info">
-              <span className="sidebar-user__name">Dr. Eleanor Vance</span>
-              <span className="sidebar-user__role">Facility Director • Super Admin</span>
+              <span className="sidebar-user__name">{displayName}</span>
+              <span className="sidebar-user__role">Administrator</span>
             </div>
           </div>
         </div>
@@ -556,8 +558,8 @@ function ManageDepartments() {
               {profileDropdownOpen && (
                 <div className="profile-dropdown">
                   <div className="profile-dropdown__header">
-                    <p className="profile-dropdown__name">Dr. Eleanor Vance</p>
-                    <p className="profile-dropdown__email">admin.ops@campus-facilities.edu</p>
+                    <p className="profile-dropdown__name">{displayName}</p>
+                    <p className="profile-dropdown__email">{user?.email || ''}</p>
                   </div>
                   <Link
                     to="/admin/dashboard"
@@ -578,7 +580,7 @@ function ManageDepartments() {
                   <Link
                     to="/login"
                     className="profile-dropdown__item profile-dropdown__item--danger"
-                    onClick={() => setProfileDropdownOpen(false)}
+                    onClick={() => { logoutUser(); setProfileDropdownOpen(false) }}
                   >
                     <LogOut size={15} />
                     <span>Sign Out</span>
@@ -713,9 +715,8 @@ function ManageDepartments() {
               <div className="view-mode-toggle" aria-label="Toggle view mode">
                 <button
                   type="button"
-                  className={`view-mode-btn ${
-                    viewMode === 'cards' ? 'view-mode-btn--active' : ''
-                  }`}
+                  className={`view-mode-btn ${viewMode === 'cards' ? 'view-mode-btn--active' : ''
+                    }`}
                   onClick={() => setViewMode('cards')}
                   title="Card Grid View"
                 >
@@ -723,9 +724,8 @@ function ManageDepartments() {
                 </button>
                 <button
                   type="button"
-                  className={`view-mode-btn ${
-                    viewMode === 'table' ? 'view-mode-btn--active' : ''
-                  }`}
+                  className={`view-mode-btn ${viewMode === 'table' ? 'view-mode-btn--active' : ''
+                    }`}
                   onClick={() => setViewMode('table')}
                   title="Table Data View"
                 >
@@ -1132,9 +1132,8 @@ function ManageDepartments() {
                       <span>Description & Scope of Work *</span>
                     </label>
                     <textarea
-                      className={`remark-textarea ${
-                        formErrors.description ? 'modal-input--error' : ''
-                      }`}
+                      className={`remark-textarea ${formErrors.description ? 'modal-input--error' : ''
+                        }`}
                       placeholder="Describe the operational responsibilities of this division..."
                       value={formData.description}
                       onChange={(e) => setFormData({ ...formData, description: e.target.value })}

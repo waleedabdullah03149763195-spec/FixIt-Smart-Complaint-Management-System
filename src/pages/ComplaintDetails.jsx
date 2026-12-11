@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { logoutUser } from '../services/authService'
+import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import {
   AlertCircle,
@@ -29,8 +30,10 @@ import {
   X,
   XCircle,
 } from 'lucide-react'
-import { getComplaintById } from '../services/complaintsData'
+import { getComplaintById, normalizeComplaintForUI } from '../services/complaintService'
+import { submitFeedback } from '../services/feedbackService'
 import './ComplaintDetails.css'
+import { useAuth } from '../context/AuthContext'
 
 const PROGRESS_STEPS = [
   'Submitted',
@@ -41,29 +44,104 @@ const PROGRESS_STEPS = [
 ]
 
 function ComplaintDetails() {
+  const { user } = useAuth()
+  const displayName = user?.fullName?.trim() || 'there'
+  const userInitials =
+    displayName === 'there'
+      ? '?'
+      : displayName
+          .split(' ')
+          .map((part) => part[0])
+          .join('')
+          .slice(0, 2)
+          .toUpperCase()
   const { id } = useParams()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
 
-  // Retrieve initial complaint data
-  const initialData = getComplaintById(id)
-  const [complaint, setComplaint] = useState(initialData)
+  // Complaint data states
+  const [complaint, setComplaint] = useState(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState(null)
 
   // Interactive Modals State
   const [feedbackModalOpen, setFeedbackModalOpen] = useState(false)
   const [rating, setRating] = useState(5)
   const [hoverRating, setHoverRating] = useState(0)
   const [feedbackComment, setFeedbackComment] = useState('')
-  const [feedbackSubmitted, setFeedbackSubmitted] = useState(false)
+  const [isSubmittingFeedback, setIsSubmittingFeedback] = useState(false)
+  const [feedbackError, setFeedbackError] = useState('')
+  const [hasSubmittedFeedback, setHasSubmittedFeedback] = useState(false)
 
   const [reopenModalOpen, setReopenModalOpen] = useState(false)
   const [reopenReason, setReopenReason] = useState('')
 
   const [toastMessage, setToastMessage] = useState(null)
 
-  // If complaint is not found in mock store
-  if (!complaint) {
+  // Fetch complaint data
+  useEffect(() => {
+    const fetchComplaint = async () => {
+      if (!id) {
+        setError('No complaint ID provided')
+        setIsLoading(false)
+        return
+      }
+
+      setIsLoading(true)
+      setError(null)
+      try {
+        const response = await getComplaintById(id)
+        if (response?.complaint) {
+          const normalized = normalizeComplaintForUI(response.complaint)
+          if (normalized) {
+            setComplaint(normalized)
+          } else {
+            setError('Invalid complaint data received from server')
+          }
+        } else {
+          setError('Complaint not found')
+        }
+      } catch (err) {
+        setError(err.message || 'Failed to load complaint details')
+        setComplaint(null)
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
+    fetchComplaint()
+  }, [id])
+
+  // Handle loading and error states
+  if (isLoading) {
+      <div className="details-layout">
+        <main className="details-main" style={{ padding: '3rem 1.5rem' }}>
+          <div className="details-not-found" role="status" style={{ textAlign: 'center' }}>
+            <div
+              style={{
+                width: '64px',
+                height: '64px',
+                borderRadius: '50%',
+                background: '#f8fafc',
+                color: '#3b82f6',
+                display: 'grid',
+                placeItems: 'center',
+                margin: '0 auto 1.5rem',
+              }}
+            >
+              <div className="spinner" style={{ width: '32px', height: '32px', border: '3px solid #e5e7eb', borderTop: '3px solid #3b82f6', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
+            </div>
+            <h2>Loading Complaint Details</h2>
+            <p>
+              Fetching complaint ID <strong>{id}</strong> from the server...
+            </p>
+          </div>
+        </main>
+      </div>
+  }
+
+  if (error || !complaint) {
     return (
       <div className="details-layout">
         <main className="details-main" style={{ padding: '3rem 1.5rem' }}>
@@ -77,13 +155,14 @@ function ComplaintDetails() {
                 color: '#ef4444',
                 display: 'grid',
                 placeItems: 'center',
+                marginBottom: '1.5rem',
               }}
             >
               <AlertCircle size={32} />
             </div>
-            <h2>Complaint Record Not Found</h2>
+            <h2>Complaint Not Found</h2>
             <p>
-              We could not find any active complaint ticket matching ID <strong>{id}</strong>.
+              {error || `We could not find any active complaint ticket matching ID ${id}.`}
               It may have been archived or entered incorrectly.
             </p>
             <Link to="/user/complaints" className="btn btn-primary">
@@ -101,13 +180,70 @@ function ComplaintDetails() {
     window.print()
   }
 
-  // Feedback Submission Handler
-  const handleFeedbackSubmit = (e) => {
+  // Real Feedback Submission Handler
+  const handleFeedbackSubmit = async (e) => {
     e.preventDefault()
-    setFeedbackSubmitted(true)
-    setFeedbackModalOpen(false)
-    setToastMessage(`Thank you for rating your service experience (${rating} / 5 stars)!`)
-    setTimeout(() => setToastMessage(null), 5000)
+    
+    if (!complaint || !complaint.id) {
+      setFeedbackError('Complaint data is missing')
+      return
+    }
+
+    // Check if complaint is resolved (backend requirement)
+    if (complaint.status !== 'Resolved' && complaint.status !== 'resolved') {
+      setFeedbackError('Feedback can only be submitted for resolved complaints.')
+      return
+    }
+
+    setIsSubmittingFeedback(true)
+    setFeedbackError('')
+
+    try {
+      // Submit feedback using real API
+      await submitFeedback({
+        complaint: complaint.id, // The complaint ID
+        rating: rating, // 1-5 integer
+        comments: feedbackComment.trim(), // Optional comments
+        // Note: suggestion field is not in backend model, so we don't send it
+      })
+
+      // Success - close modal and show success message
+      setFeedbackModalOpen(false)
+      setHasSubmittedFeedback(true)
+      setToastMessage(`Thank you for rating your service experience (${rating} / 5 stars)! Feedback submitted successfully.`)
+      setTimeout(() => setToastMessage(null), 5000)
+
+      // Reset form
+      setRating(5)
+      setFeedbackComment('')
+      
+      // Refresh complaint data to reflect feedback submission
+      const response = await getComplaintById(id)
+      if (response?.complaint) {
+        const normalized = normalizeComplaintForUI(response.complaint)
+        if (normalized) {
+          setComplaint(normalized)
+        }
+      }
+
+    } catch (err) {
+      // Handle API errors
+      console.error('Feedback submission failed:', err)
+      
+      // Check for duplicate feedback error (409)
+      if (err.status === 409) {
+        setFeedbackError('You have already submitted feedback for this complaint.')
+        setHasSubmittedFeedback(true)
+      } else if (err.status === 403) {
+        setFeedbackError('You can only submit feedback for your own complaints.')
+      } else if (err.status === 400) {
+        setFeedbackError(err.message || 'Invalid feedback data. Please check your input.')
+      } else {
+        setFeedbackError(err.message || 'Failed to submit feedback. Please try again.')
+      }
+    } finally {
+      setIsSubmittingFeedback(false)
+    }
   }
 
   // Reopen Complaint Demo Handler
@@ -139,6 +275,21 @@ function ComplaintDetails() {
 
   return (
     <div className="details-layout">
+      {/* Add spinner animation styles */}
+      <style>
+        {`
+          @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+          }
+          .spinner {
+            animation: spin 1s linear infinite;
+          }
+          .spinner-small {
+            animation: spin 1s linear infinite;
+          }
+        `}
+      </style>
       {/* Mobile Sidebar Backdrop */}
       {sidebarOpen && (
         <div
@@ -238,7 +389,7 @@ function ComplaintDetails() {
             <span>Settings</span>
           </Link>
 
-          <Link to="/login" className="sidebar-nav__item" onClick={() => setSidebarOpen(false)}>
+          <Link to="/login" className="sidebar-nav__item" onClick={() => { logoutUser(); setSidebarOpen(false) }}>
             <LogOut size={18} />
             <span>Logout</span>
           </Link>
@@ -246,12 +397,10 @@ function ComplaintDetails() {
 
         <div className="sidebar-footer">
           <div className="sidebar-user">
-            <div className="sidebar-avatar" aria-hidden="true">
-              AM
-            </div>
+            <div className="sidebar-avatar" aria-hidden="true">{userInitials}</div>
             <div className="sidebar-user__info">
-              <span className="sidebar-user__name">Alex Morgan</span>
-              <span className="sidebar-user__role">Student • CS Dept</span>
+              <span className="sidebar-user__name">{displayName}</span>
+              <span className="sidebar-user__role">{user?.department ? `Student • ${user.department}` : 'Student'}</span>
             </div>
           </div>
         </div>
@@ -320,16 +469,16 @@ function ComplaintDetails() {
                 onClick={() => setProfileDropdownOpen((prev) => !prev)}
                 aria-label="Toggle profile menu"
               >
-                <div className="profile-avatar">AM</div>
-                <span className="profile-name">Alex Morgan</span>
+                <div className="profile-avatar">{userInitials}</div>
+                <span className="profile-name">{displayName}</span>
                 <ChevronDown size={15} />
               </button>
 
               {profileDropdownOpen && (
                 <div className="profile-dropdown" role="menu">
                   <div className="profile-dropdown__header">
-                    <p className="profile-dropdown__name">Alex Morgan</p>
-                    <p className="profile-dropdown__email">alex.morgan@campus.edu</p>
+                    <p className="profile-dropdown__name">{displayName}</p>
+                    <p className="profile-dropdown__email">{user?.email || ''}</p>
                   </div>
                   <Link
                     to="/user/dashboard"
@@ -358,7 +507,7 @@ function ComplaintDetails() {
                   <Link
                     to="/login"
                     className="profile-dropdown__item profile-dropdown__item--danger"
-                    onClick={() => setProfileDropdownOpen(false)}
+                    onClick={() => { logoutUser(); setProfileDropdownOpen(false) }}
                   >
                     <LogOut size={15} />
                     <span>Sign Out</span>
@@ -402,22 +551,28 @@ function ComplaintDetails() {
                 <button
                   type="button"
                   className="btn btn-feedback"
-                  onClick={() => setFeedbackModalOpen(true)}
+                  onClick={() => {
+                    setFeedbackModalOpen(true)
+                    setFeedbackError('')
+                  }}
+                  disabled={hasSubmittedFeedback}
                 >
                   <Star size={16} />
-                  <span>{feedbackSubmitted ? 'Update Feedback' : 'Rate Service'}</span>
+                  <span>{hasSubmittedFeedback ? 'Feedback Submitted' : 'Rate Service'}</span>
                 </button>
               )}
 
-              {/* Reopen Request Button when Resolved or Rejected */}
+              {/* Reopen Request Button when Resolved or Rejected - Disabled for real API integration */}
               {(complaint.status === 'Resolved' || complaint.status === 'Rejected') && (
                 <button
                   type="button"
                   className="btn btn-reopen"
                   onClick={() => setReopenModalOpen(true)}
+                  disabled={true}
+                  title="Reopen functionality requires backend API support"
                 >
                   <RotateCcw size={15} />
-                  <span>Reopen Request</span>
+                  <span>Reopen Request (Disabled)</span>
                 </button>
               )}
 
@@ -814,6 +969,13 @@ function ComplaintDetails() {
                   <strong>{complaint.technician?.name || 'our service team'}</strong>?
                 </p>
 
+                {/* Error message display */}
+                {feedbackError && (
+                  <div className="error-message" style={{ color: '#dc2626', fontSize: '0.85rem', textAlign: 'center', marginBottom: '1rem', padding: '0.5rem', background: '#fef2f2', borderRadius: '4px' }}>
+                    {feedbackError}
+                  </div>
+                )}
+
                 {/* 5-Star Interactive Rating */}
                 <div className="feedback-stars-selector" role="radiogroup" aria-label="Rating">
                   {[1, 2, 3, 4, 5].map((starVal) => {
@@ -827,6 +989,7 @@ function ComplaintDetails() {
                         onMouseLeave={() => setHoverRating(0)}
                         onClick={() => setRating(starVal)}
                         aria-label={`${starVal} star`}
+                        disabled={isSubmittingFeedback || hasSubmittedFeedback}
                       >
                         <Star size={32} fill={isFilled ? '#f59e0b' : 'none'} />
                       </button>
@@ -841,7 +1004,12 @@ function ComplaintDetails() {
                     placeholder="Share any details on the technician's punctuality, repair quality, or campus facility..."
                     value={feedbackComment}
                     onChange={(e) => setFeedbackComment(e.target.value)}
+                    disabled={isSubmittingFeedback || hasSubmittedFeedback}
+                    maxLength={1000}
                   />
+                  <div style={{ fontSize: '0.75rem', color: '#64748b', textAlign: 'right', marginTop: '0.25rem' }}>
+                    {feedbackComment.length}/1000 characters
+                  </div>
                 </div>
               </div>
 
@@ -849,12 +1017,29 @@ function ComplaintDetails() {
                 <button
                   type="button"
                   className="btn btn-secondary"
-                  onClick={() => setFeedbackModalOpen(false)}
+                  onClick={() => {
+                    setFeedbackModalOpen(false)
+                    setFeedbackError('')
+                  }}
+                  disabled={isSubmittingFeedback}
                 >
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-primary">
-                  Submit Feedback
+                <button 
+                  type="submit" 
+                  className="btn btn-primary"
+                  disabled={isSubmittingFeedback || hasSubmittedFeedback}
+                >
+                  {isSubmittingFeedback ? (
+                    <>
+                      <div className="spinner-small" style={{ display: 'inline-block', width: '16px', height: '16px', border: '2px solid rgba(255,255,255,0.3)', borderTop: '2px solid white', borderRadius: '50%', animation: 'spin 1s linear infinite', marginRight: '8px' }} />
+                      Submitting...
+                    </>
+                  ) : hasSubmittedFeedback ? (
+                    'Already Submitted'
+                  ) : (
+                    'Submit Feedback'
+                  )}
                 </button>
               </div>
             </form>

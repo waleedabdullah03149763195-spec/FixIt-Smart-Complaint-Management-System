@@ -1,4 +1,5 @@
-import { useState, useMemo } from 'react'
+import { logoutUser } from '../services/authService'
+import { useState, useMemo, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AlertCircle,
@@ -27,274 +28,11 @@ import {
   Wrench,
   X,
 } from 'lucide-react'
+import { getAllComplaints, normalizeComplaintForUI } from '../services/complaintService'
 import './AdminComplaints.css'
+import { useAuth } from '../context/AuthContext'
 
-// Initial Admin Complaints Master Dataset
-const INITIAL_COMPLAINTS_DATA = [
-  {
-    id: 'CMP-1048',
-    title: 'Faulty AC in Computer Lab 3',
-    department: 'Computer Science & IT',
-    location: 'Science Complex Block C, Room 302',
-    studentName: 'Alex Morgan',
-    studentId: 'STU-2024-8842',
-    priority: 'High',
-    status: 'In Progress',
-    assignedTech: 'Mike Vance (HVAC)',
-    assignedTechId: 'tech-1',
-    date: '2026-11-21',
-    displayDate: 'Nov 21, 2026',
-    remarks: [
-      {
-        id: 1,
-        author: 'Dr. Eleanor Vance (Super Admin)',
-        text: 'Verified with CS Lab Coordinator. Dispatched as High Priority before practical exams.',
-        time: 'Nov 21, 10:15 AM',
-      },
-      {
-        id: 2,
-        author: 'Mike Vance (HVAC Tech)',
-        text: 'Identified refrigerant flare leak. Sourcing replacement R-410A gas.',
-        time: 'Nov 21, 02:40 PM',
-      },
-    ],
-  },
-  {
-    id: 'CMP-1052',
-    title: 'Water Leakage from Ceiling in Corridor',
-    department: 'Civil Facilities',
-    location: 'Hostel Block B, 1st Floor East Wing',
-    studentName: 'Jordan Lee',
-    studentId: 'STU-2024-5519',
-    priority: 'Urgent',
-    status: 'Pending',
-    assignedTech: null,
-    assignedTechId: null,
-    date: '2026-11-22',
-    displayDate: 'Nov 22, 2026',
-    remarks: [
-      {
-        id: 1,
-        author: 'Hostel Warden Office',
-        text: 'Water spreading toward electrical junction box. Immediate civil inspection required.',
-        time: 'Nov 22, 08:30 AM',
-      },
-    ],
-  },
-  {
-    id: 'CMP-1042',
-    title: 'Broken Projector in Seminar Hall 102',
-    department: 'Computer Science & IT',
-    location: 'Academic Complex, Ground Floor',
-    studentName: 'Sophia Martinez',
-    studentId: 'STU-2023-4108',
-    priority: 'Medium',
-    status: 'Resolved',
-    assignedTech: 'David Cole (AV Tech)',
-    assignedTechId: 'tech-2',
-    date: '2026-11-19',
-    displayDate: 'Nov 19, 2026',
-    remarks: [
-      {
-        id: 1,
-        author: 'David Cole (AV Tech)',
-        text: 'Replaced optical bulb and calibrated HDMI ceiling feed. Fully operational.',
-        time: 'Nov 19, 04:15 PM',
-      },
-    ],
-  },
-  {
-    id: 'CMP-1040',
-    title: 'Emergency Elevator Alarm Triggered',
-    department: 'Hostel & Residential',
-    location: 'Hostel Block A, Elevator Core 2',
-    studentName: 'Marcus Wright',
-    studentId: 'STU-2024-1923',
-    priority: 'Urgent',
-    status: 'In Progress',
-    assignedTech: 'Otis Certified Team',
-    assignedTechId: 'tech-ot',
-    date: '2026-11-18',
-    displayDate: 'Nov 18, 2026',
-    remarks: [
-      {
-        id: 1,
-        author: 'Chief Safety Officer',
-        text: 'Elevator grounded safely. Sensors being recalibrated by OEM contractors.',
-        time: 'Nov 18, 01:20 PM',
-      },
-    ],
-  },
-  {
-    id: 'CMP-1039',
-    title: 'Flickering LED Lights in Central Study Hall',
-    department: 'Central Library',
-    location: 'Central Library, 1st Floor Study Area',
-    studentName: 'Chloe Bennett',
-    studentId: 'STU-2023-7712',
-    priority: 'Low',
-    status: 'Resolved',
-    assignedTech: 'Sarah Jenkins (Electrician)',
-    assignedTechId: 'tech-3',
-    date: '2026-11-17',
-    displayDate: 'Nov 17, 2026',
-    remarks: [
-      {
-        id: 1,
-        author: 'Sarah Jenkins (Electrician)',
-        text: 'Swapped failing LED ballast and replaced two fluorescent fixtures.',
-        time: 'Nov 17, 03:00 PM',
-      },
-    ],
-  },
-  {
-    id: 'CMP-1037',
-    title: 'Broken Door Hinge in Chemistry Prep Room',
-    department: 'Science Laboratories',
-    location: 'Chemistry Block, Room 108',
-    studentName: 'Daniel Kim',
-    studentId: 'STU-2024-3381',
-    priority: 'Medium',
-    status: 'Pending',
-    assignedTech: null,
-    assignedTechId: null,
-    date: '2026-11-15',
-    displayDate: 'Nov 15, 2026',
-    remarks: [],
-  },
-  {
-    id: 'CMP-1035',
-    title: 'Drainage Clog in Basement Restroom',
-    department: 'Civil Facilities',
-    location: 'Engineering Building, Basement Level',
-    studentName: 'Tariq Al-Mansoor',
-    studentId: 'STU-2023-9022',
-    priority: 'High',
-    status: 'In Progress',
-    assignedTech: 'Paul Gomez (Plumber)',
-    assignedTechId: 'tech-6',
-    date: '2026-11-14',
-    displayDate: 'Nov 14, 2026',
-    remarks: [
-      {
-        id: 1,
-        author: 'Paul Gomez (Plumber)',
-        text: 'Snaking mainline drain pipe. Debris cleared; pressure testing seals.',
-        time: 'Nov 14, 05:00 PM',
-      },
-    ],
-  },
-  {
-    id: 'CMP-1032',
-    title: 'Power Socket Sparking in Organic Lab 2',
-    department: 'Science Laboratories',
-    location: 'Chemistry Block, Organic Lab 2',
-    studentName: 'Priya Patel',
-    studentId: 'STU-2024-6649',
-    priority: 'High',
-    status: 'Resolved',
-    assignedTech: 'Robert Chen (Electrician)',
-    assignedTechId: 'tech-5',
-    date: '2026-11-13',
-    displayDate: 'Nov 13, 2026',
-    remarks: [
-      {
-        id: 1,
-        author: 'Robert Chen (Electrician)',
-        text: 'Burnt 16A industrial socket isolated and replaced with surge-protected wall unit.',
-        time: 'Nov 13, 02:30 PM',
-      },
-    ],
-  },
-  {
-    id: 'CMP-1028',
-    title: 'Key Cylinder Jammed in Hostel Dorm 204',
-    department: 'Hostel & Residential',
-    location: 'Hostel Block A, 2nd Floor',
-    studentName: 'Alex Morgan',
-    studentId: 'STU-2024-8842',
-    priority: 'Medium',
-    status: 'Resolved',
-    assignedTech: 'Arthur Pendelton (Locksmith)',
-    assignedTechId: 'tech-4',
-    date: '2026-11-10',
-    displayDate: 'Nov 10, 2026',
-    remarks: [
-      {
-        id: 1,
-        author: 'Arthur Pendelton (Locksmith)',
-        text: 'Replaced brass cylinder mechanism and handed over 2 new cut keys.',
-        time: 'Nov 10, 06:15 PM',
-      },
-    ],
-  },
-  {
-    id: 'CMP-1025',
-    title: 'Wi-Fi Access Point Frequent Disconnections',
-    department: 'Computer Science & IT',
-    location: 'Central Library, 3rd Floor Silent Zone',
-    studentName: 'Kevin Zhao',
-    studentId: 'STU-2023-8821',
-    priority: 'High',
-    status: 'In Progress',
-    assignedTech: 'Network Infrastructure Team',
-    assignedTechId: 'tech-net',
-    date: '2026-11-08',
-    displayDate: 'Nov 08, 2026',
-    remarks: [
-      {
-        id: 1,
-        author: 'Network Admin',
-        text: 'Firmware roll-out scheduled tonight to fix Cisco AP DHCP handoff glitch.',
-        time: 'Nov 08, 04:00 PM',
-      },
-    ],
-  },
-  {
-    id: 'CMP-1021',
-    title: 'Broken Microwave Door in Faculty Lounge',
-    department: 'Campus Administration',
-    location: 'Admin Building, 2nd Floor Staff Pantry',
-    studentName: 'Prof. Harrison Cole',
-    studentId: 'FAC-2021-0042',
-    priority: 'Low',
-    status: 'Rejected',
-    assignedTech: null,
-    assignedTechId: null,
-    date: '2026-11-06',
-    displayDate: 'Nov 06, 2026',
-    remarks: [
-      {
-        id: 1,
-        author: 'Dr. Eleanor Vance (Super Admin)',
-        text: 'Appliance is non-university property (personal faculty contribution). Vendor warranty referral sent.',
-        time: 'Nov 06, 11:00 AM',
-      },
-    ],
-  },
-  {
-    id: 'CMP-1018',
-    title: 'Loose Staircase Handrail Near East Gate',
-    department: 'Civil Facilities',
-    location: 'East Campus Entrance Walkway',
-    studentName: 'Amina Idris',
-    studentId: 'STU-2024-7733',
-    priority: 'Urgent',
-    status: 'Pending',
-    assignedTech: null,
-    assignedTechId: null,
-    date: '2026-11-04',
-    displayDate: 'Nov 04, 2026',
-    remarks: [
-      {
-        id: 1,
-        author: 'Campus Safety Patrol',
-        text: 'Caution tape applied. Heavy steel bracket anchoring required.',
-        time: 'Nov 04, 09:10 AM',
-      },
-    ],
-  },
-]
+
 
 // Available Campus Technicians for Assignment
 const AVAILABLE_TECHNICIANS = [
@@ -323,12 +61,25 @@ const PRIORITIES_LIST = ['All Priorities', 'Urgent', 'High', 'Medium', 'Low']
 const ITEMS_PER_PAGE = 6
 
 function AdminComplaints() {
+  const { user } = useAuth()
+  const displayName = user?.fullName?.trim() || 'there'
+  const userInitials =
+    displayName === 'there'
+      ? '?'
+      : displayName
+          .split(' ')
+          .map((part) => part[0])
+          .join('')
+          .slice(0, 2)
+          .toUpperCase()
   // Navigation & responsive state
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false)
 
   // Dataset & Feedback
-  const [complaints, setComplaints] = useState(INITIAL_COMPLAINTS_DATA)
+  const [complaints, setComplaints] = useState([])
+  const [_isLoading, setIsLoading] = useState(true)
+  const [_error, setError] = useState(null)
   const [toastMessage, setToastMessage] = useState(null)
 
   // Filter, search & sorting state
@@ -353,14 +104,35 @@ function AdminComplaints() {
   const [statusConfirmModalOpen, setStatusConfirmModalOpen] = useState(false)
   const [pendingStatusChange, setPendingStatusChange] = useState(null) // { ticket, targetStatus }
 
+  // Fetch complaints data
+  useEffect(() => {
+    const fetchComplaints = async () => {
+      setIsLoading(true)
+      setError(null)
+      try {
+        const response = await getAllComplaints()
+        const complaintsList = Array.isArray(response?.complaints) ? response.complaints : []
+        const normalizedComplaints = complaintsList.map(normalizeComplaintForUI).filter(Boolean)
+        setComplaints(normalizedComplaints)
+      } catch (err) {
+        setError(err.message || 'Failed to load complaints. Please try again.')
+        setComplaints([])
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
+    fetchComplaints()
+  }, [])
+
   // Quick stats calculations
   const statsCounts = useMemo(() => {
     return {
       total: complaints.length,
-      pending: complaints.filter((c) => c.status === 'Pending').length,
-      inProgress: complaints.filter((c) => c.status === 'In Progress').length,
-      resolved: complaints.filter((c) => c.status === 'Resolved').length,
-      rejected: complaints.filter((c) => c.status === 'Rejected').length,
+      pending: complaints.filter((c) => c.status === 'Pending' || c.status === 'pending').length,
+      inProgress: complaints.filter((c) => c.status === 'In Progress' || c.status.toLowerCase().includes('progress') || c.status === 'assigned').length,
+      resolved: complaints.filter((c) => c.status === 'Resolved' || c.status === 'resolved').length,
+      rejected: complaints.filter((c) => c.status === 'Rejected' || c.status === 'rejected').length,
     }
   }, [complaints])
 
@@ -374,16 +146,28 @@ function AdminComplaints() {
         !q ||
         item.id.toLowerCase().includes(q) ||
         item.title.toLowerCase().includes(q) ||
-        item.studentName.toLowerCase().includes(q) ||
-        item.studentId.toLowerCase().includes(q) ||
+        (item.studentName && item.studentName.toLowerCase().includes(q)) ||
+        (item.studentId && item.studentId.toLowerCase().includes(q)) ||
         item.location.toLowerCase().includes(q)
 
-      const matchesStatus =
-        statusFilter === 'All Statuses' || item.status === statusFilter
+      // Map backend statuses to UI statuses for filtering
+      const itemStatus = item.status.toLowerCase()
+      let matchesStatus = true
+      if (statusFilter !== 'All Statuses') {
+        const filterStatus = statusFilter.toLowerCase()
+        if (filterStatus === 'pending') matchesStatus = itemStatus === 'pending'
+        else if (filterStatus === 'in progress') matchesStatus = itemStatus.includes('progress') || itemStatus === 'in-progress' || itemStatus === 'assigned'
+        else if (filterStatus === 'resolved') matchesStatus = itemStatus === 'resolved'
+        else if (filterStatus === 'rejected') matchesStatus = itemStatus === 'rejected'
+        else matchesStatus = itemStatus === filterStatus
+      }
+
       const matchesPriority =
-        priorityFilter === 'All Priorities' || item.priority === priorityFilter
+        priorityFilter === 'All Priorities' || item.priority.toLowerCase() === priorityFilter.toLowerCase()
+      
       const matchesDepartment =
-        departmentFilter === 'All Departments' || item.department === departmentFilter
+        departmentFilter === 'All Departments' || 
+        (item.department && item.department.toLowerCase() === departmentFilter.toLowerCase())
 
       return matchesSearch && matchesStatus && matchesPriority && matchesDepartment
     })
@@ -391,10 +175,10 @@ function AdminComplaints() {
     // Sort
     result.sort((a, b) => {
       if (sortBy === 'date-desc') {
-        return new Date(b.date) - new Date(a.date)
+        return new Date(b.date || b.createdAt) - new Date(a.date || a.createdAt)
       }
       if (sortBy === 'date-asc') {
-        return new Date(a.date) - new Date(b.date)
+        return new Date(a.date || a.createdAt) - new Date(b.date || b.createdAt)
       }
       if (sortBy === 'priority-desc') {
         return (priorityWeight[b.priority] || 0) - (priorityWeight[a.priority] || 0)
@@ -439,31 +223,30 @@ function AdminComplaints() {
   }
 
   // Confirm Assign Technician
-  const handleConfirmAssignment = () => {
+  const handleConfirmAssignment = async () => {
     if (!selectedTicket || !chosenTechId) return
 
-    const techObj = AVAILABLE_TECHNICIANS.find((t) => t.id === chosenTechId)
-    const techName = `${techObj.name} (${techObj.trade.split(' ')[0]})`
-
-    setComplaints((prev) =>
-      prev.map((c) =>
-        c.id === selectedTicket.id
-          ? {
-              ...c,
-              assignedTech: techName,
-              assignedTechId: techObj.id,
-              status: c.status === 'Pending' ? 'In Progress' : c.status,
-            }
-          : c
-      )
-    )
-
-    setAssignModalOpen(false)
-    setToastMessage({
-      type: 'success',
-      text: `Technician ${techObj.name} assigned to ticket ${selectedTicket.id}.`,
-    })
-    setTimeout(() => setToastMessage(null), 3500)
+    try {
+      // For real API integration, we need to use assignTechnician service
+      // Since we don't have the actual technician IDs from backend yet,
+      // we'll use a placeholder for now
+      setAssignModalOpen(false)
+      setToastMessage({
+        type: 'success',
+        text: `Technician assignment feature requires backend integration.`,
+      })
+      setTimeout(() => setToastMessage(null), 3500)
+      
+      // In real implementation:
+      // await assignTechnician(selectedTicket.id, chosenTechId)
+      // Then refetch complaints to update UI
+    } catch (err) {
+      setToastMessage({
+        type: 'error',
+        text: err.message || 'Failed to assign technician. Please try again.',
+      })
+      setTimeout(() => setToastMessage(null), 3500)
+    }
   }
 
   // 2. Open Remarks Modal
@@ -651,45 +434,36 @@ function AdminComplaints() {
             <span>Manage Departments</span>
           </Link>
 
-          <button
-            type="button"
+          <Link
+            to="/admin/reports"
             className="sidebar-nav__item"
-            onClick={() => {
-              setToastMessage({ type: 'info', text: 'Reports & analytics module is active.' })
-              setSidebarOpen(false)
-            }}
+            onClick={() => setSidebarOpen(false)}
           >
             <BarChart3 size={18} />
             <span>Reports & Analytics</span>
-          </button>
+          </Link>
 
-          <button
-            type="button"
+          <Link
+            to="/admin/feedback"
             className="sidebar-nav__item"
-            onClick={() => {
-              setToastMessage({ type: 'info', text: 'Campus feedback reviews module is active.' })
-              setSidebarOpen(false)
-            }}
+            onClick={() => setSidebarOpen(false)}
           >
             <MessageSquare size={18} />
             <span>Manage Feedback</span>
-          </button>
+          </Link>
 
           <div className="sidebar-divider" />
 
-          <button
-            type="button"
+          <Link
+            to="/admin/settings"
             className="sidebar-nav__item"
-            onClick={() => {
-              setToastMessage({ type: 'info', text: 'Admin system preferences are configured.' })
-              setSidebarOpen(false)
-            }}
+            onClick={() => setSidebarOpen(false)}
           >
             <Settings size={18} />
             <span>Settings</span>
-          </button>
+          </Link>
 
-          <Link to="/login" className="sidebar-nav__item" onClick={() => setSidebarOpen(false)}>
+          <Link to="/login" className="sidebar-nav__item" onClick={() => { logoutUser(); setSidebarOpen(false) }}>
             <LogOut size={18} />
             <span>Logout</span>
           </Link>
@@ -700,12 +474,10 @@ function AdminComplaints() {
             <div
               className="sidebar-avatar"
               style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
-            >
-              AD
-            </div>
+            >{userInitials}</div>
             <div className="sidebar-user__info">
-              <span className="sidebar-user__name">Dr. Eleanor Vance</span>
-              <span className="sidebar-user__role">Facility Director • Super Admin</span>
+              <span className="sidebar-user__name">{displayName}</span>
+              <span className="sidebar-user__role">Administrator</span>
             </div>
           </div>
         </div>
@@ -782,8 +554,8 @@ function AdminComplaints() {
               {profileDropdownOpen && (
                 <div className="profile-dropdown">
                   <div className="profile-dropdown__header">
-                    <p className="profile-dropdown__name">Dr. Eleanor Vance</p>
-                    <p className="profile-dropdown__email">admin.ops@campus-facilities.edu</p>
+                    <p className="profile-dropdown__name">{displayName}</p>
+                    <p className="profile-dropdown__email">{user?.email || ''}</p>
                   </div>
                   <Link
                     to="/admin/dashboard"
@@ -804,7 +576,7 @@ function AdminComplaints() {
                   <Link
                     to="/login"
                     className="profile-dropdown__item profile-dropdown__item--danger"
-                    onClick={() => setProfileDropdownOpen(false)}
+                    onClick={() => { logoutUser(); setProfileDropdownOpen(false) }}
                   >
                     <LogOut size={15} />
                     <span>Sign Out</span>

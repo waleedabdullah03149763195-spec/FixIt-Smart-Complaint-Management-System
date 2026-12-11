@@ -1030,3 +1030,44 @@
     display: none;
   }
 }
+
+/* ==========================================================================
+   API Requirement Notice
+   ========================================================================== */
+.api-notice-card {
+  background: #fef3c7;
+  border: 1px solid #fbbf24;
+  border-radius: 10px;
+  padding: 1.25rem;
+  margin: 1rem 0;
+}
+
+.api-notice-icon {
+  background: #f59e0b;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.75rem;
+  color: white;
+}
+
+.api-notice-content h4 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #92400e;
+  margin-bottom: 0.5rem;
+}
+
+.api-notice-content p {
+  color: #92400e;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  margin-bottom: 0.5rem;
+}
+
+.api-notice-content strong {
+  color: #78350f;
+}

@@ -15,6 +15,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react'
+import { createComplaint } from '../services/complaintService'
 import './SubmitComplaint.css'
 
 const CATEGORIES = [
@@ -27,18 +28,6 @@ const CATEGORIES = [
   'Elevators & Campus Mobility',
   'Sanitation & Waste Management',
   'Other Campus Facilities',
-]
-
-const DEPARTMENTS = [
-  'Computer Science & IT',
-  'Electrical Engineering',
-  'Mechanical Engineering',
-  'Civil Engineering',
-  'Hostel & Residential Facilities',
-  'Central Library',
-  'Science Laboratories & Research',
-  'Campus Sports & Gym Complex',
-  'Administration & Student Services',
 ]
 
 const PRIORITIES = [
@@ -67,12 +56,10 @@ const PRIORITIES = [
 const INITIAL_FORM = {
   title: '',
   category: '',
-  department: '',
   building: '',
   room: '',
   priority: 'Medium',
   description: '',
-  contactInfo: '',
 }
 
 const MAX_DESC_CHARS = 600
@@ -81,6 +68,7 @@ function SubmitComplaint() {
   const [formData, setFormData] = useState(INITIAL_FORM)
   const [selectedFiles, setSelectedFiles] = useState([])
   const [errors, setErrors] = useState({})
+  const [submitError, setSubmitError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isDragOver, setIsDragOver] = useState(false)
   const [submittedData, setSubmittedData] = useState(null)
@@ -147,7 +135,6 @@ function SubmitComplaint() {
     }
   }
 
-  // Validation
   const validate = () => {
     const nextErrors = {}
 
@@ -159,10 +146,6 @@ function SubmitComplaint() {
 
     if (!formData.category) {
       nextErrors.category = 'Please select a facility category.'
-    }
-
-    if (!formData.department) {
-      nextErrors.department = 'Please select the affected department.'
     }
 
     if (!formData.building.trim()) {
@@ -177,10 +160,6 @@ function SubmitComplaint() {
       nextErrors.description = 'Detailed description is required.'
     } else if (formData.description.trim().length < 15) {
       nextErrors.description = 'Please provide more detail (at least 15 characters).'
-    }
-
-    if (!formData.contactInfo.trim()) {
-      nextErrors.contactInfo = 'Preferred contact info is required (phone or email).'
     }
 
     return nextErrors
@@ -201,18 +180,29 @@ function SubmitComplaint() {
 
     setIsSubmitting(true)
     setErrors({})
+    setSubmitError('')
 
-    // Simulate mock network latency for submission
-    setTimeout(() => {
-      const generatedId = `CMP-${new Date().getFullYear()}-${Math.floor(
-        1000 + Math.random() * 9000
-      )}`
+    try {
+      const location = `${formData.building.trim()}, ${formData.room.trim()}`
+      const priority = formData.priority.trim().toLowerCase()
+
+      const result = await createComplaint({
+        title: formData.title.trim(),
+        description: formData.description.trim(),
+        category: formData.category,
+        location,
+        priority,
+      })
+
+      const created = result?.complaint
+      const createdDate = created?.createdAt ? new Date(created.createdAt) : new Date()
 
       setSubmittedData({
         ...formData,
-        id: generatedId,
+        id: created?._id || created?.id || '',
+        location: created?.location || location,
         filesCount: selectedFiles.length,
-        submittedAt: new Date().toLocaleDateString('en-US', {
+        submittedAt: createdDate.toLocaleDateString('en-US', {
           month: 'short',
           day: 'numeric',
           year: 'numeric',
@@ -221,11 +211,16 @@ function SubmitComplaint() {
         }),
       })
 
-      // Clean form state
       setFormData(INITIAL_FORM)
       setSelectedFiles([])
+    } catch (err) {
+      if (err?.errors && typeof err.errors === 'object') {
+        setErrors(err.errors)
+      }
+      setSubmitError(err?.message || 'Unable to submit complaint. Please try again.')
+    } finally {
       setIsSubmitting(false)
-    }, 750)
+    }
   }
 
   const handleCopyId = () => {
@@ -240,6 +235,7 @@ function SubmitComplaint() {
     setFormData(INITIAL_FORM)
     setSelectedFiles([])
     setErrors({})
+    setSubmitError('')
   }
 
   return (
@@ -316,10 +312,6 @@ function SubmitComplaint() {
                   <strong>{submittedData.category}</strong>
                 </div>
                 <div className="summary-item">
-                  <span>Department</span>
-                  <strong>{submittedData.department}</strong>
-                </div>
-                <div className="summary-item">
                   <span>Campus Location</span>
                   <strong>
                     {submittedData.building}, {submittedData.room}
@@ -328,10 +320,6 @@ function SubmitComplaint() {
                 <div className="summary-item">
                   <span>Priority Level</span>
                   <strong>{submittedData.priority} Priority</strong>
-                </div>
-                <div className="summary-item">
-                  <span>Contact Provided</span>
-                  <strong>{submittedData.contactInfo}</strong>
                 </div>
                 <div className="summary-item">
                   <span>Attachments</span>
@@ -368,6 +356,25 @@ function SubmitComplaint() {
 
               <div className="submit-form-card">
                 <form className="submit-form" onSubmit={handleSubmit} noValidate>
+                {submitError && (
+                  <div
+                    role="alert"
+                    style={{
+                      padding: '0.85rem 1rem',
+                      borderRadius: '12px',
+                      background: '#fef2f2',
+                      border: '1px solid #fecaca',
+                      color: '#b91c1c',
+                      fontSize: '0.9rem',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.5rem',
+                    }}
+                  >
+                    <AlertCircle size={18} />
+                    <span>{submitError}</span>
+                  </div>
+                )}
                   {/* Section 1: Issue Overview */}
                   <div className="submit-form-section">
                     <h2 className="submit-section-title">
@@ -421,33 +428,6 @@ function SubmitComplaint() {
                           <p id="category-error" className="submit-field-error">
                             <AlertCircle size={14} />
                             <span>{errors.category}</span>
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="submit-field">
-                        <label htmlFor="department">
-                          Department <span className="required" aria-hidden="true">*</span>
-                        </label>
-                        <select
-                          id="department"
-                          name="department"
-                          value={formData.department}
-                          onChange={handleChange}
-                          aria-invalid={Boolean(errors.department)}
-                          aria-describedby={errors.department ? 'department-error' : undefined}
-                        >
-                          <option value="">Select department...</option>
-                          {DEPARTMENTS.map((dept) => (
-                            <option key={dept} value={dept}>
-                              {dept}
-                            </option>
-                          ))}
-                        </select>
-                        {errors.department && (
-                          <p id="department-error" className="submit-field-error">
-                            <AlertCircle size={14} />
-                            <span>{errors.department}</span>
                           </p>
                         )}
                       </div>
@@ -669,34 +649,7 @@ function SubmitComplaint() {
                     )}
                   </div>
 
-                  {/* Section 6: Contact Information */}
-                  <div className="submit-form-section">
-                    <h2 className="submit-section-title">
-                      <span>6. Preferred Contact Information</span>
-                    </h2>
 
-                    <div className="submit-field">
-                      <label htmlFor="contactInfo">
-                        Contact Details <span className="required" aria-hidden="true">*</span>
-                      </label>
-                      <input
-                        id="contactInfo"
-                        name="contactInfo"
-                        type="text"
-                        placeholder="e.g. +1 (555) 234-5678 or alex.morgan@campus.edu (Available 9 AM - 5 PM)"
-                        value={formData.contactInfo}
-                        onChange={handleChange}
-                        aria-invalid={Boolean(errors.contactInfo)}
-                        aria-describedby={errors.contactInfo ? 'contactInfo-error' : undefined}
-                      />
-                      {errors.contactInfo && (
-                        <p id="contactInfo-error" className="submit-field-error">
-                          <AlertCircle size={14} />
-                          <span>{errors.contactInfo}</span>
-                        </p>
-                      )}
-                    </div>
-                  </div>
 
                   {/* Submit Actions */}
                   <div className="submit-form-actions">
