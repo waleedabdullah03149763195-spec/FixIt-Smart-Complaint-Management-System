@@ -496,6 +496,41 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
     assert.equal(rbacManager.status, 200)
   })
 
+  it('login returns the role and Staff/Student ID the portal check needs', async () => {
+    // The login page enforces the picked portal against the account's
+    // real role, and optionally checks an entered Staff ID — both need
+    // to be in the login response. The staff accounts were created by
+    // the previous test (TECH-1001/1002, TECH-100, MGR-1001, EMP-200).
+    const techLogin = await api('/api/auth/login', {
+      method: 'POST',
+      body: { email: 'real-tech@campus.edu', password: 'password123' },
+    })
+    assert.equal(techLogin.status, 200)
+    assert.equal(techLogin.data.user.role, 'technician')
+    assert.equal(techLogin.data.user.staffId, 'TECH-100')
+    assert.equal(techLogin.data.user.studentStaffId, null)
+
+    const managerLogin = await api('/api/auth/login', {
+      method: 'POST',
+      body: { email: 'real-manager@campus.edu', password: 'password123' },
+    })
+    assert.equal(managerLogin.status, 200)
+    assert.equal(managerLogin.data.user.role, 'manager')
+    assert.equal(managerLogin.data.user.staffId, 'EMP-200')
+    assert.equal(managerLogin.data.user.studentStaffId, null)
+
+    // A student login carries a Student ID and no Staff ID — so a
+    // Technician-portal check against it must fail in the browser.
+    const student = await registerAndLogin({
+      fullName: 'Portal Student',
+      email: 'portal-student@campus.edu',
+      password: 'password123',
+    })
+    assert.equal(student.user.role, 'user')
+    assert.ok(student.user.studentStaffId)
+    assert.equal(student.user.staffId, null)
+  })
+
   it('does not log in a manager/technician who does not exist', async () => {
     const ghost = await api('/api/auth/login', {
       method: 'POST',

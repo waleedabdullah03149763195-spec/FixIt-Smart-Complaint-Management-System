@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   AlertCircle,
   ArrowRight,
@@ -9,6 +9,7 @@ import {
   Eye,
   EyeOff,
   HardHat,
+  IdCard,
   Lock,
   Mail,
   Shield,
@@ -16,6 +17,15 @@ import {
   Wrench,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import {
+  LOGIN_PORTAL_STORAGE_KEY,
+  PORTAL_ID_LABELS,
+  PORTAL_LABELS,
+  normalizePortal,
+  portalMismatchMessage,
+  staffIdMatches,
+  validateStaffIdForPortal,
+} from '../utils/portal'
 import './Login.css'
 
 // Login is email + password only. There are no demo accounts: every account
@@ -51,34 +61,46 @@ const PORTALS = [
   },
 ]
 
-const PORTAL_LABELS = {
-  user: 'User',
-  admin: 'Admin',
-  technician: 'Technician',
-  manager: 'Manager',
-}
-
 const initialValues = {
   email: '',
   password: '',
+  staffId: '',
   rememberMe: false,
 }
 
 function Login() {
   const navigate = useNavigate()
-  const { login } = useAuth()
-  const [selectedRole, setSelectedRole] = useState('user')
+  const { login, logout } = useAuth()
+  const [searchParams, setSearchParams] = useSearchParams()
+  // The portal is DERIVED from the URL (?portal=technician), with
+  // sessionStorage as a fallback so a refresh keeps it too. Deriving
+  // it (instead of copying it into state in an effect) means it can
+  // never go stale: leaving the page and coming back, or using
+  // back/forward, always shows the portal from the URL. Without this
+  // the component remounts and the portal silently resets to Student.
+  const selectedRole = normalizePortal(
+    searchParams.get('portal') ||
+      (typeof window !== 'undefined'
+        ? window.sessionStorage.getItem(LOGIN_PORTAL_STORAGE_KEY)
+        : null),
+  )
   const [values, setValues] = useState(initialValues)
   const [errors, setErrors] = useState({})
   const [showPassword, setShowPassword] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [feedback, setFeedback] = useState(null)
 
-  // Portal selector only: it changes the label on the sign-in button and
-  // the help text below it. It never prefills credentials and never
-  // decides where the user goes — the account's real role does that.
+  // Portal selector: it changes the label on the sign-in button, the help
+  // text, and — for staff portals — which extra field is shown. It never
+  // prefills credentials. It also writes the choice to the URL (so it
+  // survives navigation) and to sessionStorage (so a refresh keeps it).
   const selectRole = (role) => {
-    setSelectedRole(role)
+    const nextRole = normalizePortal(role)
+    setSearchParams({ portal: nextRole }, { replace: true })
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.setItem(LOGIN_PORTAL_STORAGE_KEY, nextRole)
+    }
+    setValues((prev) => ({ ...prev, staffId: '' }))
     setErrors({})
     setFeedback(null)
   }
@@ -107,6 +129,17 @@ function Login() {
       nextErrors.password = 'Password is required.'
     }
 
+    // Staff portals have an optional ID field. It is only an extra check
+    // — email + password are the real login — but a mistyped ID (wrong
+    // prefix for this portal) is a field error before anything is sent.
+    const staffIdError = validateStaffIdForPortal(
+      selectedRole,
+      values.staffId
+    )
+    if (staffIdError) {
+      nextErrors.staffId = staffIdError
+    }
+
     return nextErrors
   }
 
@@ -130,6 +163,44 @@ function Login() {
       })
 
       if (result.success) {
+        const actualRole =
+          typeof result.user?.role === 'string'
+            ? result.user.role.trim().toLowerCase()
+            : ''
+        // ENFORCE the portal: the portal buttons are not cosmetic. If
+        // the account's real role is not the portal that was picked,
+        // do not navigate anywhere and do not leave the user logged in
+        // as the wrong role — clear the session and say so plainly.
+        if (actualRole !== selectedRole) {
+          logout()
+          setValues((prev) => ({ ...prev, password: '' }))
+          setFeedback({
+            type: 'error',
+            title: 'Wrong Portal',
+            message: portalMismatchMessage(selectedRole, actualRole),
+          })
+          return
+        }
+        // Staff portals: when an ID was entered, it must match the ID
+        // allotted to this account. Blank means "check by email and
+        // password only" — the ID is never a replacement for the password.
+        if (
+          (selectedRole === 'technician' || selectedRole === 'manager') &&
+          values.staffId.trim() &&
+          !staffIdMatches(result.user?.staffId, values.staffId)
+        ) {
+          logout()
+          const idLabel = PORTAL_ID_LABELS[selectedRole] || 'Staff ID'
+          setValues((prev) => ({ ...prev, password: '' }))
+          setFeedback({
+            type: 'error',
+            title: 'Staff ID Does Not Match',
+            message:
+              `The ${idLabel} you entered does not match the ${idLabel} allotted to this account. ` +
+              'Check the ID your admin gave you and try again, or leave it blank to sign in with email and password only.',
+          })
+          return
+        }
         navigate(result.redirectTo, { replace: true })
       } else {
         setFeedback({
@@ -319,6 +390,50 @@ function Login() {
               )}
             </div>
 
+            {(selectedRole === 'technician' || selectedRole === 'manager') && (
+              <div className="login-field">
+                <label htmlFor="staffId">
+                  {PORTAL_ID_LABELS[selectedRole] || 'Staff ID'}{' '}
+                  <span className="login-optional">(optional)</span>
+                </label>
+                <div className="login-input-wrap">
+                  <IdCard
+                    size={18}
+                    className="login-input-icon"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="staffId"
+                    name="staffId"
+                    type="text"
+                    placeholder={
+                      selectedRole === 'technician'
+                        ? 'e.g. TECH-1001'
+                        : 'e.g. MGR-1001'
+                    }
+                    value={values.staffId}
+                    onChange={handleChange}
+                    aria-invalid={Boolean(errors.staffId)}
+                    aria-describedby={
+                      errors.staffId ? 'staffId-error' : 'staffId-hint'
+                    }
+                    autoComplete="off"
+                  />
+                </div>
+                {errors.staffId ? (
+                  <p id="staffId-error" className="login-error">
+                    {errors.staffId}
+                  </p>
+                ) : (
+                  <p id="staffId-hint" className="login-hint">
+                    Leave blank to sign in with email and password only.
+                    This is the ID allotted to you by the system — it is
+                    never typed by you or your admin.
+                  </p>
+                )}
+              </div>
+            )}
+
             <div className="login-form__meta">
               <label className="login-remember">
                 <input
@@ -355,7 +470,10 @@ function Login() {
 
           <p className="login-register">
             New to FixIt?{' '}
-            <Link to="/register" className="login-link">
+            <Link
+              to={`/register?portal=${selectedRole}`}
+              className="login-link"
+            >
               Create an account
             </Link>
           </p>

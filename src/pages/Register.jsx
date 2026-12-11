@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   AlertCircle,
   ArrowLeft,
@@ -19,6 +19,8 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import './Register.css'
+
+import { normalizePortal } from '../utils/portal'
 
 const DEPARTMENTS = [
   'Computer Science & Engineering',
@@ -46,6 +48,12 @@ const initialValues = {
 
 function Register() {
   const { register } = useAuth()
+  const [searchParams] = useSearchParams()
+  // Registration is student-only, but the portal the user came from is
+  // carried through so the "Sign in" links return to the same portal
+  // on /login instead of silently resetting it to Student / User.
+  const returnPortal = normalizePortal(searchParams.get('portal'))
+  const loginHref = `/login?portal=${returnPortal}`
   const [values, setValues] = useState(initialValues)
   const [errors, setErrors] = useState({})
   const [showPassword, setShowPassword] = useState(false)
@@ -307,7 +315,7 @@ function Register() {
               </div>
 
               <div className="register-success-actions">
-                <Link to="/login" className="btn btn-primary btn-lg">
+                <Link to={loginHref} className="btn btn-primary btn-lg">
                   Proceed to Login
                 </Link>
                 <Link to="/" className="btn btn-secondary">
@@ -594,7 +602,7 @@ function Register() {
               {/* Link to Login for Existing Users */}
               <p className="register-login-prompt">
                 Already have an account?{' '}
-                <Link to="/login" className="register-link">
+                <Link to={loginHref} className="register-link">
                   Sign in
                 </Link>
               </p>

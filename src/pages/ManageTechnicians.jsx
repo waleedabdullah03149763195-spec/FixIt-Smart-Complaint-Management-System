@@ -103,6 +103,9 @@ function ManageTechnicians() {
     department: 'Computer Science & IT',
     specialization: '',
     status: 'Available',
+    // Role for the account being created in the Add form: the same form
+    // creates technicians (TECH-...) and managers (MGR-...).
+    staffRole: 'technician',
   })
   const [formErrors, setFormErrors] = useState({})
 
@@ -217,7 +220,8 @@ function ManageTechnicians() {
     }
 
     if (!formData.phone.trim()) errors.phone = 'Phone number is required.'
-    if (!formData.specialization.trim()) errors.specialization = 'Trade / Specialization is required.'
+    // Specialization is a technician-only field — managers do not need one.
+    if (formData.staffRole !== 'manager' && !formData.specialization.trim()) errors.specialization = 'Trade / Specialization is required.'
     // Only the Add form sets a password (edit keeps the existing one).
     if (addModalOpen) {
       if (!formData.password.trim()) errors.password = 'Set an initial password (at least 8 characters).'
@@ -237,6 +241,7 @@ function ManageTechnicians() {
       department: 'Computer Science & IT',
       specialization: '',
       status: 'Available',
+      staffRole: 'technician',
     })
     setFormErrors({})
     setCreatedStaff(null)
@@ -252,20 +257,24 @@ function ManageTechnicians() {
       return
     }
 
-    // No Technician ID is typed anywhere: the system allots it
-    // (TECH-1001, TECH-1002, ...) and returns it in the response.
+    // No Staff ID is typed anywhere: the system allots it
+    // (TECH-1001, TECH-1002, ... for technicians; MGR-1001, ... for
+    // managers) and returns it in the response.
+    const isManager = formData.staffRole === 'manager'
+    const roleLabel = isManager ? 'Manager' : 'Technician'
+    const idLabel = isManager ? 'Manager ID' : 'Technician ID'
     setFormErrors({})
     try {
       const response = await createStaffAccount({
         fullName: formData.name.trim(),
         email: formData.email.trim(),
         password: formData.password,
-        role: 'technician',
+        role: isManager ? 'manager' : 'technician',
         department: formData.department,
         phone: formData.phone.trim(),
       })
       const created = response?.user || {}
-      const newTechnician = {
+      const newStaff = {
         id: created._id || created.id || '',
         staffId: created.staffId || '',
         name: created.fullName || formData.name,
@@ -280,17 +289,19 @@ function ManageTechnicians() {
         active: formData.status !== 'Unavailable',
       }
 
-      setTechnicians((prev) => [newTechnician, ...prev])
+      // Managers do not belong in the technicians directory — only add
+      // technicians to this list. Either way, show the allotted ID.
+      if (!isManager) setTechnicians((prev) => [newStaff, ...prev])
       setAddModalOpen(false)
-      setCreatedStaff({ name: newTechnician.name, staffId: newTechnician.staffId })
+      setCreatedStaff({ name: newStaff.name, staffId: newStaff.staffId, roleLabel, idLabel })
       setToastMessage({
         type: 'success',
-        text: `Technician ${newTechnician.name} added — allotted Technician ID: ${newTechnician.staffId}. Share this ID with them; they will sign in with their email and password.`,
+        text: `${roleLabel} ${newStaff.name} added — allotted ${idLabel}: ${newStaff.staffId}. Share this ID with them; they will sign in with their email and password.`,
       })
       setTimeout(() => setToastMessage(null), 8000)
     } catch (err) {
       setFormErrors({
-        submit: err?.errors?.email || err?.message || 'Could not create the technician. Please try again.',
+        submit: err?.errors?.email || err?.message || `Could not create the ${roleLabel.toLowerCase()}. Please try again.`,
       })
     }
   }
@@ -305,6 +316,7 @@ function ManageTechnicians() {
       department: tech.department,
       specialization: tech.specialization,
       status: tech.status,
+      staffRole: 'technician',
     })
     setFormErrors({})
     setEditModalOpen(true)
@@ -639,7 +651,7 @@ function ManageTechnicians() {
               onClick={handleOpenAddModal}
             >
               <Plus size={16} />
-              <span>Add Technician</span>
+              <span>Add Technician / Manager</span>
             </button>
 
             <button
@@ -738,7 +750,7 @@ function ManageTechnicians() {
             </div>
           )}
 
-          {/* Allotted ID for the technician just created */}
+          {/* Allotted ID for the staff member just created */}
           {createdStaff && (
             <div
               className="admin-toast admin-toast--success"
@@ -749,8 +761,8 @@ function ManageTechnicians() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                 <CheckCircle2 size={18} />
                 <span>
-                  Technician <strong>{createdStaff.name}</strong> created — allotted
-                  Technician ID: <strong>{createdStaff.staffId}</strong>. Share this
+                  {createdStaff.roleLabel || 'Technician'} <strong>{createdStaff.name}</strong> created — allotted
+                  {createdStaff.idLabel || 'Technician ID'}: <strong>{createdStaff.staffId}</strong>. Share this
                   ID with them.
                 </span>
               </div>
@@ -1257,7 +1269,7 @@ function ManageTechnicians() {
         >
           <div className="assign-modal-card" style={{ maxWidth: '540px' }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3>Add New Campus Technician</h3>
+              <h3>{formData.staffRole === 'manager' ? 'Add New Manager' : 'Add New Campus Technician'}</h3>
               <button
                 type="button"
                 className="sidebar-close-btn"
@@ -1303,6 +1315,20 @@ function ManageTechnicians() {
                     )}
                   </div>
 
+                  <div className="modal-form-group">
+                    <label className="modal-label">
+                      <span>Role *</span>
+                    </label>
+                    <select
+                      className="modal-input"
+                      value={formData.staffRole}
+                      onChange={(e) => setFormData({ ...formData, staffRole: e.target.value })}
+                    >
+                      <option value="technician">Technician</option>
+                      <option value="manager">Manager</option>
+                    </select>
+                  </div>
+
                   <div className="modal-form-group modal-form-group--full">
                     <p
                       style={{
@@ -1315,9 +1341,9 @@ function ManageTechnicians() {
                         margin: 0,
                       }}
                     >
-                      No Technician ID to type — the system will allot one
-                      automatically (e.g. TECH-1001) and show it to you after
-                      creation. Technicians never have a Student ID.
+                      No {formData.staffRole === 'manager' ? 'Manager' : 'Technician'} ID to type — the system will allot one
+                      automatically (e.g. {formData.staffRole === 'manager' ? 'MGR-1001' : 'TECH-1001'}) and show it to you after
+                      creation. Technicians and managers never have a Student ID.
                     </p>
                   </div>
 
@@ -1372,7 +1398,7 @@ function ManageTechnicians() {
 
                   <div className="modal-form-group modal-form-group--full">
                     <label className="modal-label">
-                      <span>Specialization / Trade *</span>
+                      <span>{formData.staffRole === 'manager' ? 'Area / Focus (optional for managers)' : 'Specialization / Trade *'}</span>
                     </label>
                     <input
                       type="text"
@@ -1420,7 +1446,7 @@ function ManageTechnicians() {
                   Cancel
                 </button>
                 <button type="submit" className="btn-settings-save">
-                  Add Technician
+                  {formData.staffRole === 'manager' ? 'Add Manager' : 'Add Technician'}
                 </button>
               </div>
             </form>

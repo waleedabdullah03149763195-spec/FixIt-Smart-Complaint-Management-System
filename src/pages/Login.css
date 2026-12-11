@@ -372,6 +372,18 @@
   font-size: 0.85rem;
 }
 
+.login-hint {
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.login-optional {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 0.85rem;
+}
+
 .login-form__meta {
   display: flex;
   align-items: center;
