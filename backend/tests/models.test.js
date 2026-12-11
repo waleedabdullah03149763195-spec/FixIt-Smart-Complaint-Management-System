@@ -47,7 +47,7 @@ describe('User validation (Postgres model)', () => {
     assert.deepEqual(errors, {})
   })
 
-  it('enforces the per-role ID rules: Student ID for users, Staff ID for staff', () => {
+  it('enforces the per-role ID rules: Student ID for users, system-allotted Staff ID for staff', () => {
     // A student needs a Student ID and must not have a Staff ID
     assert.ok(
       validateUserData({
@@ -67,14 +67,26 @@ describe('User validation (Postgres model)', () => {
         staffId: 'TECH-001',
       }).errors.staffId
     )
-    // A technician needs a Technician ID and must not have a Student ID
-    assert.ok(
+    // Staff IDs are allotted by the system, so a technician/manager
+    // without one in the request is valid — but they must still not
+    // have a Student ID, and a supplied Staff ID must be valid.
+    assert.deepEqual(
       validateUserData({
-        fullName: 'Tech No Id',
+        fullName: 'Tech No Id Yet',
         email: 't@campus.edu',
         password: 'password123',
         role: 'technician',
-      }).errors.staffId
+      }).errors,
+      {}
+    )
+    assert.deepEqual(
+      validateUserData({
+        fullName: 'Manager No Id Yet',
+        email: 'm@campus.edu',
+        password: 'password123',
+        role: 'manager',
+      }).errors,
+      {}
     )
     assert.ok(
       validateUserData({
@@ -85,15 +97,6 @@ describe('User validation (Postgres model)', () => {
         staffId: 'TECH-001',
         studentStaffId: 'STU-001',
       }).errors.studentStaffId
-    )
-    // A manager needs an Employee ID and must not have a Student ID
-    assert.ok(
-      validateUserData({
-        fullName: 'Manager No Id',
-        email: 'm@campus.edu',
-        password: 'password123',
-        role: 'manager',
-      }).errors.staffId
     )
     assert.deepEqual(
       validateUserData({

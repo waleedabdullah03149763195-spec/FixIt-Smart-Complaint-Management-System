@@ -1,7 +1,9 @@
 .login-page {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 1.05fr 0.95fr;
+  /* minmax(0, ...) stops grid children from forcing the columns wider
+     than the viewport (the old 1.05fr / 0.95fr tracks could blow out). */
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
   background: var(--white);
 }
 
@@ -140,10 +142,12 @@
   place-items: center;
   padding: 2.5rem 1.5rem;
   background: linear-gradient(180deg, #f8fbff 0%, #ffffff 55%);
+  min-width: 0;
 }
 
 .login-panel__inner {
-  width: min(100%, 420px);
+  width: min(100%, 480px);
+  min-width: 0;
 }
 
 .login-panel__header {
@@ -206,6 +210,7 @@
   border-radius: 14px;
   background: #f8fafc;
   border: 1.5px solid #e2e8f0;
+  min-width: 0;
 }
 
 .login-demo-roles__title {
@@ -218,6 +223,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.75rem;
+  min-width: 0;
 }
 
 .login-demo-roles__title small {
@@ -225,12 +233,16 @@
   font-weight: 500;
   text-transform: none;
   color: #94a3b8;
+  min-width: 0;
 }
 
 .login-demo-roles__grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* minmax(0, 1fr) is the key fix: grid items may shrink below their
+     content size instead of forcing the grid wider than its container. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.55rem;
+  min-width: 0;
 }
 
 .login-demo-btn {
@@ -247,6 +259,14 @@
   transition: all 0.2s ease;
   text-align: left;
   width: 100%;
+  min-width: 0;
+}
+
+/* Icon + label row inside each portal card: must be allowed to shrink
+   and wrap instead of pushing the card wider than its grid column. */
+.login-demo-btn > div {
+  min-width: 0;
+  flex-wrap: wrap;
 }
 
 .login-demo-btn:hover {
@@ -264,15 +284,20 @@
 .login-demo-btn strong {
   font-size: 0.85rem;
   font-weight: 700;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .login-demo-btn span {
   font-size: 0.72rem;
   color: #64748b;
   margin-top: 0.18rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* The old nowrap + ellipsis truncated every portal description
+     mid-sentence ("...created by an admin — t..."). Let the full
+     description wrap onto as many lines as it needs. */
+  white-space: normal;
+  line-height: 1.45;
+  overflow-wrap: break-word;
   max-width: 100%;
 }
 
@@ -421,6 +446,11 @@
 }
 
 @media (max-width: 480px) {
+  /* One portal card per row on phones so nothing is ever squeezed. */
+  .login-demo-roles__grid {
+    grid-template-columns: 1fr;
+  }
+
   .login-visual__rows div {
     flex-direction: column;
     gap: 0.2rem;

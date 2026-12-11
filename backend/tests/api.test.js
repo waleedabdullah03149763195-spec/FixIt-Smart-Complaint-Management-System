@@ -390,20 +390,41 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
     })
     assert.equal(noSecondAdmin.status, 400)
 
-    // A technician needs a Technician ID and gets NO Student ID
-    const noStaffId = await api('/api/rbac/users', {
+    // A technician needs NO typed ID: the system allots TECH-1001,
+    // then TECH-1002 for the next one — and no Student ID either.
+    const autoTech1 = await api('/api/rbac/users', {
       method: 'POST',
       token: admin.token,
       body: {
-        fullName: 'Tech No Id',
-        email: 'technoid@campus.edu',
+        fullName: 'Auto Tech One',
+        email: 'auto-tech1@campus.edu',
         password: 'password123',
         role: 'technician',
+        department: 'Electrical',
       },
     })
-    assert.equal(noStaffId.status, 400)
-    assert.ok(noStaffId.data.errors.staffId)
+    assert.equal(autoTech1.status, 201, JSON.stringify(autoTech1.data))
+    assert.equal(autoTech1.data.user.role, 'technician')
+    assert.equal(autoTech1.data.user.staffId, 'TECH-1001')
+    assert.equal(autoTech1.data.user.studentStaffId, null)
+    assert.equal(autoTech1.data.user.isVerified, true)
 
+    const autoTech2 = await api('/api/rbac/users', {
+      method: 'POST',
+      token: admin.token,
+      body: {
+        fullName: 'Auto Tech Two',
+        email: 'auto-tech2@campus.edu',
+        password: 'password123',
+        role: 'technician',
+        department: 'Electrical',
+      },
+    })
+    assert.equal(autoTech2.status, 201, JSON.stringify(autoTech2.data))
+    assert.equal(autoTech2.data.user.staffId, 'TECH-1002')
+    assert.notEqual(autoTech2.data.user.staffId, autoTech1.data.user.staffId)
+
+    // A supplied Staff ID still works (e.g. migrating an existing roster)
     const tech = await api('/api/rbac/users', {
       method: 'POST',
       token: admin.token,
@@ -432,8 +453,25 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
     const rbacTech = await api('/api/rbac/technician', { token: techLogin.data.token })
     assert.equal(rbacTech.status, 200)
 
-    // A manager is created the same way, with an Employee ID
+    // A manager is created the same way — the system allots MGR-1001
     const manager = await api('/api/rbac/users', {
+      method: 'POST',
+      token: admin.token,
+      body: {
+        fullName: 'Auto Manager',
+        email: 'auto-manager@campus.edu',
+        password: 'password123',
+        role: 'manager',
+        department: 'Campus Administration',
+      },
+    })
+    assert.equal(manager.status, 201, JSON.stringify(manager.data))
+    assert.equal(manager.data.user.role, 'manager')
+    assert.equal(manager.data.user.staffId, 'MGR-1001')
+    assert.equal(manager.data.user.studentStaffId, null)
+
+    // A supplied Employee ID still works too
+    const legacyManager = await api('/api/rbac/users', {
       method: 'POST',
       token: admin.token,
       body: {
@@ -445,10 +483,8 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
         department: 'Campus Administration',
       },
     })
-    assert.equal(manager.status, 201, JSON.stringify(manager.data))
-    assert.equal(manager.data.user.role, 'manager')
-    assert.equal(manager.data.user.staffId, 'EMP-200')
-    assert.equal(manager.data.user.studentStaffId, null)
+    assert.equal(legacyManager.status, 201, JSON.stringify(legacyManager.data))
+    assert.equal(legacyManager.data.user.staffId, 'EMP-200')
 
     const managerLogin = await api('/api/auth/login', {
       method: 'POST',

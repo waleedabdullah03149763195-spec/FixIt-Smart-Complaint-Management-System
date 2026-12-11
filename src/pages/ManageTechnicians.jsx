@@ -35,6 +35,7 @@ import {
   X,
 } from 'lucide-react'
 import { getAvailableTechnicians, assignTechnician, getAllComplaints, normalizeComplaintForUI } from '../services/complaintService'
+import { createStaffAccount } from '../services/adminService'
 import './ManageTechnicians.css'
 import { useAuth } from '../context/AuthContext'
 
@@ -89,10 +90,15 @@ function ManageTechnicians() {
   const [activeTech, setActiveTech] = useState(null)
   const [selectedComplaintId, setSelectedComplaintId] = useState('')
 
+  // The ID the system allotted to the technician just created — shown
+  // prominently after creation so the admin can pass it on.
+  const [createdStaff, setCreatedStaff] = useState(null)
+
   // Form State for Add / Edit
   const [formData, setFormData] = useState({
     name: '',
     email: '',
+    password: '',
     phone: '',
     department: 'Computer Science & IT',
     specialization: '',
@@ -109,12 +115,15 @@ function ManageTechnicians() {
         const response = await getAvailableTechnicians()
         const techniciansList = Array.isArray(response?.technicians) ? response.technicians : []
         
-        // Map backend technician data to UI format
+        // Map backend technician data to UI format. `id` is the database
+        // id (used when assigning complaints); `staffId` is the
+        // system-allotted Technician ID shown in the directory.
         const mappedTechnicians = techniciansList.map(tech => ({
-          id: tech._id || `TECH-${Math.random().toString(36).substr(2, 4)}`,
+          id: tech._id || tech.id || '',
+          staffId: tech.staffId || '',
           name: tech.fullName || 'Unknown Technician',
           email: tech.email || '',
-          phone: 'Not provided', // Backend doesn't provide phone
+          phone: tech.phone || 'Not provided',
           department: tech.department || 'General',
           specialization: 'Technician', // Default specialization
           status: 'Available', // Default status
@@ -181,6 +190,7 @@ function ManageTechnicians() {
       const matchesSearch =
         !q ||
         tech.name.toLowerCase().includes(q) ||
+        (tech.staffId || '').toLowerCase().includes(q) ||
         tech.id.toLowerCase().includes(q) ||
         tech.specialization.toLowerCase().includes(q) ||
         tech.department.toLowerCase().includes(q)
@@ -208,6 +218,11 @@ function ManageTechnicians() {
 
     if (!formData.phone.trim()) errors.phone = 'Phone number is required.'
     if (!formData.specialization.trim()) errors.specialization = 'Trade / Specialization is required.'
+    // Only the Add form sets a password (edit keeps the existing one).
+    if (addModalOpen) {
+      if (!formData.password.trim()) errors.password = 'Set an initial password (at least 8 characters).'
+      else if (formData.password.length < 8) errors.password = 'Password must be at least 8 characters long.'
+    }
 
     return errors
   }
@@ -217,16 +232,18 @@ function ManageTechnicians() {
     setFormData({
       name: '',
       email: '',
+      password: '',
       phone: '',
       department: 'Computer Science & IT',
       specialization: '',
       status: 'Available',
     })
     setFormErrors({})
+    setCreatedStaff(null)
     setAddModalOpen(true)
   }
 
-  const handleSaveNewTechnician = (e) => {
+  const handleSaveNewTechnician = async (e) => {
     e.preventDefault()
     const errors = validateTechForm()
 
@@ -235,23 +252,47 @@ function ManageTechnicians() {
       return
     }
 
-    const newId = `TECH-${100 + technicians.length + 1}`
-    const newTechnician = {
-      ...formData,
-      id: newId,
-      assignedTasks: 0,
-      completedTasks: 0,
-      rating: 5.0,
-      active: formData.status !== 'Unavailable',
-    }
+    // No Technician ID is typed anywhere: the system allots it
+    // (TECH-1001, TECH-1002, ...) and returns it in the response.
+    setFormErrors({})
+    try {
+      const response = await createStaffAccount({
+        fullName: formData.name.trim(),
+        email: formData.email.trim(),
+        password: formData.password,
+        role: 'technician',
+        department: formData.department,
+        phone: formData.phone.trim(),
+      })
+      const created = response?.user || {}
+      const newTechnician = {
+        id: created._id || created.id || '',
+        staffId: created.staffId || '',
+        name: created.fullName || formData.name,
+        email: created.email || formData.email,
+        phone: created.phone || formData.phone,
+        department: created.department || formData.department,
+        specialization: formData.specialization,
+        status: formData.status,
+        assignedTasks: 0,
+        completedTasks: 0,
+        rating: 5.0,
+        active: formData.status !== 'Unavailable',
+      }
 
-    setTechnicians((prev) => [newTechnician, ...prev])
-    setAddModalOpen(false)
-    setToastMessage({
-      type: 'success',
-      text: `Technician ${newTechnician.name} (${newId}) added successfully to roster!`,
-    })
-    setTimeout(() => setToastMessage(null), 3500)
+      setTechnicians((prev) => [newTechnician, ...prev])
+      setAddModalOpen(false)
+      setCreatedStaff({ name: newTechnician.name, staffId: newTechnician.staffId })
+      setToastMessage({
+        type: 'success',
+        text: `Technician ${newTechnician.name} added — allotted Technician ID: ${newTechnician.staffId}. Share this ID with them; they will sign in with their email and password.`,
+      })
+      setTimeout(() => setToastMessage(null), 8000)
+    } catch (err) {
+      setFormErrors({
+        submit: err?.errors?.email || err?.message || 'Could not create the technician. Please try again.',
+      })
+    }
   }
 
   // 2. Edit Technician
@@ -418,7 +459,7 @@ function ManageTechnicians() {
     setDeleteConfirmModalOpen(false)
     setToastMessage({
       type: 'info',
-      text: `Technician ${activeTech.name} (${activeTech.id}) removed from campus roster.`,
+      text: `Technician ${activeTech.name} (${activeTech.staffId || activeTech.id}) removed from campus roster.`,
     })
     setTimeout(() => setToastMessage(null), 3500)
   }
@@ -697,6 +738,33 @@ function ManageTechnicians() {
             </div>
           )}
 
+          {/* Allotted ID for the technician just created */}
+          {createdStaff && (
+            <div
+              className="admin-toast admin-toast--success"
+              role="status"
+              aria-live="polite"
+              style={{ marginBottom: '1rem' }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                <CheckCircle2 size={18} />
+                <span>
+                  Technician <strong>{createdStaff.name}</strong> created — allotted
+                  Technician ID: <strong>{createdStaff.staffId}</strong>. Share this
+                  ID with them.
+                </span>
+              </div>
+              <button
+                type="button"
+                className="profile-toast-close"
+                onClick={() => setCreatedStaff(null)}
+                aria-label="Dismiss message"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          )}
+
           {/* ================================================================
               1. Top Statistics Quick Strip
               ================================================================ */}
@@ -907,7 +975,7 @@ function ManageTechnicians() {
                         </div>
                         <div>
                           <h3 className="tech-name">{tech.name}</h3>
-                          <span className="tech-id-badge">{tech.id}</span>
+                          <span className="tech-id-badge">{tech.staffId || tech.id}</span>
                         </div>
                       </div>
 
@@ -1053,7 +1121,7 @@ function ManageTechnicians() {
                     <tr key={tech.id}>
                       <td>
                         <span className="tech-id-badge" style={{ fontSize: '0.82rem' }}>
-                          {tech.id}
+                          {tech.staffId || tech.id}
                         </span>
                       </td>
 
@@ -1235,6 +1303,40 @@ function ManageTechnicians() {
                     )}
                   </div>
 
+                  <div className="modal-form-group modal-form-group--full">
+                    <p
+                      style={{
+                        fontSize: '0.84rem',
+                        color: '#0369a1',
+                        background: '#f0f9ff',
+                        border: '1px solid #bae6fd',
+                        borderRadius: '10px',
+                        padding: '0.6rem 0.75rem',
+                        margin: 0,
+                      }}
+                    >
+                      No Technician ID to type — the system will allot one
+                      automatically (e.g. TECH-1001) and show it to you after
+                      creation. Technicians never have a Student ID.
+                    </p>
+                  </div>
+
+                  <div className="modal-form-group">
+                    <label className="modal-label">
+                      <span>Initial Password *</span>
+                    </label>
+                    <input
+                      type="password"
+                      className={`modal-input ${formErrors.password ? 'modal-input--error' : ''}`}
+                      placeholder="At least 8 characters"
+                      value={formData.password}
+                      onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                    />
+                    {formErrors.password && (
+                      <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>{formErrors.password}</span>
+                    )}
+                  </div>
+
                   <div className="modal-form-group">
                     <label className="modal-label">
                       <span>Phone Number *</span>
@@ -1303,6 +1405,12 @@ function ManageTechnicians() {
                 </div>
               </div>
 
+              {formErrors.submit && (
+                <p style={{ fontSize: '0.84rem', color: '#dc2626', padding: '0 1.25rem' }} role="alert">
+                  {formErrors.submit}
+                </p>
+              )}
+
               <div className="modal-footer">
                 <button
                   type="button"
@@ -1332,7 +1440,7 @@ function ManageTechnicians() {
         >
           <div className="assign-modal-card" style={{ maxWidth: '540px' }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3>Edit Technician Record ({activeTech.id})</h3>
+              <h3>Edit Technician Record ({activeTech.staffId || activeTech.id})</h3>
               <button
                 type="button"
                 className="sidebar-close-btn"
@@ -1481,7 +1589,7 @@ function ManageTechnicians() {
                     {activeTech.name}
                   </h3>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.2rem' }}>
-                    <span className="tech-id-badge">{activeTech.id}</span>
+                    <span className="tech-id-badge">{activeTech.staffId || activeTech.id}</span>
                     <span className={_getStatusBadgeClass(activeTech.status)}>
                       {activeTech.status}
                     </span>
@@ -1672,7 +1780,7 @@ function ManageTechnicians() {
             <h3 className="confirm-title">Remove Technician Record?</h3>
 
             <p className="confirm-desc">
-              Are you sure you want to delete <strong>{activeTech.name}</strong> ({activeTech.id})
+              Are you sure you want to delete <strong>{activeTech.name}</strong> ({activeTech.staffId || activeTech.id})
               from the active campus facility directory? Any ongoing work orders should be
               reassigned before removing this staff member.
             </p>

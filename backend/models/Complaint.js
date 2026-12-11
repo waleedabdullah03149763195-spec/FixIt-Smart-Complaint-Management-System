@@ -175,7 +175,7 @@ export async function deleteComplaintById(id) {
 
 export async function findTechnicians() {
   const result = await query(
-    `SELECT id, full_name, email, role, department, phone, student_staff_id, created_at, updated_at
+    `SELECT id, full_name, email, role, department, phone, staff_id, student_staff_id, created_at, updated_at
        FROM users WHERE role = 'technician' ORDER BY full_name ASC`
   )
   return result.rows.map(toSafeUser)

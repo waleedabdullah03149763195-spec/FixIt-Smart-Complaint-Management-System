@@ -15,6 +15,7 @@ import {
   findUserByStaffId,
   findUserByStudentStaffId,
   findUsersByRole,
+  generateStaffId,
   setResetToken,
   updateUserPassword,
   validateUserData,
@@ -316,9 +317,13 @@ export async function registerUser(req, res, next) {
  * them, and this endpoint can never create an admin or a plain user.
  *
  * Required: fullName, email, password, role ('technician' | 'manager'),
- * staffId (Technician ID for technicians, Employee ID for managers),
- * department. The account is verified by the creating admin at creation
- * time (isVerified = true, createdByAdmin = true) and has NO Student ID.
+ * department. The Staff ID is NOT typed by anyone: the system allots it
+ * (TECH-1001, TECH-1002, ... for technicians; MGR-1001, ... for managers)
+ * and returns it in the response so the admin can tell the new staff
+ * member their ID. A staffId may still be supplied (e.g. migrating an
+ * existing roster) — it is validated and must be unique. The account is
+ * verified by the creating admin at creation time (isVerified = true,
+ * createdByAdmin = true) and has NO Student ID.
  */
 export async function createStaffAccount(req, res, next) {
   try {
@@ -362,27 +367,56 @@ export async function createStaffAccount(req, res, next) {
       return next(createHttpError(409, message, { email: message }))
     }
 
-    const staffId = String(payload.staffId).trim()
-    if (await findUserByStaffId(staffId)) {
+    // Staff ID: supplied one must be unique; omitted one is allotted by
+    // the system. The insert is retried on a unique-violation so two
+    // admins creating staff at the same moment can never collide.
+    const suppliedStaffId =
+      typeof payload.staffId === 'string' && payload.staffId.trim()
+        ? payload.staffId.trim()
+        : null
+    if (suppliedStaffId && (await findUserByStaffId(suppliedStaffId))) {
       const message = 'An account with this Staff ID already exists.'
       return next(createHttpError(409, message, { staffId: message }))
     }
 
-    const createdUser = await createUser({
-      fullName: String(payload.fullName).trim(),
-      email,
-      password: payload.password,
-      role,
-      staffId,
-      isVerified: true,
-      createdByAdmin: true,
-      department: typeof payload.department === 'string' ? payload.department.trim() : '',
-      phone: payload.phone,
-    })
+    let createdUser = null
+    let staffId = suppliedStaffId
+    for (let attempt = 0; attempt < 5 && !createdUser; attempt += 1) {
+      if (!staffId) staffId = await generateStaffId(role)
+      try {
+        createdUser = await createUser({
+          fullName: String(payload.fullName).trim(),
+          email,
+          password: payload.password,
+          role,
+          staffId,
+          isVerified: true,
+          createdByAdmin: true,
+          department:
+            typeof payload.department === 'string' ? payload.department.trim() : '',
+          phone: payload.phone,
+        })
+      } catch (error) {
+        // 23505 = unique_violation. Only retry when the clash is on the
+        // system-allotted Staff ID; a supplied duplicate was checked above.
+        if (error?.code === '23505' && !suppliedStaffId) {
+          staffId = null
+          continue
+        }
+        throw error
+      }
+    }
+    if (!createdUser) {
+      return next(
+        createHttpError(500, 'Could not allot a Staff ID. Please try again.')
+      )
+    }
 
+    const idLabel =
+      role === 'technician' ? 'Technician ID' : 'Manager ID'
     return res.status(201).json({
       success: true,
-      message: `${role === 'technician' ? 'Technician' : 'Manager'} account created successfully.`,
+      message: `${role === 'technician' ? 'Technician' : 'Manager'} account created successfully. Allotted ${idLabel}: ${createdUser.staffId}.`,
       user: createdUser,
     })
   } catch (error) {

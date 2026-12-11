@@ -15,7 +15,9 @@ function AboutHero() {
             <Wrench size={14} />
             About Our Platform
           </p>
-          <h1 className="about-hero__title">About FixIt</h1>
+          <h1 className="about-hero__title">
+            About <span className="title-accent">FixIt</span>
+          </h1>
           <p className="about-hero__subtitle">
             FixIt is a smart complaint and maintenance management system built
             to help campuses report issues, assign technicians, and track

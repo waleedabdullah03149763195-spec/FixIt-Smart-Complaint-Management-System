@@ -1,9 +1,20 @@
 /* ===== About Hero ===== */
 .about-hero {
   position: relative;
-  padding: 4.5rem 0 4.75rem;
+  padding: 5.25rem 0 5.5rem;
   overflow: hidden;
-  background: linear-gradient(180deg, #f8fbff 0%, #ffffff 72%);
+  background:
+    radial-gradient(720px 340px at 85% -10%, rgba(37, 99, 235, 0.14), transparent 60%),
+    radial-gradient(560px 300px at -5% 90%, rgba(14, 165, 233, 0.1), transparent 60%),
+    linear-gradient(180deg, #eef4ff 0%, #f8fbff 45%, #ffffff 100%);
+}
+
+.about-hero__content {
+  animation: fade-up 0.6s ease both;
+}
+
+.about-hero__visual {
+  animation: fade-up 0.6s ease 0.12s both;
 }
 
 .about-hero__bg {
@@ -22,26 +33,43 @@
 
 .about-hero__title {
   font-family: var(--font-display);
-  font-size: clamp(2.3rem, 4.4vw, 3.4rem);
-  line-height: 1.08;
+  font-size: clamp(2.4rem, 4.6vw, 3.6rem);
+  line-height: 1.06;
   letter-spacing: -0.04em;
   color: var(--navy);
-  margin-bottom: 1rem;
+  margin-bottom: 1.15rem;
+  text-wrap: balance;
 }
 
 .about-hero__subtitle {
-  font-size: 1.08rem;
+  font-size: 1.12rem;
   color: var(--muted);
   max-width: 36rem;
-  line-height: 1.7;
+  line-height: 1.75;
 }
 
 .about-visual-card {
+  position: relative;
+  overflow: hidden;
   background: var(--white);
   border: 1px solid var(--border);
   border-radius: 24px;
-  padding: 1.5rem;
-  box-shadow: var(--shadow-lg);
+  padding: 1.6rem 1.5rem 1.5rem;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.16), 0 4px 14px rgba(37, 99, 235, 0.08);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.about-visual-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: linear-gradient(90deg, var(--primary), #0ea5e9, #6366f1);
+}
+
+.about-visual-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 30px 70px rgba(15, 23, 42, 0.18), 0 6px 18px rgba(37, 99, 235, 0.1);
 }
 
 .about-visual-card__header {
@@ -59,6 +87,7 @@
   place-items: center;
   color: var(--white);
   background: linear-gradient(135deg, var(--primary-light), var(--navy-soft));
+  box-shadow: 0 10px 22px rgba(37, 99, 235, 0.28);
   flex-shrink: 0;
 }
 
@@ -88,8 +117,15 @@
   padding: 0.95rem 1rem;
   border-radius: 14px;
   border: 1px solid var(--border);
-  background: #fcfdff;
+  background: linear-gradient(180deg, #f0f6ff, #fcfdff);
   color: var(--primary);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.about-visual-row:hover {
+  transform: translateX(3px);
+  border-color: #bfdbfe;
+  box-shadow: var(--shadow-sm);
 }
 
 .about-visual-row strong {
@@ -107,22 +143,35 @@
 
 /* ===== Our Story ===== */
 .about-story {
-  padding-top: 3.5rem;
+  padding-top: 4rem;
 }
 
 .about-story__layout {
   display: grid;
   grid-template-columns: 0.85fr 1.15fr;
-  gap: 2rem;
+  gap: 3rem;
   align-items: center;
 }
 
+.about-story__intro .section-title {
+  margin-bottom: 0;
+}
+
 .about-story__panel {
-  background: var(--white);
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
   border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
   border-radius: var(--radius);
-  padding: 1.8rem;
+  padding: 2rem;
   box-shadow: var(--shadow-sm);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.about-story__panel:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-md);
 }
 
 .about-story__panel p {
@@ -133,7 +182,7 @@
 
 /* ===== Mission & Vision ===== */
 .about-mission {
-  background: var(--bg);
+  background: linear-gradient(180deg, #f8fafc 0%, #eef4ff 100%);
 }
 
 .about-mission__grid {
@@ -143,18 +192,41 @@
 }
 
 .about-mission__card {
+  position: relative;
+  overflow: hidden;
   background: var(--white);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 1.8rem;
+  padding: 2rem 1.8rem;
   box-shadow: var(--shadow-sm);
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.about-mission__card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: linear-gradient(90deg, var(--primary), #0ea5e9);
+  opacity: 0;
+  transition: opacity 0.25s ease;
 }
 
 .about-mission__card:hover {
-  transform: translateY(-4px);
-  box-shadow: var(--shadow-md);
+  transform: translateY(-6px);
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.12);
   border-color: #bfdbfe;
+}
+
+.about-mission__card:hover::before {
+  opacity: 1;
+}
+
+.about-mission__card:hover .icon-wrap {
+  background: linear-gradient(135deg, var(--primary-light), var(--primary-dark));
+  color: var(--white);
+  box-shadow: 0 8px 18px rgba(37, 99, 235, 0.3);
+  transform: translateY(-2px);
 }
 
 .about-mission__card h3 {
@@ -170,10 +242,28 @@
 }
 
 /* ===== Workflow ===== */
+/* Dashed connector line behind the step cards on wide screens. */
 .about-workflow__grid {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 1.25rem;
+}
+
+@media (min-width: 1025px) {
+  .about-workflow__grid::before {
+    content: '';
+    position: absolute;
+    top: 3.4rem;
+    left: 12%;
+    right: 12%;
+    border-top: 2px dashed #bfdbfe;
+    pointer-events: none;
+  }
+
+  .about-workflow__grid .how__card {
+    z-index: 1;
+  }
 }
 
 /* ===== Why Choose ===== */
@@ -225,12 +315,16 @@
 
 @media (max-width: 640px) {
   .about-hero {
-    padding: 2.5rem 0 3rem;
+    padding: 3rem 0 3.5rem;
   }
 
   .about-mission__grid,
   .about-workflow__grid,
   .why__grid {
     grid-template-columns: 1fr;
+  }
+
+  .about-story__panel {
+    padding: 1.6rem;
   }
 }

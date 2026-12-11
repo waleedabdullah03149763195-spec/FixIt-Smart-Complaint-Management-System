@@ -8,6 +8,36 @@ export const USER_ROLES = ['user', 'admin', 'technician', 'manager']
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export const PHONE_FORMAT_REGEX = /^[+]?[\d\s().-]+$/
 
+export const STAFF_ID_PREFIXES = { technician: 'TECH-', manager: 'MGR-' }
+export const STAFF_ID_START_NUMBER = 1001
+
+/**
+ * Allot the next system-generated Staff ID for a technician or manager.
+ * Technicians get TECH-1001, TECH-1002, ... and managers get MGR-1001,
+ * MGR-1002, ... — nobody types these IDs by hand. The number is one more
+ * than the highest numeric suffix already in use for that role (managers
+ * also count legacy EMP- numbers so an old EMP-201 can never collide).
+ * The staff_id column is UNIQUE, so a race is still safe: the caller
+ * retries with a fresh number on a unique-violation.
+ */
+export async function generateStaffId(role) {
+  const prefix = STAFF_ID_PREFIXES[role]
+  if (!prefix) throw new Error(`Cannot generate a Staff ID for role: ${role}`)
+  const patterns =
+    role === 'manager' ? ['MGR-%', 'EMP-%'] : ['TECH-%']
+  const result = await query(
+    `SELECT staff_id FROM users
+      WHERE ${patterns.map((_, i) => `staff_id LIKE $${i + 1}`).join(' OR ')}`,
+    patterns
+  )
+  let max = STAFF_ID_START_NUMBER - 1
+  for (const row of result.rows) {
+    const match = String(row.staff_id || '').match(/(\d+)$/)
+    if (match) max = Math.max(max, Number(match[1]))
+  }
+  return `${prefix}${max + 1}`
+}
+
 const normalizeOptionalString = (value) => {
   if (typeof value !== 'string') return undefined
   const trimmed = value.trim()
@@ -49,9 +79,12 @@ export function validateUserData(data = {}) {
   }
 
   // ID rules per role:
-  // - user (student): Student ID is REQUIRED, a Staff ID is not allowed.
-  // - technician / manager: a Staff ID (Technician ID / Employee ID) is
-  //   REQUIRED, a Student ID is not allowed.
+  // - user (student): Student ID is REQUIRED (typed by the student on
+  //   public registration), a Staff ID is not allowed.
+  // - technician / manager: a Staff ID is allotted BY THE SYSTEM at
+  //   creation time (TECH-1001... / MGR-1001...), so it is OPTIONAL in
+  //   the request — if one IS supplied it must be a valid, unique ID.
+  //   A Student ID is never allowed for staff.
   // - admin: created by the seed script, needs neither ID.
   const studentStaffId = normalizeOptionalString(data.studentStaffId)
   const staffId = normalizeOptionalString(data.staffId)
@@ -65,12 +98,8 @@ export function validateUserData(data = {}) {
     if (!studentStaffId) errors.studentStaffId = 'Student ID is required.'
     if (staffId) errors.staffId = 'Students do not have a Staff ID.'
   } else if (role === 'technician' || role === 'manager') {
-    if (!staffId) {
-      errors.staffId =
-        role === 'technician'
-          ? 'Technician ID is required.'
-          : 'Employee ID is required.'
-    }
+    // No staffId required here — the system allots one (TECH-/MGR-)
+    // when the account is created. A supplied one is validated above.
     if (studentStaffId) {
       errors.studentStaffId =
         role === 'technician'
@@ -257,6 +286,9 @@ export async function updateUserPassword(userId, plainPassword) {
 
 export default {
   USER_ROLES,
+  STAFF_ID_PREFIXES,
+  STAFF_ID_START_NUMBER,
+  generateStaffId,
   validateUserData,
   toSafeUser,
   hashPassword,

@@ -23,7 +23,8 @@ function Hero() {
             Smart Campus Maintenance
           </p>
           <h1 className="hero__title">
-            Maintenance Problems? We&apos;ve Got You Covered.
+            Maintenance Problems? We&apos;ve Got You{' '}
+            <span className="title-accent">Covered.</span>
           </h1>
           <p className="hero__description">
             FixIt is a smart complaint and maintenance management system that

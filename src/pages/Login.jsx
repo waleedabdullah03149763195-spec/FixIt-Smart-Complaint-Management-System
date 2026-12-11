@@ -34,19 +34,19 @@ const PORTALS = [
   {
     role: 'admin',
     label: 'Administrator',
-    hint: 'Admin accounts are created by an admin — they cannot be registered here.',
+    hint: 'Admin portal — sign in here with your admin email and password. Admin accounts cannot be registered here.',
     icon: Shield,
   },
   {
     role: 'technician',
     label: 'Technician',
-    hint: 'Technician accounts are created by an admin, with a Technician ID.',
+    hint: 'Technician accounts are created by an admin — your Technician ID is allotted by the system.',
     icon: HardHat,
   },
   {
     role: 'manager',
     label: 'Manager',
-    hint: 'Manager accounts are created by an admin and verified by them.',
+    hint: 'Manager accounts are created by an admin — your Manager ID is allotted by the system.',
     icon: BarChart3,
   },
 ]
