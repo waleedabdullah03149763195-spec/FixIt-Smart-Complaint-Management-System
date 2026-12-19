@@ -3,13 +3,11 @@ import { useState, useMemo, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AlertCircle,
-  AlertTriangle,
   BarChart3,
   Bell,
   Building2,
   CheckCircle2,
   ChevronDown,
-  Edit3,
   Eye,
   FileText,
   HardHat,
@@ -22,13 +20,10 @@ import {
   MessageSquare,
   Phone,
   Plus,
-  Power,
   RotateCcw,
   Search,
   Settings,
   ShieldCheck,
-  Star,
-  Trash2,
   UserCheck,
   Users,
   Wrench,
@@ -36,6 +31,7 @@ import {
 } from 'lucide-react'
 import { getAvailableTechnicians, assignTechnician, getAllComplaints, normalizeComplaintForUI } from '../services/complaintService'
 import { createStaffAccount } from '../services/adminService'
+import { getTechniciansReport } from '../services/reportService'
 import './ManageTechnicians.css'
 import { useAuth } from '../context/AuthContext'
 
@@ -48,7 +44,6 @@ const DEPARTMENTS = [
   'Central Library',
 ]
 
-const STATUSES = ['All Statuses', 'Available', 'Busy', 'Unavailable']
 
 function ManageTechnicians() {
   const { user } = useAuth()
@@ -70,21 +65,19 @@ function ManageTechnicians() {
   // Master Data & Feedback
   const [technicians, setTechnicians] = useState([])
   const [unassignedComplaints, setUnassignedComplaints] = useState([])
-  const [_isLoading, _setIsLoading] = useState(true)
-  const [_error, _setError] = useState(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [reloadKey, setReloadKey] = useState(0)
+  const [error, setError] = useState(null)
   const [toastMessage, setToastMessage] = useState(null)
 
   // Filters & search
   const [searchQuery, setSearchQuery] = useState('')
   const [departmentFilter, setDepartmentFilter] = useState('All Departments')
-  const [statusFilter, setStatusFilter] = useState('All Statuses')
 
   // Modals state
   const [addModalOpen, setAddModalOpen] = useState(false)
-  const [editModalOpen, setEditModalOpen] = useState(false)
   const [detailsModalOpen, setDetailsModalOpen] = useState(false)
   const [assignModalOpen, setAssignModalOpen] = useState(false)
-  const [deleteConfirmModalOpen, setDeleteConfirmModalOpen] = useState(false)
 
   // Selected technician for actions
   const [activeTech, setActiveTech] = useState(null)
@@ -101,52 +94,59 @@ function ManageTechnicians() {
     password: '',
     phone: '',
     department: 'Computer Science & IT',
-    specialization: '',
-    status: 'Available',
     // Role for the account being created in the Add form: the same form
     // creates technicians (TECH-...) and managers (MGR-...).
     staffRole: 'technician',
   })
   const [formErrors, setFormErrors] = useState({})
 
-  // Fetch technicians data
+  // Fetch technicians + real workload counts from the reports API
   useEffect(() => {
     const fetchTechnicians = async () => {
-      _setIsLoading(true)
-      _setError(null)
+      setIsLoading(true)
+      setError(null)
       try {
-        const response = await getAvailableTechnicians()
-        const techniciansList = Array.isArray(response?.technicians) ? response.technicians : []
-        
+        const [techResponse, reportResponse] = await Promise.all([
+          getAvailableTechnicians(),
+          getTechniciansReport(),
+        ])
+        const techniciansList = Array.isArray(techResponse?.technicians) ? techResponse.technicians : []
+        const workloadById = new Map()
+        for (const row of reportResponse?.technicians || []) {
+          workloadById.set(row._id || row.id, row)
+        }
+
         // Map backend technician data to UI format. `id` is the database
         // id (used when assigning complaints); `staffId` is the
         // system-allotted Technician ID shown in the directory.
-        const mappedTechnicians = techniciansList.map(tech => ({
-          id: tech._id || tech.id || '',
-          staffId: tech.staffId || '',
-          name: tech.fullName || 'Unknown Technician',
-          email: tech.email || '',
-          phone: tech.phone || 'Not provided',
-          department: tech.department || 'General',
-          specialization: 'Technician', // Default specialization
-          status: 'Available', // Default status
-          assignedTasks: 0, // Not provided by backend
-          completedTasks: 0, // Not provided by backend
-          rating: 5.0, // Default rating
-          active: true, // Default active
-        }))
-        
+        const mappedTechnicians = techniciansList.map((tech) => {
+          const workload = workloadById.get(tech._id || tech.id) || {}
+          return {
+            id: tech._id || tech.id || '',
+            staffId: tech.staffId || '',
+            name: tech.fullName || 'Unknown Technician',
+            email: tech.email || '',
+            phone: tech.phone || 'Not provided',
+            department: tech.department || 'General',
+            // Real counts from the reports API (0 when the technician has
+            // no complaints yet). There is no rating or availability field
+            // in the backend, so none is shown.
+            assignedTasks: (workload.assignedCount || 0) + (workload.inProgressCount || 0),
+            completedTasks: workload.resolvedCount || 0,
+          }
+        })
+
         setTechnicians(mappedTechnicians)
       } catch (err) {
-        _setError(err.message || 'Failed to load technicians. Please try again.')
+        setError(err.message || 'Failed to load technicians. Please try again.')
         setTechnicians([])
       } finally {
-        _setIsLoading(false)
+        setIsLoading(false)
       }
     }
 
     fetchTechnicians()
-  }, [])
+  }, [reloadKey])
 
   // Fetch unassigned complaints
   useEffect(() => {
@@ -179,9 +179,8 @@ function ManageTechnicians() {
   const stats = useMemo(() => {
     return {
       total: technicians.length,
-      available: technicians.filter((t) => t.status === 'Available').length,
-      busy: technicians.filter((t) => t.status === 'Busy').length,
-      unavailable: technicians.filter((t) => t.status === 'Unavailable').length,
+      withActiveWork: technicians.filter((t) => t.assignedTasks > 0).length,
+      activeJobs: technicians.reduce((acc, t) => acc + t.assignedTasks, 0),
       totalJobs: technicians.reduce((acc, t) => acc + t.completedTasks, 0),
     }
   }, [technicians])
@@ -195,17 +194,14 @@ function ManageTechnicians() {
         tech.name.toLowerCase().includes(q) ||
         (tech.staffId || '').toLowerCase().includes(q) ||
         tech.id.toLowerCase().includes(q) ||
-        tech.specialization.toLowerCase().includes(q) ||
         tech.department.toLowerCase().includes(q)
 
       const matchesDept =
         departmentFilter === 'All Departments' || tech.department === departmentFilter
-      const matchesStatus =
-        statusFilter === 'All Statuses' || tech.status === statusFilter
 
-      return matchesSearch && matchesDept && matchesStatus
+      return matchesSearch && matchesDept
     })
-  }, [technicians, searchQuery, departmentFilter, statusFilter])
+  }, [technicians, searchQuery, departmentFilter])
 
   // Form validation
   const validateTechForm = () => {
@@ -220,8 +216,6 @@ function ManageTechnicians() {
     }
 
     if (!formData.phone.trim()) errors.phone = 'Phone number is required.'
-    // Specialization is a technician-only field — managers do not need one.
-    if (formData.staffRole !== 'manager' && !formData.specialization.trim()) errors.specialization = 'Trade / Specialization is required.'
     // Only the Add form sets a password (edit keeps the existing one).
     if (addModalOpen) {
       if (!formData.password.trim()) errors.password = 'Set an initial password (at least 8 characters).'
@@ -239,8 +233,6 @@ function ManageTechnicians() {
       password: '',
       phone: '',
       department: 'Computer Science & IT',
-      specialization: '',
-      status: 'Available',
       staffRole: 'technician',
     })
     setFormErrors({})
@@ -281,12 +273,8 @@ function ManageTechnicians() {
         email: created.email || formData.email,
         phone: created.phone || formData.phone,
         department: created.department || formData.department,
-        specialization: formData.specialization,
-        status: formData.status,
         assignedTasks: 0,
         completedTasks: 0,
-        rating: 5.0,
-        active: formData.status !== 'Unavailable',
       }
 
       // Managers do not belong in the technicians directory — only add
@@ -306,75 +294,10 @@ function ManageTechnicians() {
     }
   }
 
-  // 2. Edit Technician
-  const handleOpenEditModal = (tech) => {
-    setActiveTech(tech)
-    setFormData({
-      name: tech.name,
-      email: tech.email,
-      phone: tech.phone,
-      department: tech.department,
-      specialization: tech.specialization,
-      status: tech.status,
-      staffRole: 'technician',
-    })
-    setFormErrors({})
-    setEditModalOpen(true)
-  }
-
-  const handleSaveEditTechnician = (e) => {
-    e.preventDefault()
-    const errors = validateTechForm()
-
-    if (Object.keys(errors).length > 0) {
-      setFormErrors(errors)
-      return
-    }
-
-    setTechnicians((prev) =>
-      prev.map((t) =>
-        t.id === activeTech.id
-          ? {
-              ...t,
-              ...formData,
-              active: formData.status !== 'Unavailable',
-            }
-          : t
-      )
-    )
-
-    setEditModalOpen(false)
-    setToastMessage({
-      type: 'success',
-      text: `Technician record for ${formData.name} updated.`,
-    })
-    setTimeout(() => setToastMessage(null), 3000)
-  }
-
   // 3. View Details
   const handleOpenDetails = (tech) => {
     setActiveTech(tech)
     setDetailsModalOpen(true)
-  }
-
-  // 4. Toggle Active / Deactivate Demo Status
-  const handleToggleActiveStatus = (tech) => {
-    const nextActive = !tech.active
-    const nextStatus = nextActive ? 'Available' : 'Unavailable'
-
-    setTechnicians((prev) =>
-      prev.map((t) =>
-        t.id === tech.id
-          ? { ...t, active: nextActive, status: nextStatus }
-          : t
-      )
-    )
-
-    setToastMessage({
-      type: 'info',
-      text: `Technician ${tech.name} status switched to ${nextActive ? 'Active (Available)' : 'Deactivated'}.`,
-    })
-    setTimeout(() => setToastMessage(null), 3000)
   }
 
   // 5. Open Assign Complaint Modal
@@ -404,18 +327,12 @@ function ManageTechnicians() {
     }
 
     try {
-      _setIsLoading(true)
+      setIsLoading(true)
       // Call the real API to assign technician
       await assignTechnician(selectedComplaintId, activeTech.id)
       
-      // Update local state for immediate UI feedback
-      setTechnicians((prev) =>
-        prev.map((t) =>
-          t.id === activeTech.id
-            ? { ...t, assignedTasks: t.assignedTasks + 1, status: 'Busy' }
-            : t
-        )
-      )
+      // Refresh the directory so the workload counts come from the server
+      setReloadKey((k) => k + 1)
 
       // Remove the assigned complaint from unassigned list
       setUnassignedComplaints((prev) =>
@@ -436,55 +353,7 @@ function ManageTechnicians() {
       })
       setTimeout(() => setToastMessage(null), 3500)
     } finally {
-      _setIsLoading(false)
-    }
-  }
-
-  // Refresh unassigned complaints data
-  const _refreshUnassignedComplaints = async () => {
-    try {
-      const response = await getAllComplaints()
-      const complaintsList = Array.isArray(response?.complaints) ? response.complaints : []
-      
-      // Filter for unassigned complaints (no assignedTechnician)
-      const unassigned = complaintsList
-        .filter(complaint => !complaint.assignedTechnician)
-        .map(normalizeComplaintForUI)
-        .filter(Boolean)
-      
-      setUnassignedComplaints(unassigned)
-    } catch (err) {
-      console.error('Failed to refresh unassigned complaints:', err)
-    }
-  }
-
-  // 6. Delete Technician
-  const handleOpenDeleteModal = (tech) => {
-    setActiveTech(tech)
-    setDeleteConfirmModalOpen(true)
-  }
-
-  const handleConfirmDelete = () => {
-    if (!activeTech) return
-
-    setTechnicians((prev) => prev.filter((t) => t.id !== activeTech.id))
-    setDeleteConfirmModalOpen(false)
-    setToastMessage({
-      type: 'info',
-      text: `Technician ${activeTech.name} (${activeTech.staffId || activeTech.id}) removed from campus roster.`,
-    })
-    setTimeout(() => setToastMessage(null), 3500)
-  }
-
-  // Status Badge Class
-  const _getStatusBadgeClass = (status) => {
-    switch (status) {
-      case 'Available':
-        return 'badge-status-pill badge-status-pill--available'
-      case 'Busy':
-        return 'badge-status-pill badge-status-pill--busy'
-      default:
-        return 'badge-status-pill badge-status-pill--unavailable'
+      setIsLoading(false)
     }
   }
 
@@ -660,7 +529,7 @@ function ManageTechnicians() {
               onClick={() =>
                 setToastMessage({
                   type: 'info',
-                  text: 'Roster status: 3 specialists available for immediate dispatch.',
+                  text: `Roster: ${stats.total} technicians, ${stats.activeJobs} active work orders.`,
                 })
               }
               aria-label="Notifications"
@@ -724,6 +593,12 @@ function ManageTechnicians() {
 
         {/* Content Body */}
         <main className="manage-tech-content">
+          {isLoading && (
+            <p role="status" aria-live="polite">Loading technicians…</p>
+          )}
+          {error && (
+            <p role="alert" className="admin-error-banner">{error}</p>
+          )}
           {/* Toast Notification Alert */}
           {toastMessage && (
             <div
@@ -777,18 +652,29 @@ function ManageTechnicians() {
             </div>
           )}
 
+          {/* Technician records are read-only for now: no backend endpoint
+              exists yet for editing or deleting staff accounts. */}
+          <div
+            style={{
+              fontSize: '0.84rem',
+              color: 'var(--muted)',
+              background: '#f8fafc',
+              border: '1px solid #e2e8f0',
+              borderRadius: '8px',
+              padding: '0.6rem 0.75rem',
+              marginBottom: '1rem',
+            }}
+          >
+            Technician records are read-only for now — editing and deleting
+            staff accounts is coming soon. You can add new technicians or
+            managers and assign complaints to them.
+          </div>
+
           {/* ================================================================
               1. Top Statistics Quick Strip
               ================================================================ */}
           <div className="tech-stats-strip">
-            <div
-              className={`tech-stat-card ${
-                statusFilter === 'All Statuses' ? 'tech-stat-card--active' : ''
-              }`}
-              onClick={() => setStatusFilter('All Statuses')}
-              role="button"
-              tabIndex={0}
-            >
+            <div className="tech-stat-card">
               <div>
                 <span className="tech-stat-label">Total Technicians</span>
                 <div className="tech-stat-val">{stats.total}</div>
@@ -798,41 +684,27 @@ function ManageTechnicians() {
               </div>
             </div>
 
-            <div
-              className={`tech-stat-card ${
-                statusFilter === 'Available' ? 'tech-stat-card--active' : ''
-              }`}
-              onClick={() => setStatusFilter('Available')}
-              role="button"
-              tabIndex={0}
-            >
+            <div className="tech-stat-card">
               <div>
-                <span className="tech-stat-label">Available on Duty</span>
-                <div className="tech-stat-val" style={{ color: '#059669' }}>
-                  {stats.available}
+                <span className="tech-stat-label">Active Work Orders</span>
+                <div className="tech-stat-val" style={{ color: '#2563eb' }}>
+                  {stats.activeJobs}
                 </div>
               </div>
-              <div className="tech-stat-icon" style={{ background: '#ecfdf5', color: '#059669' }}>
-                <UserCheck size={20} />
+              <div className="tech-stat-icon" style={{ background: '#eff6ff', color: '#2563eb' }}>
+                <Wrench size={20} />
               </div>
             </div>
 
-            <div
-              className={`tech-stat-card ${
-                statusFilter === 'Busy' ? 'tech-stat-card--active' : ''
-              }`}
-              onClick={() => setStatusFilter('Busy')}
-              role="button"
-              tabIndex={0}
-            >
+            <div className="tech-stat-card">
               <div>
-                <span className="tech-stat-label">Busy on Jobs</span>
+                <span className="tech-stat-label">Technicians on Jobs</span>
                 <div className="tech-stat-val" style={{ color: '#d97706' }}>
-                  {stats.busy}
+                  {stats.withActiveWork}
                 </div>
               </div>
               <div className="tech-stat-icon" style={{ background: '#fffbeb', color: '#d97706' }}>
-                <Wrench size={20} />
+                <UserCheck size={20} />
               </div>
             </div>
 
@@ -870,7 +742,7 @@ function ManageTechnicians() {
                 <input
                   type="text"
                   className="tech-search-input"
-                  placeholder="Search by name, ID (TECH-101), trade, or department..."
+                  placeholder="Search by name, Staff ID, or department..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
@@ -890,33 +762,17 @@ function ManageTechnicians() {
                 ))}
               </select>
 
-              {/* Availability Filter */}
-              <select
-                className="filter-select"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                aria-label="Filter by Status"
-              >
-                {STATUSES.map((st) => (
-                  <option key={st} value={st}>
-                    {st}
-                  </option>
-                ))}
-              </select>
             </div>
 
             <div className="tech-toolbar-right">
               {/* Clear filters button */}
-              {(searchQuery ||
-                departmentFilter !== 'All Departments' ||
-                statusFilter !== 'All Statuses') && (
+              {(searchQuery || departmentFilter !== 'All Departments') && (
                 <button
                   type="button"
                   className="btn-clear-filters"
                   onClick={() => {
                     setSearchQuery('')
                     setDepartmentFilter('All Departments')
-                    setStatusFilter('All Statuses')
                   }}
                 >
                   <RotateCcw size={13} />
@@ -990,21 +846,10 @@ function ManageTechnicians() {
                           <span className="tech-id-badge">{tech.staffId || tech.id}</span>
                         </div>
                       </div>
-
-                      <span className={_getStatusBadgeClass(tech.status)}>
-                        {tech.status}
-                      </span>
                     </div>
 
-                    {/* Trade & Info */}
+                    {/* Technician Info */}
                     <div className="tech-card__info" style={{ marginTop: '1rem' }}>
-                      <div className="tech-info-row">
-                        <span className="tech-trade-pill">
-                          <Wrench size={13} />
-                          <span>{tech.specialization}</span>
-                        </span>
-                      </div>
-
                       <div className="tech-info-row">
                         <Building2 size={14} color="#64748b" />
                         <span>{tech.department}</span>
@@ -1043,15 +888,6 @@ function ManageTechnicians() {
                       </div>
                       <div className="task-stat-label">Completed</div>
                     </div>
-
-                    <div style={{ width: '1px', height: '24px', background: '#e2e8f0' }} />
-
-                    <div className="task-stat-col">
-                      <div className="task-stat-num" style={{ color: '#f59e0b' }}>
-                        {tech.rating} ★
-                      </div>
-                      <div className="task-stat-label">Rating</div>
-                    </div>
                   </div>
 
                   {/* Action Buttons */}
@@ -1075,36 +911,6 @@ function ManageTechnicians() {
                       <Eye size={14} />
                       <span>Details</span>
                     </button>
-
-                    <button
-                      type="button"
-                      className="btn-tech-card-action"
-                      onClick={() => handleOpenEditModal(tech)}
-                      title="Edit Technician"
-                    >
-                      <Edit3 size={14} />
-                      <span>Edit</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      className="btn-tech-card-action"
-                      style={{ color: tech.active ? '#d97706' : '#059669', flex: 'none', width: '34px' }}
-                      onClick={() => handleToggleActiveStatus(tech)}
-                      title={tech.active ? 'Deactivate Technician' : 'Activate Technician'}
-                    >
-                      <Power size={14} />
-                    </button>
-
-                    <button
-                      type="button"
-                      className="btn-tech-card-action"
-                      style={{ color: '#ef4444', flex: 'none', width: '34px' }}
-                      onClick={() => handleOpenDeleteModal(tech)}
-                      title="Delete Technician"
-                    >
-                      <Trash2 size={14} />
-                    </button>
                   </div>
                 </div>
               ))}
@@ -1119,10 +925,8 @@ function ManageTechnicians() {
                   <tr>
                     <th>Tech ID</th>
                     <th>Specialist Name</th>
-                    <th>Trade / Specialization</th>
                     <th>Department</th>
                     <th>Contact Info</th>
-                    <th>Status</th>
                     <th>Active Tasks</th>
                     <th>Completed</th>
                     <th style={{ textAlign: 'right' }}>Actions</th>
@@ -1148,19 +952,8 @@ function ManageTechnicians() {
                           <div>
                             <span style={{ fontWeight: 700, color: 'var(--navy)', display: 'block' }}>
                               {tech.name}
-                            </span>
-                            <span style={{ fontSize: '0.74rem', color: '#f59e0b', fontWeight: 600 }}>
-                              {tech.rating} ★ (Rating)
-                            </span>
-                          </div>
+                            </span>                          </div>
                         </div>
-                      </td>
-
-                      <td>
-                        <span className="tech-trade-pill">
-                          <Wrench size={12} />
-                          <span>{tech.specialization}</span>
-                        </span>
                       </td>
 
                       <td>
@@ -1172,12 +965,6 @@ function ManageTechnicians() {
                           <div style={{ color: 'var(--navy)', fontWeight: 500 }}>{tech.phone}</div>
                           <div style={{ color: 'var(--muted)' }}>{tech.email}</div>
                         </div>
-                      </td>
-
-                      <td>
-                        <span className={_getStatusBadgeClass(tech.status)}>
-                          {tech.status}
-                        </span>
                       </td>
 
                       <td>
@@ -1216,35 +1003,6 @@ function ManageTechnicians() {
                             title="View Profile Details"
                           >
                             <Eye size={14} />
-                          </button>
-
-                          <button
-                            type="button"
-                            className="btn-action-icon"
-                            onClick={() => handleOpenEditModal(tech)}
-                            title="Edit Record"
-                          >
-                            <Edit3 size={14} />
-                          </button>
-
-                          <button
-                            type="button"
-                            className="btn-action-icon"
-                            style={{ color: tech.active ? '#d97706' : '#059669' }}
-                            onClick={() => handleToggleActiveStatus(tech)}
-                            title={tech.active ? 'Deactivate Technician' : 'Activate Technician'}
-                          >
-                            <Power size={14} />
-                          </button>
-
-                          <button
-                            type="button"
-                            className="btn-action-icon"
-                            style={{ color: '#ef4444' }}
-                            onClick={() => handleOpenDeleteModal(tech)}
-                            title="Delete Technician"
-                          >
-                            <Trash2 size={14} />
                           </button>
                         </div>
                       </td>
@@ -1395,39 +1153,6 @@ function ManageTechnicians() {
                       ))}
                     </select>
                   </div>
-
-                  <div className="modal-form-group modal-form-group--full">
-                    <label className="modal-label">
-                      <span>{formData.staffRole === 'manager' ? 'Area / Focus (optional for managers)' : 'Specialization / Trade *'}</span>
-                    </label>
-                    <input
-                      type="text"
-                      className={`modal-input ${formErrors.specialization ? 'modal-input--error' : ''}`}
-                      placeholder="e.g. Elevators, Industrial HVAC, Smart Locksmith"
-                      value={formData.specialization}
-                      onChange={(e) => setFormData({ ...formData, specialization: e.target.value })}
-                    />
-                    {formErrors.specialization && (
-                      <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>
-                        {formErrors.specialization}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="modal-form-group">
-                    <label className="modal-label">
-                      <span>Initial Availability</span>
-                    </label>
-                    <select
-                      className="modal-input"
-                      value={formData.status}
-                      onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                    >
-                      <option value="Available">Available</option>
-                      <option value="Busy">Busy</option>
-                      <option value="Unavailable">Unavailable</option>
-                    </select>
-                  </div>
                 </div>
               </div>
 
@@ -1447,134 +1172,6 @@ function ManageTechnicians() {
                 </button>
                 <button type="submit" className="btn-settings-save">
                   {formData.staffRole === 'manager' ? 'Add Manager' : 'Add Technician'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ====================================================================
-          2. Edit Technician Modal
-          ==================================================================== */}
-      {editModalOpen && activeTech && (
-        <div
-          className="modal-backdrop"
-          onClick={() => setEditModalOpen(false)}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="assign-modal-card" style={{ maxWidth: '540px' }} onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3>Edit Technician Record ({activeTech.staffId || activeTech.id})</h3>
-              <button
-                type="button"
-                className="sidebar-close-btn"
-                style={{ display: 'inline-flex' }}
-                onClick={() => setEditModalOpen(false)}
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveEditTechnician}>
-              <div className="modal-body">
-                <div className="modal-form-grid">
-                  <div className="modal-form-group">
-                    <label className="modal-label">
-                      <span>Full Name *</span>
-                    </label>
-                    <input
-                      type="text"
-                      className={`modal-input ${formErrors.name ? 'modal-input--error' : ''}`}
-                      value={formData.name}
-                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    />
-                    {formErrors.name && (
-                      <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>{formErrors.name}</span>
-                    )}
-                  </div>
-
-                  <div className="modal-form-group">
-                    <label className="modal-label">
-                      <span>Campus Email *</span>
-                    </label>
-                    <input
-                      type="email"
-                      className={`modal-input ${formErrors.email ? 'modal-input--error' : ''}`}
-                      value={formData.email}
-                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    />
-                  </div>
-
-                  <div className="modal-form-group">
-                    <label className="modal-label">
-                      <span>Phone Number *</span>
-                    </label>
-                    <input
-                      type="tel"
-                      className={`modal-input ${formErrors.phone ? 'modal-input--error' : ''}`}
-                      value={formData.phone}
-                      onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    />
-                  </div>
-
-                  <div className="modal-form-group">
-                    <label className="modal-label">
-                      <span>Department</span>
-                    </label>
-                    <select
-                      className="modal-input"
-                      value={formData.department}
-                      onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-                    >
-                      {DEPARTMENTS.filter((d) => d !== 'All Departments').map((dept) => (
-                        <option key={dept} value={dept}>
-                          {dept}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="modal-form-group modal-form-group--full">
-                    <label className="modal-label">
-                      <span>Specialization / Trade *</span>
-                    </label>
-                    <input
-                      type="text"
-                      className={`modal-input ${formErrors.specialization ? 'modal-input--error' : ''}`}
-                      value={formData.specialization}
-                      onChange={(e) => setFormData({ ...formData, specialization: e.target.value })}
-                    />
-                  </div>
-
-                  <div className="modal-form-group">
-                    <label className="modal-label">
-                      <span>Availability Status</span>
-                    </label>
-                    <select
-                      className="modal-input"
-                      value={formData.status}
-                      onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                    >
-                      <option value="Available">Available</option>
-                      <option value="Busy">Busy</option>
-                      <option value="Unavailable">Unavailable</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              <div className="modal-footer">
-                <button
-                  type="button"
-                  className="btn-settings-cancel"
-                  onClick={() => setEditModalOpen(false)}
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="btn-settings-save">
-                  Save Changes
                 </button>
               </div>
             </form>
@@ -1615,11 +1212,7 @@ function ManageTechnicians() {
                     {activeTech.name}
                   </h3>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.2rem' }}>
-                    <span className="tech-id-badge">{activeTech.staffId || activeTech.id}</span>
-                    <span className={_getStatusBadgeClass(activeTech.status)}>
-                      {activeTech.status}
-                    </span>
-                  </div>
+                    <span className="tech-id-badge">{activeTech.staffId || activeTech.id}</span>                  </div>
                 </div>
               </div>
 
@@ -1628,12 +1221,6 @@ function ManageTechnicians() {
                   <label>Department</label>
                   <span>{activeTech.department}</span>
                 </div>
-
-                <div className="tech-detail-box">
-                  <label>Trade & Expertise</label>
-                  <span>{activeTech.specialization}</span>
-                </div>
-
                 <div className="tech-detail-box">
                   <label>Campus Email</label>
                   <span style={{ fontSize: '0.82rem' }}>{activeTech.email}</span>
@@ -1652,14 +1239,6 @@ function ManageTechnicians() {
                 <div className="tech-detail-box">
                   <label>Lifetime Completed</label>
                   <span style={{ color: '#059669' }}>{activeTech.completedTasks} Resolved</span>
-                </div>
-
-                <div className="tech-detail-box" style={{ gridColumn: '1 / -1' }}>
-                  <label>Performance Rating</label>
-                  <span style={{ color: '#d97706', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                    <Star size={16} fill="#f59e0b" color="#f59e0b" />
-                    <span>{activeTech.rating} / 5.0 (Campus satisfaction score)</span>
-                  </span>
                 </div>
               </div>
             </div>
@@ -1714,7 +1293,7 @@ function ManageTechnicians() {
               <div className="modal-ticket-preview">
                 <span className="modal-ticket-id">Selected Specialist</span>
                 <div className="modal-ticket-title">
-                  {activeTech.name} — {activeTech.specialization}
+                  {activeTech.name} — {activeTech.department}
                 </div>
                 <div style={{ fontSize: '0.8rem', color: 'var(--muted)', marginTop: '0.2rem' }}>
                   Currently has {activeTech.assignedTasks} active jobs.
@@ -1788,49 +1367,6 @@ function ManageTechnicians() {
         </div>
       )}
 
-      {/* ====================================================================
-          5. Delete Confirmation Modal
-          ==================================================================== */}
-      {deleteConfirmModalOpen && activeTech && (
-        <div
-          className="modal-backdrop"
-          onClick={() => setDeleteConfirmModalOpen(false)}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="confirm-dialog-card" onClick={(e) => e.stopPropagation()}>
-            <div className="confirm-icon-bubble confirm-icon--danger">
-              <AlertTriangle size={26} />
-            </div>
-
-            <h3 className="confirm-title">Remove Technician Record?</h3>
-
-            <p className="confirm-desc">
-              Are you sure you want to delete <strong>{activeTech.name}</strong> ({activeTech.staffId || activeTech.id})
-              from the active campus facility directory? Any ongoing work orders should be
-              reassigned before removing this staff member.
-            </p>
-
-            <div className="confirm-actions-row">
-              <button
-                type="button"
-                className="btn-confirm-cancel"
-                onClick={() => setDeleteConfirmModalOpen(false)}
-              >
-                Cancel
-              </button>
-
-              <button
-                type="button"
-                className="btn-confirm-proceed btn-confirm-proceed--danger"
-                onClick={handleConfirmDelete}
-              >
-                Delete Record
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

@@ -18,6 +18,7 @@ import {
   generateStaffId,
   setResetToken,
   updateUserPassword,
+  updateUserProfile,
   validateUserData,
 } from '../models/User.js'
 import { createHttpError } from '../middleware/errorHandler.js'
@@ -243,6 +244,95 @@ function validateResetPasswordInput(body) {
   }
 }
 
+function validateUpdateProfileInput(body) {
+  const errors = {}
+  const payload = body && typeof body === 'object' && !Array.isArray(body) ? body : {}
+  const updates = {}
+
+  // fullName (optional here, validated when provided)
+  if (payload.fullName !== undefined && payload.fullName !== null) {
+    if (typeof payload.fullName !== 'string') {
+      errors.fullName = 'Full name must be a valid string.'
+    } else {
+      const trimmed = payload.fullName.trim()
+      if (!trimmed) {
+        errors.fullName = 'Full name is required.'
+      } else if (trimmed.length < 2) {
+        errors.fullName = 'Full name must be at least 2 characters long.'
+      } else if (trimmed.length > 100) {
+        errors.fullName = 'Full name cannot exceed 100 characters.'
+      } else {
+        updates.fullName = trimmed
+      }
+    }
+  }
+
+  // phone (optional, validated when provided and non-empty)
+  if (payload.phone !== undefined && payload.phone !== null) {
+    if (typeof payload.phone !== 'string') {
+      errors.phone = 'Phone number must be a valid string.'
+    } else {
+      const trimmedPhone = payload.phone.trim()
+      if (trimmedPhone.length > 0) {
+        const digits = trimmedPhone.replace(/\D/g, '')
+        if (!PHONE_FORMAT_REGEX.test(trimmedPhone) || digits.length < 7 || digits.length > 15) {
+          errors.phone = 'Please provide a valid phone number (7 to 15 digits).'
+        } else {
+          updates.phone = trimmedPhone
+        }
+      } else {
+        updates.phone = null
+      }
+    }
+  }
+
+  // department (optional, validated when provided)
+  if (payload.department !== undefined && payload.department !== null) {
+    if (typeof payload.department !== 'string') {
+      errors.department = 'Department must be a valid string.'
+    } else {
+      const trimmedDepartment = payload.department.trim()
+      if (trimmedDepartment.length > 120) {
+        errors.department = 'Department name cannot exceed 120 characters.'
+      } else {
+        updates.department = trimmedDepartment
+      }
+    }
+  }
+
+  // Role, email, password and IDs are never updatable through this
+  // endpoint — any such fields in the payload are ignored.
+  return { errors, updates }
+}
+
+function validateChangePasswordInput(body) {
+  const errors = {}
+  const payload = body && typeof body === 'object' && !Array.isArray(body) ? body : {}
+
+  if (payload.currentPassword === undefined || payload.currentPassword === null) {
+    errors.currentPassword = 'Current password is required.'
+  } else if (typeof payload.currentPassword !== 'string') {
+    errors.currentPassword = 'Current password must be a valid string.'
+  } else if (!payload.currentPassword) {
+    errors.currentPassword = 'Current password is required.'
+  }
+
+  const newPasswordError = validateNewPasswordValue(payload.newPassword)
+  if (newPasswordError) {
+    errors.newPassword = newPasswordError
+  } else if (payload.newPassword === payload.currentPassword) {
+    errors.newPassword = 'New password must be different from the current password.'
+  }
+
+  return {
+    errors,
+    sanitized: {
+      currentPassword: payload.currentPassword,
+      newPassword: payload.newPassword,
+    },
+  }
+}
+
 function generateAuthToken(user) {
   const jwtSecret = process.env.JWT_SECRET
   if (!jwtSecret) {
@@ -355,6 +445,13 @@ export async function createStaffAccount(req, res, next) {
         role === 'technician'
           ? 'Technicians do not have a Student ID.'
           : 'Managers do not have a Student ID.'
+    }
+
+    // Department is required for staff accounts (the docstring above says
+    // so, and the admin UI always sends one) — validateUserData only checks
+    // its length when present, so enforce presence here.
+    if (typeof payload.department !== 'string' || !payload.department.trim()) {
+      errors.department = 'Department is required.'
     }
 
     if (Object.keys(errors).length > 0) {
@@ -497,6 +594,85 @@ export function getCurrentUser(req, res, next) {
     success: true,
     user: typeof req.user.toJSON === 'function' ? req.user.toJSON() : req.user,
   })
+}
+
+/**
+ * PATCH /api/auth/me
+ * Updates the logged-in user's own profile (fullName, phone, department
+ * only). Role, email, password and IDs can never change through this
+ * endpoint — such fields in the payload are ignored.
+ */
+export async function updateCurrentUser(req, res, next) {
+  try {
+    if (!req.user) {
+      return next(createHttpError(401, 'Authentication required.'))
+    }
+
+    const { errors, updates } = validateUpdateProfileInput(req.body)
+
+    if (Object.keys(errors).length > 0) {
+      return next(createHttpError(400, 'Validation failed.', errors))
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return next(
+        createHttpError(400, 'Nothing to update. Provide fullName, phone, or department.', {
+          fullName: 'Provide at least one updatable field: fullName, phone, or department.',
+        })
+      )
+    }
+
+    const updatedUser = await updateUserProfile(req.user._id, updates)
+    if (!updatedUser) {
+      return next(createHttpError(404, 'User account no longer exists.'))
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Profile updated successfully.',
+      user: updatedUser,
+    })
+  } catch (error) {
+    return next(error)
+  }
+}
+
+/**
+ * POST /api/auth/change-password
+ * Verifies the current password with bcrypt, then hashes and saves the
+ * new one. The new password must be 8–128 characters and different from
+ * the current password.
+ */
+export async function changePassword(req, res, next) {
+  try {
+    if (!req.user) {
+      return next(createHttpError(401, 'Authentication required.'))
+    }
+
+    const { errors, sanitized } = validateChangePasswordInput(req.body)
+
+    if (Object.keys(errors).length > 0) {
+      return next(createHttpError(400, 'Validation failed.', errors))
+    }
+
+    const user = await findUserByEmail(req.user.email, { withPassword: true })
+    const isCurrentValid = user
+      ? await comparePassword(sanitized.currentPassword, user.passwordHash)
+      : false
+
+    if (!user || !isCurrentValid) {
+      return next(createHttpError(401, 'Current password is incorrect.'))
+    }
+
+    await updateUserPassword(user._id, sanitized.newPassword)
+
+    return res.status(200).json({
+      success: true,
+      message: 'Password changed successfully.',
+    })
+  } catch (error) {
+    return next(error)
+  }
 }
 
 /**

@@ -22,7 +22,28 @@ and managers/admins view reports. Roles: **user**, **admin**, **technician**,
 npm install
 ```
 
-### 3. Set up the database
+### 3. Configure environment
+
+Do this before setting up the database — the setup command reads
+`DATABASE_URL` from `.env`.
+
+```bash
+cp .env.example .env
+```
+
+On Windows PowerShell, use `Copy-Item .env.example .env` instead.
+
+Edit `.env` and set at least:
+
+```ini
+DATABASE_URL=postgresql://fixit_user:<YOUR_DB_PASSWORD>@localhost:5432/fixit_db
+JWT_SECRET=<a-long-random-string>
+```
+
+Email (`EMAIL_USER` / `EMAIL_APP_PASSWORD`) is only needed for the
+forgot-password flow. **Never commit `.env`.**
+
+### 4. Set up the database
 
 Create the database (in pgAdmin, or with `psql`):
 
@@ -37,23 +58,15 @@ npm run db:setup
 ```
 
 This runs `backend/db/schema.sql` against `DATABASE_URL`. It is safe to run
-more than once.
+more than once — re-running it also adds any newer columns (such as
+`staff_id`, `is_verified` and `created_by_admin`) to an existing `users`
+table.
 
-### 4. Configure environment
-
-```bash
-cp .env.example .env
-```
-
-Edit `.env` and set at least:
-
-```ini
-DATABASE_URL=postgresql://fixit_user:<YOUR_DB_PASSWORD>@localhost:5432/fixit_db
-JWT_SECRET=<a-long-random-string>
-```
-
-Email (`EMAIL_USER` / `EMAIL_APP_PASSWORD`) is only needed for the
-forgot-password flow. **Never commit `.env`.**
+> **Windows: `'psql' is not recognized`?** PostgreSQL's `psql` is often not
+> on the PATH. Either add PostgreSQL's `bin` folder to the PATH, or skip
+> the command: in pgAdmin, select `fixit_db`, open **Tools → Query Tool**,
+> open `backend/db/schema.sql` and press **Execute (F5)**. Same result.
+> See `POSTGRES_GUIDE.md` section 5 for the step-by-step version.
 
 ### 5. Run it
 
@@ -82,19 +95,24 @@ required). Staff accounts are created by an admin:
    npm run seed:admin
    ```
    The script refuses to run without those values and never hardcodes an
-   admin password. Use `ADMIN_EMAIL=waleed03149763195@gmail.com` and a long random
+   admin password. Use `ADMIN_EMAIL=admin@example.com` and a long random
    password you choose (the seed script needs exactly the values in your
    `.env`). Sign in at the Admin portal with that email/password, and
    change the password later from the admin panel — never share it on
    GitHub or in a zip.
-2. **Create technicians and managers** — sign in as that admin and use
-   `POST /api/rbac/users` (or the admin service in
-   `src/services/adminService.js`). A technician needs a **Technician ID**
-   and a manager needs an **Employee ID** (both stored as `staff_id`);
-   neither has a Student ID. The admin verifies them at creation time.
-   The login page has a portal selector (User / Admin / Technician /
-   Manager) — it only changes the button label; the dashboard you land on
-   is always decided by the role stored in the database.
+2. **Create technicians and managers** — sign in as that admin and use the
+   UI: **Admin Dashboard → Manage Technicians → Add Technician**, or
+   **Manage Users → Add Manager**. You only enter name, email, password and
+   department — the system allots the staff ID itself (`TECH-1001`,
+   `MGR-1001`, …) and shows it after creation so you can pass it to the
+   staff member. Staff never have a Student ID; only students enter one,
+   at registration.
+   The login page has a portal selector (Student / Administrator /
+   Technician / Manager). The selected portal is kept in the URL
+   (e.g. `/login?portal=technician`), so it survives going to Register and
+   back, and it is enforced: signing in through the wrong portal for your
+   account's role is rejected. Technician and Manager portals also accept
+   the allotted staff ID as an extra check.
 
 ### 6. Tests
 
@@ -133,8 +151,8 @@ Base URL: `http://localhost:5000/api` (or `VITE_API_BASE_URL` for the frontend).
 | Area | Endpoints |
 | --- | --- |
 | Health | `GET /api/health` |
-| Auth | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` |
-| Complaints | `POST /api/complaints`, `GET /api/complaints/my`, `GET /api/complaints`, `GET/PATCH/DELETE /api/complaints/:id`, `GET /api/complaints/technicians`, `PATCH/DELETE /api/complaints/:id/assign` |
+| Auth | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `PATCH /api/auth/me`, `POST /api/auth/change-password`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` |
+| Complaints | `POST /api/complaints`, `GET /api/complaints/my`, `GET /api/complaints`, `GET/PATCH/DELETE /api/complaints/:id`, `PATCH /api/complaints/:id/reopen`, `GET /api/complaints/technicians`, `PATCH/DELETE /api/complaints/:id/assign` |
 | Tasks | `GET /api/tasks/my`, `GET /api/tasks/:id`, `PATCH /api/tasks/:id/status` |
 | Feedback | `POST /api/feedback`, `GET /api/feedback/my`, `GET /api/feedback`, `GET /api/feedback/:id` |
 | Notifications | `GET /api/notifications/my`, `PATCH /api/notifications/:id/read`, `PATCH /api/notifications/read-all`, `DELETE /api/notifications/:id` |
@@ -162,12 +180,16 @@ Migration mapping:
 
 ## Notes / known limitations
 
-- `ManageUsers`, `ManageTechnicians`, `ManageDepartments`, `AdminSettings`
-  and similar admin screens still show demo data in the frontend; the
-  backend endpoints for creating/listing staff accounts
-  (`POST /api/rbac/users`, `GET /api/rbac/users`) now exist, but those
-  screens are not wired to them yet.
+- All admin/user/technician screens now show real data from the API. A few
+  admin actions are not built yet and the UI says so instead of pretending:
+  editing/deleting user or technician accounts, department management,
+  saving admin settings, admin remarks on complaints, and feedback review
+  status / internal notes. Complaints have no file-upload support yet.
 - JWT is stored in `localStorage` — fine for a university project; an httpOnly
   cookie is the safer production pattern.
 - The backend starts even if Postgres is unreachable (it logs a warning);
   API calls will then fail until the database is up.
+- No rate limiting / brute-force protection on login, and JWTs are not
+  revoked on logout or password reset — acceptable for a university
+  project, not for production. List endpoints have no pagination, and
+  `isVerified` is recorded but not enforced anywhere yet.

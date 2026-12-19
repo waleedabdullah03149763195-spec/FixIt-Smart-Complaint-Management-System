@@ -1,143 +1,39 @@
 import { logoutUser } from '../services/authService'
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AlertCircle,
-  AlertTriangle,
   BarChart3,
   Bell,
   Building2,
   CheckCircle2,
   ChevronDown,
-  Droplets,
-  Edit3,
   Eye,
   FileText,
-  Hammer,
   HardHat,
   LayoutDashboard,
   LayoutGrid,
   List,
   LogOut,
-  Mail,
   Menu,
   MessageSquare,
-  Monitor,
-  Phone,
-  Plus,
   RotateCcw,
   Search,
   Settings,
   ShieldCheck,
-  Sparkles,
-  Trash2,
   Users,
   Wrench,
   X,
-  Zap,
 } from 'lucide-react'
 import './ManageDepartments.css'
 import { useAuth } from '../context/AuthContext'
+import { listUsers } from '../services/adminService'
+import { getAllComplaints, normalizeComplaintForUI } from '../services/complaintService'
 
-// Initial Campus Facility Departments Mock Dataset
-const INITIAL_DEPARTMENTS_DATA = [
-  {
-    id: 'DEPT-01',
-    name: 'Electrical & Power Systems',
-    description:
-      'High-voltage distribution, backup diesel generators, classroom wiring, and campus lighting networks.',
-    head: 'Eng. Robert Chen, P.E.',
-    techniciansCount: 4,
-    totalComplaints: 28,
-    pendingComplaints: 5,
-    resolvedComplaints: 23,
-    email: 'electrical.dept@campus-facilities.edu',
-    phone: '+1 (555) 019-5501',
-    location: 'Engineering Annex, Ground Floor',
-    icon: 'zap',
-    color: '#f59e0b',
-  },
-  {
-    id: 'DEPT-02',
-    name: 'Plumbing & Water Infrastructure',
-    description:
-      'Potable water lines, drainage snaking, restroom fixtures, water filtration plants, and hostel sewage lines.',
-    head: 'Master Plumber Paul Gomez',
-    techniciansCount: 3,
-    totalComplaints: 26,
-    pendingComplaints: 4,
-    resolvedComplaints: 22,
-    email: 'plumbing.dept@campus-facilities.edu',
-    phone: '+1 (555) 019-5502',
-    location: 'Facility Operations Yard, Bay 3',
-    icon: 'droplets',
-    color: '#0891b2',
-  },
-  {
-    id: 'DEPT-03',
-    name: 'IT Support & Smart Infrastructure',
-    description:
-      'Campus Wi-Fi APs, lab desktop hardware, multimedia projectors, seminar audio systems, and network switches.',
-    head: 'Dr. Sarah Lin (IT Director)',
-    techniciansCount: 5,
-    totalComplaints: 46,
-    pendingComplaints: 8,
-    resolvedComplaints: 38,
-    email: 'it.support@campus-facilities.edu',
-    phone: '+1 (555) 019-5503',
-    location: 'Academic Complex, Room 104',
-    icon: 'monitor',
-    color: '#2563eb',
-  },
-  {
-    id: 'DEPT-04',
-    name: 'Civil & Structural Maintenance',
-    description:
-      'Masonry, staircase handrails, roofing leaks, structural inspections, walkway paving, and door lock hardware.',
-    head: 'Elena Rostova, M.Eng.',
-    techniciansCount: 4,
-    totalComplaints: 34,
-    pendingComplaints: 7,
-    resolvedComplaints: 27,
-    email: 'civil.maintenance@campus-facilities.edu',
-    phone: '+1 (555) 019-5504',
-    location: 'Civil Engineering Block, Bay 1',
-    icon: 'hammer',
-    color: '#7c3aed',
-  },
-  {
-    id: 'DEPT-05',
-    name: 'Cleaning & Custodial Services',
-    description:
-      'Classroom sanitization, chemical waste disposal, floor polishing, and daily campus grounds keeping.',
-    head: 'Clara Jenkins (Custodial Supervisor)',
-    techniciansCount: 6,
-    totalComplaints: 18,
-    pendingComplaints: 2,
-    resolvedComplaints: 16,
-    email: 'custodial.services@campus-facilities.edu',
-    phone: '+1 (555) 019-5505',
-    location: 'Central Administration, Basement Wing',
-    icon: 'sparkles',
-    color: '#10b981',
-  },
-  {
-    id: 'DEPT-06',
-    name: 'General Campus Maintenance',
-    description:
-      'Auditorium seating, window glazing, campus signage, dormitory furniture repairs, and locksmith services.',
-    head: 'Arthur Pendelton (Facility Foreman)',
-    techniciansCount: 3,
-    totalComplaints: 20,
-    pendingComplaints: 3,
-    resolvedComplaints: 17,
-    email: 'general.facility@campus-facilities.edu',
-    phone: '+1 (555) 019-5506',
-    location: 'Central Services Depot, Bay 6',
-    icon: 'wrench',
-    color: '#ea580c',
-  },
-]
+// Presentation-only palette for department cards (not data).
+const DEPT_COLORS = ['#2563eb', '#0891b2', '#f59e0b', '#7c3aed', '#10b981', '#ec4899', '#0284c7', '#ea580c']
+
+const OPEN_STATUSES = ['Pending', 'Approved', 'Assigned', 'In Progress']
 
 function ManageDepartments() {
   const { user } = useAuth()
@@ -156,32 +52,96 @@ function ManageDepartments() {
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false)
   const [viewMode, setViewMode] = useState('cards') // 'cards' | 'table'
 
-  // Master Data & Feedback
-  const [departments, setDepartments] = useState(INITIAL_DEPARTMENTS_DATA)
+  // Real data: departments are derived from user accounts (there is no
+  // departments table or backend endpoint), with complaint counts joined
+  // from the real complaint list. Nothing here is hardcoded.
+  const [departments, setDepartments] = useState([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [loadError, setLoadError] = useState(null)
   const [toastMessage, setToastMessage] = useState(null)
+  // Bumped to reload the derived departments (retry button).
+  const [reloadKey, setReloadKey] = useState(0)
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState('')
   const [sortBy, setSortBy] = useState('name-asc') // 'name-asc' | 'complaints-desc' | 'techs-desc' | 'rate-desc'
 
-  // Modals state
-  const [addModalOpen, setAddModalOpen] = useState(false)
-  const [editModalOpen, setEditModalOpen] = useState(false)
+  // Modals state (details only — departments are read-only).
   const [detailsModalOpen, setDetailsModalOpen] = useState(false)
-  const [deleteModalOpen, setDeleteModalOpen] = useState(false)
   const [activeDept, setActiveDept] = useState(null)
 
-  // Form State
-  const [formData, setFormData] = useState({
-    name: '',
-    head: '',
-    description: '',
-    techniciansCount: 3,
-    email: '',
-    phone: '',
-    location: '',
-  })
-  const [formErrors, setFormErrors] = useState({})
+  useEffect(() => {
+    const fetchDepartments = async () => {
+      setIsLoading(true)
+      setLoadError(null)
+      try {
+        const [usersRes, complaintsRes] = await Promise.all([
+          listUsers(),
+          getAllComplaints(),
+        ])
+      const users = Array.isArray(usersRes?.users) ? usersRes.users : []
+      const complaints = (Array.isArray(complaintsRes?.complaints)
+        ? complaintsRes.complaints
+        : []
+      )
+        .map(normalizeComplaintForUI)
+        .filter(Boolean)
+
+      // Group accounts by their department field.
+      const byDept = new Map()
+      for (const u of users) {
+        const name = (u.department || '').trim() || 'Not assigned'
+        if (!byDept.has(name)) {
+          byDept.set(name, {
+            name,
+            membersCount: 0,
+            techniciansCount: 0,
+            managersCount: 0,
+            totalComplaints: 0,
+            pendingComplaints: 0,
+            resolvedComplaints: 0,
+          })
+        }
+        const dept = byDept.get(name)
+        dept.membersCount += 1
+        if (u.role === 'technician') dept.techniciansCount += 1
+        if (u.role === 'manager') dept.managersCount += 1
+      }
+
+      // Count complaints by the department of the user who submitted them.
+      for (const c of complaints) {
+        const name = (c.department || '').trim() || 'Not assigned'
+        if (!byDept.has(name)) {
+          byDept.set(name, {
+            name,
+            membersCount: 0,
+            techniciansCount: 0,
+            managersCount: 0,
+            totalComplaints: 0,
+            pendingComplaints: 0,
+            resolvedComplaints: 0,
+          })
+        }
+        const dept = byDept.get(name)
+        dept.totalComplaints += 1
+        if (c.status === 'Resolved') dept.resolvedComplaints += 1
+        else if (OPEN_STATUSES.includes(c.status)) dept.pendingComplaints += 1
+      }
+
+      const derived = [...byDept.values()]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((dept, i) => ({ ...dept, color: DEPT_COLORS[i % DEPT_COLORS.length] }))
+      setDepartments(derived)
+    } catch (err) {
+      setLoadError(err?.message || 'Failed to load departments. Please try again.')
+      setDepartments([])
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+    fetchDepartments()
+  }, [reloadKey])
 
   // Stats calculation
   const stats = useMemo(() => {
@@ -193,17 +153,19 @@ function ManageDepartments() {
     }
   }, [departments])
 
+  // Department with the most pending complaints (for the alerts button).
+  const busiestDept = useMemo(() => {
+    if (departments.length === 0) return null
+    return departments.reduce((top, d) =>
+      d.pendingComplaints > (top?.pendingComplaints || 0) ? d : top
+    , null)
+  }, [departments])
+
   // Filtered and sorted departments
   const processedDepartments = useMemo(() => {
     const result = departments.filter((dept) => {
       const q = searchQuery.toLowerCase().trim()
-      return (
-        !q ||
-        dept.name.toLowerCase().includes(q) ||
-        dept.id.toLowerCase().includes(q) ||
-        dept.head.toLowerCase().includes(q) ||
-        dept.description.toLowerCase().includes(q)
-      )
+      return !q || dept.name.toLowerCase().includes(q)
     })
 
     // Sort
@@ -222,140 +184,23 @@ function ManageDepartments() {
     return result
   }, [departments, searchQuery, sortBy])
 
-  // Form validation
-  const validateForm = () => {
-    const errors = {}
-    if (!formData.name.trim()) errors.name = 'Department name is required.'
-    if (!formData.head.trim()) errors.head = 'Department head is required.'
-    if (!formData.description.trim()) errors.description = 'Description is required.'
-    return errors
-  }
-
-  // 1. Add Department
-  const handleOpenAddModal = () => {
-    setFormData({
-      name: '',
-      head: '',
-      description: '',
-      techniciansCount: 3,
-      email: '',
-      phone: '',
-      location: '',
-    })
-    setFormErrors({})
-    setAddModalOpen(true)
-  }
-
-  const handleSaveNewDepartment = (e) => {
-    e.preventDefault()
-    const errors = validateForm()
-
-    if (Object.keys(errors).length > 0) {
-      setFormErrors(errors)
-      return
-    }
-
-    const nextIdNum = departments.length + 1
-    const newId = `DEPT-0${nextIdNum}`
-
-    const newDepartment = {
-      ...formData,
-      id: newId,
-      totalComplaints: 0,
-      pendingComplaints: 0,
-      resolvedComplaints: 0,
-      icon: 'building',
-      color: '#0284c7',
-    }
-
-    setDepartments((prev) => [newDepartment, ...prev])
-    setAddModalOpen(false)
-    setToastMessage({
-      type: 'success',
-      text: `Department "${newDepartment.name}" (${newId}) created successfully!`,
-    })
-    setTimeout(() => setToastMessage(null), 3500)
-  }
-
-  // 2. Edit Department
-  const handleOpenEdit = (dept) => {
-    setActiveDept(dept)
-    setFormData({
-      name: dept.name,
-      head: dept.head,
-      description: dept.description,
-      techniciansCount: dept.techniciansCount,
-      email: dept.email,
-      phone: dept.phone,
-      location: dept.location,
-    })
-    setFormErrors({})
-    setEditModalOpen(true)
-  }
-
-  const handleSaveEditDepartment = (e) => {
-    e.preventDefault()
-    const errors = validateForm()
-
-    if (Object.keys(errors).length > 0) {
-      setFormErrors(errors)
-      return
-    }
-
-    setDepartments((prev) =>
-      prev.map((d) => (d.id === activeDept.id ? { ...d, ...formData } : d))
-    )
-
-    setEditModalOpen(false)
-    setToastMessage({
-      type: 'success',
-      text: `Department "${formData.name}" updated successfully.`,
-    })
-    setTimeout(() => setToastMessage(null), 3000)
-  }
-
-  // 3. View Department Details
+  // 1. View Department Details
   const handleOpenDetails = (dept) => {
     setActiveDept(dept)
     setDetailsModalOpen(true)
   }
 
-  // 4. Delete Department
-  const handleOpenDelete = (dept) => {
-    setActiveDept(dept)
-    setDeleteModalOpen(true)
-  }
+  // Render department category icon (presentation only).
+  const renderDeptIcon = (color) => (
+    <div className="dept-icon-box" style={{ background: color }}>
+      <Building2 size={22} color="#ffffff" />
+    </div>
+  )
 
-  const handleConfirmDelete = () => {
-    if (!activeDept) return
-
-    setDepartments((prev) => prev.filter((d) => d.id !== activeDept.id))
-    setDeleteModalOpen(false)
-    setToastMessage({
-      type: 'info',
-      text: `Department "${activeDept.name}" removed from campus directory.`,
-    })
-    setTimeout(() => setToastMessage(null), 3500)
-  }
-
-  // Render department category icon
-  const renderDeptIcon = (iconName, color) => {
-    const props = { size: 22, color: '#ffffff' }
-    let iconComp = <Building2 {...props} />
-
-    if (iconName === 'zap') iconComp = <Zap {...props} />
-    if (iconName === 'droplets') iconComp = <Droplets {...props} />
-    if (iconName === 'monitor') iconComp = <Monitor {...props} />
-    if (iconName === 'hammer') iconComp = <Hammer {...props} />
-    if (iconName === 'sparkles') iconComp = <Sparkles {...props} />
-    if (iconName === 'wrench') iconComp = <Wrench {...props} />
-
-    return (
-      <div className="dept-icon-box" style={{ background: color }}>
-        {iconComp}
-      </div>
-    )
-  }
+  const resolutionRate = (dept) =>
+    dept.totalComplaints > 0
+      ? Math.round((dept.resolvedComplaints / dept.totalComplaints) * 100)
+      : 100
 
   return (
     <div className="manage-depts-layout">
@@ -516,20 +361,14 @@ function ManageDepartments() {
           <div className="admin-header-controls">
             <button
               type="button"
-              className="btn-add-tech"
-              onClick={handleOpenAddModal}
-            >
-              <Plus size={16} />
-              <span>Add Department</span>
-            </button>
-
-            <button
-              type="button"
               className="header-icon-btn"
               onClick={() =>
                 setToastMessage({
                   type: 'info',
-                  text: 'Departments alert: IT Support has 8 complaints awaiting technician pickup.',
+                  text:
+                    busiestDept && busiestDept.pendingComplaints > 0
+                      ? `Departments alert: ${busiestDept.name} has ${busiestDept.pendingComplaints} complaint${busiestDept.pendingComplaints === 1 ? '' : 's'} awaiting technician pickup.`
+                      : 'No department has complaints awaiting technician pickup.',
                 })
               }
               aria-label="Notifications"
@@ -549,9 +388,9 @@ function ManageDepartments() {
                   className="profile-avatar-thumb"
                   style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
                 >
-                  EV
+                  {userInitials}
                 </div>
-                <span className="profile-menu-name">Admin Eleanor</span>
+                <span className="profile-menu-name">{displayName}</span>
                 <ChevronDown size={14} color="#64748b" />
               </button>
 
@@ -619,6 +458,70 @@ function ManageDepartments() {
             </div>
           )}
 
+          {/* Read-only note: there is no departments backend yet. */}
+          <div
+            style={{
+              fontSize: '0.84rem',
+              color: '#0369a1',
+              background: '#f0f9ff',
+              border: '1px solid #bae6fd',
+              borderRadius: '10px',
+              padding: '0.6rem 0.75rem',
+              marginBottom: '1rem',
+            }}
+          >
+            Departments are derived from user accounts — department management is coming soon.
+          </div>
+
+          {isLoading ? (
+            <div
+              style={{
+                background: '#ffffff',
+                border: '1px solid var(--border)',
+                borderRadius: '16px',
+                padding: '4rem 1.5rem',
+                textAlign: 'center',
+              }}
+              role="status"
+              aria-live="polite"
+            >
+              <Building2 size={36} style={{ color: '#94a3b8', margin: '0 auto 0.75rem' }} />
+              <h3 style={{ fontSize: '1.1rem', color: 'var(--navy)', fontWeight: 700 }}>
+                Loading departments…
+              </h3>
+              <p style={{ color: 'var(--muted)', fontSize: '0.86rem', marginTop: '0.25rem' }}>
+                Deriving departments from user accounts and complaints.
+              </p>
+            </div>
+          ) : loadError ? (
+            <div
+              style={{
+                background: '#ffffff',
+                border: '1px solid var(--border)',
+                borderRadius: '16px',
+                padding: '4rem 1.5rem',
+                textAlign: 'center',
+              }}
+              role="alert"
+            >
+              <AlertCircle size={36} style={{ color: '#dc2626', margin: '0 auto 0.75rem' }} />
+              <h3 style={{ fontSize: '1.1rem', color: 'var(--navy)', fontWeight: 700 }}>
+                Could not load departments.
+              </h3>
+              <p style={{ color: 'var(--muted)', fontSize: '0.86rem', marginTop: '0.25rem' }}>
+                {loadError}
+              </p>
+              <button
+                type="button"
+                className="btn-table-assign"
+                style={{ marginTop: '1rem' }}
+                onClick={() => setReloadKey((k) => k + 1)}
+              >
+                Retry
+              </button>
+            </div>
+          ) : (
+            <>
           {/* ================================================================
               1. Top Statistics Quick Strip
               ================================================================ */}
@@ -680,7 +583,7 @@ function ManageDepartments() {
                 <input
                   type="text"
                   className="depts-search-input"
-                  placeholder="Search by department name, ID (DEPT-01), head, or trade..."
+                  placeholder="Search by department name..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
@@ -736,9 +639,27 @@ function ManageDepartments() {
           </div>
 
           {/* ================================================================
-              3. Departments Grid or Table View
+              3. Departments Grid or Table View (read-only)
               ================================================================ */}
-          {processedDepartments.length === 0 ? (
+          {departments.length === 0 ? (
+            <div
+              style={{
+                background: '#ffffff',
+                border: '1px solid var(--border)',
+                borderRadius: '16px',
+                padding: '4rem 1.5rem',
+                textAlign: 'center',
+              }}
+            >
+              <Building2 size={36} style={{ color: '#94a3b8', margin: '0 auto 0.75rem' }} />
+              <h3 style={{ fontSize: '1.1rem', color: 'var(--navy)', fontWeight: 700 }}>
+                No departments yet
+              </h3>
+              <p style={{ color: 'var(--muted)', fontSize: '0.86rem', marginTop: '0.25rem' }}>
+                Departments appear here once user accounts have a department.
+              </p>
+            </div>
+          ) : processedDepartments.length === 0 ? (
             <div
               style={{
                 background: '#ffffff',
@@ -760,34 +681,26 @@ function ManageDepartments() {
             /* Cards View */
             <div className="depts-grid-view">
               {processedDepartments.map((dept) => {
-                const resolutionRate =
-                  dept.totalComplaints > 0
-                    ? Math.round((dept.resolvedComplaints / dept.totalComplaints) * 100)
-                    : 100
+                const rate = resolutionRate(dept)
 
                 return (
-                  <div key={dept.id} className="dept-card">
+                  <div key={dept.name} className="dept-card">
                     <div>
                       {/* Header */}
                       <div className="dept-card__header">
                         <div className="dept-header-left">
-                          {renderDeptIcon(dept.icon, dept.color)}
+                          {renderDeptIcon(dept.color)}
                           <div>
                             <h3 className="dept-name-title">{dept.name}</h3>
-                            <span className="dept-id-chip">{dept.id}</span>
+                            <span className="dept-id-chip">{dept.membersCount} members</span>
                           </div>
                         </div>
                       </div>
 
-                      {/* Description */}
-                      <p className="dept-card__desc" style={{ marginTop: '0.85rem' }}>
-                        {dept.description}
-                      </p>
-
-                      {/* Head */}
+                      {/* Members */}
                       <div className="dept-head-row" style={{ marginTop: '0.85rem' }}>
-                        <span className="dept-head-label">Head:</span>
-                        <span>{dept.head}</span>
+                        <span className="dept-head-label">Members:</span>
+                        <span>{dept.membersCount} accounts ({dept.managersCount} manager{dept.managersCount === 1 ? '' : 's'})</span>
                       </div>
                     </div>
 
@@ -820,12 +733,12 @@ function ManageDepartments() {
                       <div className="dept-resolution-progress" style={{ marginTop: '0.85rem' }}>
                         <div className="resolution-progress-meta">
                           <span>Resolution Rate</span>
-                          <span>{resolutionRate}%</span>
+                          <span>{rate}%</span>
                         </div>
                         <div className="resolution-progress-track">
                           <div
                             className="resolution-progress-fill"
-                            style={{ width: `${resolutionRate}%` }}
+                            style={{ width: `${rate}%` }}
                           />
                         </div>
                       </div>
@@ -841,25 +754,6 @@ function ManageDepartments() {
                         <Eye size={14} />
                         <span>Details</span>
                       </button>
-
-                      <button
-                        type="button"
-                        className="btn-tech-card-action"
-                        onClick={() => handleOpenEdit(dept)}
-                      >
-                        <Edit3 size={14} />
-                        <span>Edit</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        className="btn-tech-card-action"
-                        style={{ color: '#ef4444', flex: 'none', width: '36px' }}
-                        onClick={() => handleOpenDelete(dept)}
-                        title="Delete Department"
-                      >
-                        <Trash2 size={14} />
-                      </button>
                     </div>
                   </div>
                 )
@@ -871,9 +765,8 @@ function ManageDepartments() {
               <table className="manage-depts-table">
                 <thead>
                   <tr>
-                    <th>Dept ID</th>
-                    <th>Department Name & Location</th>
-                    <th>Division Head</th>
+                    <th>Department Name</th>
+                    <th>Members</th>
                     <th>Technicians</th>
                     <th>Pending</th>
                     <th>Resolved</th>
@@ -884,35 +777,28 @@ function ManageDepartments() {
                 </thead>
                 <tbody>
                   {processedDepartments.map((dept) => {
-                    const resolutionRate =
-                      dept.totalComplaints > 0
-                        ? Math.round((dept.resolvedComplaints / dept.totalComplaints) * 100)
-                        : 100
+                    const rate = resolutionRate(dept)
 
                     return (
-                      <tr key={dept.id}>
-                        <td>
-                          <span className="dept-id-chip" style={{ fontSize: '0.82rem' }}>
-                            {dept.id}
-                          </span>
-                        </td>
-
+                      <tr key={dept.name}>
                         <td>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                            {renderDeptIcon(dept.icon, dept.color)}
+                            {renderDeptIcon(dept.color)}
                             <div>
                               <span style={{ fontWeight: 700, color: 'var(--navy)', display: 'block' }}>
                                 {dept.name}
                               </span>
                               <span style={{ fontSize: '0.74rem', color: 'var(--muted)' }}>
-                                {dept.location}
+                                {dept.managersCount} manager{dept.managersCount === 1 ? '' : 's'}
                               </span>
                             </div>
                           </div>
                         </td>
 
                         <td>
-                          <span style={{ fontWeight: 600, color: 'var(--navy)' }}>{dept.head}</span>
+                          <span style={{ fontWeight: 700, color: 'var(--navy)' }}>
+                            {dept.membersCount}
+                          </span>
                         </td>
 
                         <td>
@@ -952,14 +838,14 @@ function ManageDepartments() {
                             >
                               <div
                                 style={{
-                                  width: `${resolutionRate}%`,
+                                  width: `${rate}%`,
                                   height: '100%',
                                   background: '#10b981',
                                 }}
                               />
                             </div>
                             <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#059669' }}>
-                              {resolutionRate}%
+                              {rate}%
                             </span>
                           </div>
                         </td>
@@ -981,25 +867,6 @@ function ManageDepartments() {
                             >
                               <Eye size={14} />
                             </button>
-
-                            <button
-                              type="button"
-                              className="btn-action-icon"
-                              onClick={() => handleOpenEdit(dept)}
-                              title="Edit Department"
-                            >
-                              <Edit3 size={14} />
-                            </button>
-
-                            <button
-                              type="button"
-                              className="btn-action-icon"
-                              style={{ color: '#ef4444' }}
-                              onClick={() => handleOpenDelete(dept)}
-                              title="Delete Department"
-                            >
-                              <Trash2 size={14} />
-                            </button>
                           </div>
                         </td>
                       </tr>
@@ -1009,297 +876,13 @@ function ManageDepartments() {
               </table>
             </div>
           )}
+            </>
+          )}
         </main>
       </div>
 
       {/* ====================================================================
-          1. Add Department Modal
-          ==================================================================== */}
-      {addModalOpen && (
-        <div
-          className="modal-backdrop"
-          onClick={() => setAddModalOpen(false)}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="assign-modal-card" style={{ maxWidth: '540px' }} onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3>Create Facility Department</h3>
-              <button
-                type="button"
-                className="sidebar-close-btn"
-                style={{ display: 'inline-flex' }}
-                onClick={() => setAddModalOpen(false)}
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveNewDepartment}>
-              <div className="modal-body">
-                <div className="modal-form-grid">
-                  <div className="modal-form-group modal-form-group--full">
-                    <label className="modal-label">
-                      <span>Department Name *</span>
-                    </label>
-                    <input
-                      type="text"
-                      className={`modal-input ${formErrors.name ? 'modal-input--error' : ''}`}
-                      placeholder="e.g. Elevators & Vertical Transport"
-                      value={formData.name}
-                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    />
-                    {formErrors.name && (
-                      <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>{formErrors.name}</span>
-                    )}
-                  </div>
-
-                  <div className="modal-form-group">
-                    <label className="modal-label">
-                      <span>Department Head *</span>
-                    </label>
-                    <input
-                      type="text"
-                      className={`modal-input ${formErrors.head ? 'modal-input--error' : ''}`}
-                      placeholder="e.g. Eng. Kevin Cross"
-                      value={formData.head}
-                      onChange={(e) => setFormData({ ...formData, head: e.target.value })}
-                    />
-                    {formErrors.head && (
-                      <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>{formErrors.head}</span>
-                    )}
-                  </div>
-
-                  <div className="modal-form-group">
-                    <label className="modal-label">
-                      <span>Technicians Count</span>
-                    </label>
-                    <input
-                      type="number"
-                      min="1"
-                      className="modal-input"
-                      value={formData.techniciansCount}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          techniciansCount: parseInt(e.target.value, 10) || 1,
-                        })
-                      }
-                    />
-                  </div>
-
-                  <div className="modal-form-group">
-                    <label className="modal-label">
-                      <span>Official Email</span>
-                    </label>
-                    <input
-                      type="email"
-                      className="modal-input"
-                      placeholder="division@campus-facilities.edu"
-                      value={formData.email}
-                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    />
-                  </div>
-
-                  <div className="modal-form-group">
-                    <label className="modal-label">
-                      <span>Contact Hotline</span>
-                    </label>
-                    <input
-                      type="tel"
-                      className="modal-input"
-                      placeholder="+1 (555) 019-XXXX"
-                      value={formData.phone}
-                      onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    />
-                  </div>
-
-                  <div className="modal-form-group modal-form-group--full">
-                    <label className="modal-label">
-                      <span>Office Location</span>
-                    </label>
-                    <input
-                      type="text"
-                      className="modal-input"
-                      placeholder="e.g. Engineering Block, Ground Floor, Bay 2"
-                      value={formData.location}
-                      onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                    />
-                  </div>
-
-                  <div className="modal-form-group modal-form-group--full">
-                    <label className="modal-label">
-                      <span>Description & Scope of Work *</span>
-                    </label>
-                    <textarea
-                      className={`remark-textarea ${formErrors.description ? 'modal-input--error' : ''
-                        }`}
-                      placeholder="Describe the operational responsibilities of this division..."
-                      value={formData.description}
-                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    />
-                    {formErrors.description && (
-                      <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>
-                        {formErrors.description}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="modal-footer">
-                <button
-                  type="button"
-                  className="btn-settings-cancel"
-                  onClick={() => setAddModalOpen(false)}
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="btn-settings-save">
-                  Add Department
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ====================================================================
-          2. Edit Department Modal
-          ==================================================================== */}
-      {editModalOpen && activeDept && (
-        <div
-          className="modal-backdrop"
-          onClick={() => setEditModalOpen(false)}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="assign-modal-card" style={{ maxWidth: '540px' }} onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3>Edit Department ({activeDept.id})</h3>
-              <button
-                type="button"
-                className="sidebar-close-btn"
-                style={{ display: 'inline-flex' }}
-                onClick={() => setEditModalOpen(false)}
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveEditDepartment}>
-              <div className="modal-body">
-                <div className="modal-form-grid">
-                  <div className="modal-form-group modal-form-group--full">
-                    <label className="modal-label">
-                      <span>Department Name *</span>
-                    </label>
-                    <input
-                      type="text"
-                      className={`modal-input ${formErrors.name ? 'modal-input--error' : ''}`}
-                      value={formData.name}
-                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    />
-                  </div>
-
-                  <div className="modal-form-group">
-                    <label className="modal-label">
-                      <span>Department Head *</span>
-                    </label>
-                    <input
-                      type="text"
-                      className={`modal-input ${formErrors.head ? 'modal-input--error' : ''}`}
-                      value={formData.head}
-                      onChange={(e) => setFormData({ ...formData, head: e.target.value })}
-                    />
-                  </div>
-
-                  <div className="modal-form-group">
-                    <label className="modal-label">
-                      <span>Technicians Count</span>
-                    </label>
-                    <input
-                      type="number"
-                      min="1"
-                      className="modal-input"
-                      value={formData.techniciansCount}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          techniciansCount: parseInt(e.target.value, 10) || 1,
-                        })
-                      }
-                    />
-                  </div>
-
-                  <div className="modal-form-group">
-                    <label className="modal-label">
-                      <span>Official Email</span>
-                    </label>
-                    <input
-                      type="email"
-                      className="modal-input"
-                      value={formData.email}
-                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    />
-                  </div>
-
-                  <div className="modal-form-group">
-                    <label className="modal-label">
-                      <span>Contact Hotline</span>
-                    </label>
-                    <input
-                      type="tel"
-                      className="modal-input"
-                      value={formData.phone}
-                      onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    />
-                  </div>
-
-                  <div className="modal-form-group modal-form-group--full">
-                    <label className="modal-label">
-                      <span>Office Location</span>
-                    </label>
-                    <input
-                      type="text"
-                      className="modal-input"
-                      value={formData.location}
-                      onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                    />
-                  </div>
-
-                  <div className="modal-form-group modal-form-group--full">
-                    <label className="modal-label">
-                      <span>Description & Scope of Work *</span>
-                    </label>
-                    <textarea
-                      className="remark-textarea"
-                      value={formData.description}
-                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="modal-footer">
-                <button
-                  type="button"
-                  className="btn-settings-cancel"
-                  onClick={() => setEditModalOpen(false)}
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="btn-settings-save">
-                  Save Changes
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ====================================================================
-          3. View Department Details Modal
+          View Department Details Modal (read-only — derived data only)
           ==================================================================== */}
       {detailsModalOpen && activeDept && (
         <div
@@ -1323,28 +906,34 @@ function ManageDepartments() {
 
             <div className="modal-body">
               <div className="dept-details-hero">
-                {renderDeptIcon(activeDept.icon, activeDept.color)}
+                {renderDeptIcon(activeDept.color)}
                 <div>
                   <h3 style={{ fontSize: '1.2rem', color: 'var(--navy)', fontWeight: 800 }}>
                     {activeDept.name}
                   </h3>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.2rem' }}>
-                    <span className="dept-id-chip">{activeDept.id}</span>
+                    <span className="dept-id-chip">{activeDept.membersCount} members</span>
                     <span style={{ fontSize: '0.78rem', color: 'var(--muted)', fontWeight: 600 }}>
-                      Head: {activeDept.head}
+                      Derived from user accounts
                     </span>
                   </div>
                 </div>
               </div>
 
-              <div style={{ fontSize: '0.86rem', color: 'var(--slate)', lineHeight: 1.5, background: '#ffffff', padding: '0.85rem', borderRadius: '10px', border: '1px solid #f1f5f9' }}>
-                {activeDept.description}
-              </div>
-
               <div className="tech-details-grid">
+                <div className="tech-detail-box">
+                  <label>Member Accounts</label>
+                  <span style={{ color: 'var(--navy)' }}>{activeDept.membersCount} Members</span>
+                </div>
+
                 <div className="tech-detail-box">
                   <label>Assigned Technicians</label>
                   <span style={{ color: '#0284c7' }}>{activeDept.techniciansCount} Specialists</span>
+                </div>
+
+                <div className="tech-detail-box">
+                  <label>Managers</label>
+                  <span style={{ color: 'var(--navy)' }}>{activeDept.managersCount} Managers</span>
                 </div>
 
                 <div className="tech-detail-box">
@@ -1362,27 +951,15 @@ function ManageDepartments() {
                   <span style={{ color: 'var(--navy)' }}>{activeDept.totalComplaints} Tickets</span>
                 </div>
 
-                <div className="tech-detail-box">
-                  <label>Department Email</label>
-                  <span style={{ fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                    <Mail size={13} />
-                    {activeDept.email}
-                  </span>
-                </div>
-
-                <div className="tech-detail-box">
-                  <label>Hotline Phone</label>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                    <Phone size={13} />
-                    {activeDept.phone}
-                  </span>
-                </div>
-
                 <div className="tech-detail-box" style={{ gridColumn: '1 / -1' }}>
-                  <label>Physical Location</label>
-                  <span>{activeDept.location}</span>
+                  <label>Resolution Rate</label>
+                  <span style={{ color: '#059669' }}>{resolutionRate(activeDept)}%</span>
                 </div>
               </div>
+
+              <p style={{ fontSize: '0.8rem', color: 'var(--muted)', marginTop: '0.85rem' }}>
+                Departments are derived from user accounts — department management is coming soon.
+              </p>
             </div>
 
             <div className="modal-footer">
@@ -1392,59 +969,6 @@ function ManageDepartments() {
                 onClick={() => setDetailsModalOpen(false)}
               >
                 Close
-              </button>
-              <button
-                type="button"
-                className="btn-settings-save"
-                onClick={() => {
-                  setDetailsModalOpen(false)
-                  handleOpenEdit(activeDept)
-                }}
-              >
-                Edit Department
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ====================================================================
-          4. Delete Department Confirmation Modal
-          ==================================================================== */}
-      {deleteModalOpen && activeDept && (
-        <div
-          className="modal-backdrop"
-          onClick={() => setDeleteModalOpen(false)}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="confirm-dialog-card" onClick={(e) => e.stopPropagation()}>
-            <div className="confirm-icon-bubble confirm-icon--danger">
-              <AlertTriangle size={26} />
-            </div>
-
-            <h3 className="confirm-title">Remove Facility Division?</h3>
-
-            <p className="confirm-desc">
-              Are you sure you want to remove <strong>{activeDept.name}</strong> ({activeDept.id})?
-              All ongoing work orders and assigned technicians must be reassigned prior to deletion.
-            </p>
-
-            <div className="confirm-actions-row">
-              <button
-                type="button"
-                className="btn-confirm-cancel"
-                onClick={() => setDeleteModalOpen(false)}
-              >
-                Cancel
-              </button>
-
-              <button
-                type="button"
-                className="btn-confirm-proceed btn-confirm-proceed--danger"
-                onClick={handleConfirmDelete}
-              >
-                Delete Department
               </button>
             </div>
           </div>

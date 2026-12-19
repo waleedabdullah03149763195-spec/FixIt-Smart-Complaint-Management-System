@@ -34,151 +34,58 @@ import { useAuth } from '../context/AuthContext'
 // Mock Technician Profile & Assigned Tasks Data
 // ============================================================================
 
-const INITIAL_TECH_TASKS = [
-  {
-    id: 'CMP-1052',
-    title: 'Main Distribution Panel Tripping in Science Lab',
-    category: 'Electrical',
-    location: 'Science Complex Block C, Basement Panel 2',
-    reporterName: 'Jordan Lee',
-    reporterPhone: '+1 (555) 401-2219',
-    priority: 'Urgent',
-    status: 'Pending',
-    assignedDate: '2026-12-01',
-    displayTime: 'Today, 09:15 AM',
-    isToday: true,
-    dueBy: 'Today, 01:00 PM',
-    description:
-      'Circuit breaker #4 trips immediately whenever fume hoods and lab benches operate simultaneously. Suspect faulty load relay or breaker module.',
-  },
-  {
-    id: 'CMP-1048',
-    title: 'Faulty AC Cooling Compressor in Computer Lab 3',
-    category: 'HVAC & Cooling',
-    location: 'Academic Complex, Room 302',
-    reporterName: 'Alex Morgan',
-    reporterPhone: '+1 (555) 401-8842',
-    priority: 'High',
-    status: 'In Progress',
-    assignedDate: '2026-12-01',
-    displayTime: 'Today, 08:30 AM',
-    isToday: true,
-    dueBy: 'Today, 04:30 PM',
-    description:
-      'Ambient room temperature rose to 29°C during morning lab session. Thermostat responds, but outdoor condenser fan stalls after 5 minutes.',
-  },
-  {
-    id: 'CMP-1046',
-    title: 'Emergency Exit Corridor Signage Unlit',
-    category: 'Electrical',
-    location: 'Hostel Block A, 2nd Floor North Corridor',
-    reporterName: 'Sophia Patel',
-    reporterPhone: '+1 (555) 392-1180',
-    priority: 'High',
-    status: 'Pending',
-    assignedDate: '2026-12-01',
-    displayTime: 'Today, 10:40 AM',
-    isToday: true,
-    dueBy: 'Today, 06:00 PM',
-    description:
-      'Two illuminated emergency exit signs near the stairwell have lost power and backup battery indicator LED is blinking amber.',
-  },
-  {
-    id: 'CMP-1043',
-    title: 'Projector Ceiling Power Outlet Loose',
-    category: 'Electrical',
-    location: 'Lecture Hall B, Auditorium Ceiling Mount',
-    reporterName: 'Dr. Liam Chen',
-    reporterPhone: '+1 (555) 881-0432',
-    priority: 'Medium',
-    status: 'In Progress',
-    assignedDate: '2026-11-30',
-    displayTime: 'Nov 30, 02:20 PM',
-    isToday: false,
-    dueBy: 'Tomorrow, 11:00 AM',
-    description:
-      'Ceiling receptacle disconnects power intermittently when motorized projector screen descends.',
-  },
-  {
-    id: 'CMP-1039',
-    title: 'Flickering LED Tubes in Central Study Hall',
-    category: 'Electrical',
-    location: 'Central Library, 1st Floor Study Wing',
-    reporterName: 'Chloe Bennett',
-    reporterPhone: '+1 (555) 774-5509',
-    priority: 'Low',
-    status: 'Completed',
-    assignedDate: '2026-11-28',
-    displayTime: 'Nov 28, 11:10 AM',
-    isToday: false,
-    dueBy: 'Completed',
-    description:
-      'Replaced three aging LED drivers and secured ceiling ballast housing without interrupting quiet study hours.',
-  },
-  {
-    id: 'CMP-1032',
-    title: 'Power Socket Sparking in Organic Chemistry Lab',
-    category: 'Electrical',
-    location: 'Chemistry Block, Lab 202',
-    reporterName: 'Priya Patel',
-    reporterPhone: '+1 (555) 619-9043',
-    priority: 'High',
-    status: 'Completed',
-    assignedDate: '2026-11-26',
-    displayTime: 'Nov 26, 03:45 PM',
-    isToday: false,
-    dueBy: 'Completed',
-    description:
-      'Isolated short-circuited GFCI outlet, replaced burnt terminal block, and verified ground continuity.',
-  },
-  {
-    id: 'CMP-1025',
-    title: 'Backup Generator Transfer Switch Routine Test',
-    category: 'Power Systems',
-    location: 'Utility Plant Annex, Generator Bay 1',
-    reporterName: 'Facility Operations',
-    reporterPhone: 'Ext. 4100',
-    priority: 'Medium',
-    status: 'Completed',
-    assignedDate: '2026-11-23',
-    displayTime: 'Nov 23, 09:00 AM',
-    isToday: false,
-    dueBy: 'Completed',
-    description:
-      'Conducted monthly load-transfer test; automatic switchover completed in 4.2 seconds.',
-  },
-]
+// Backend task statuses are lowercase ('assigned', 'in-progress',
+// 'resolved'); the UI shows canonical labels.
+const TASK_STATUS_LABELS = {
+  pending: 'Pending',
+  approved: 'Approved',
+  assigned: 'Assigned',
+  'in-progress': 'In Progress',
+  resolved: 'Completed',
+  rejected: 'Rejected',
+}
 
-const INITIAL_ACTIVITY_TIMELINE = [
-  {
-    id: 'act-1',
-    type: 'assigned',
-    title: 'Urgent Task Dispatched: CMP-1052',
-    desc: 'Main Distribution Panel Tripping assigned by Admin Eleanor Vance.',
-    time: 'Today, 09:15 AM',
-  },
-  {
-    id: 'act-2',
-    type: 'progress',
-    title: 'Started Inspection on CMP-1048',
-    desc: 'Checked HVAC condenser relay in Computer Lab 3; replacement capacitor requested.',
-    time: 'Today, 08:45 AM',
-  },
-  {
-    id: 'act-3',
-    type: 'completed',
-    title: 'Task Completed: CMP-1039',
-    desc: 'Central Library LED tubes replaced and verified; user rated 5/5 stars.',
-    time: 'Nov 28, 01:30 PM',
-  },
-  {
-    id: 'act-4',
-    type: 'completed',
-    title: 'Safety Repair Closed: CMP-1032',
-    desc: 'Chemistry Lab 202 GFCI outlet replaced and passed thermal load check.',
-    time: 'Nov 26, 05:10 PM',
-  },
-]
+const TASK_STATUS_API = {
+  Pending: 'pending',
+  Approved: 'approved',
+  Assigned: 'assigned',
+  'In Progress': 'in-progress',
+  Completed: 'resolved',
+  Rejected: 'rejected',
+}
+
+// Same transitions the backend enforces (taskController).
+const ALLOWED_TASK_TRANSITIONS = {
+  assigned: ['in-progress'],
+  'in-progress': ['resolved', 'assigned'],
+}
+
+// Activity feed is derived only from real tasks (assignment + completion).
+function buildActivities(mappedTasks) {
+  const events = []
+  for (const task of mappedTasks) {
+    events.push({
+      id: `act-${task.id}-assigned`,
+      type: 'assigned',
+      title: `Task Assigned: ${task.title}`,
+      desc: `${task.title} — ${task.location}`,
+      time: task.displayDate || '',
+    })
+    if (task.status === 'Completed' && task.updatedAt) {
+      events.push({
+        id: `act-${task.id}-completed`,
+        type: 'completed',
+        title: `Task Completed: ${task.title}`,
+        desc: `${task.title} — marked resolved`,
+        time: new Date(task.updatedAt).toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+        }),
+      })
+    }
+  }
+  return events.slice(0, 10)
+}
 
 function TechnicianDashboard() {
   const { user } = useAuth()
@@ -200,8 +107,8 @@ function TechnicianDashboard() {
   const [availability, setAvailability] = useState('Available') // 'Available' | 'Busy' | 'Unavailable'
   const [toastMessage, setToastMessage] = useState(null)
 
-  const [tasks, setTasks] = useState(INITIAL_TECH_TASKS)
-  const [activities, setActivities] = useState(INITIAL_ACTIVITY_TIMELINE)
+  const [tasks, setTasks] = useState([])
+  const [activities, setActivities] = useState([])
   const [statusFilter, setStatusFilter] = useState('All')
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedTask, setSelectedTask] = useState(null)
@@ -229,18 +136,23 @@ function TechnicianDashboard() {
           reporterName: task.createdBy?.fullName || 'Unknown Reporter',
           reporterPhone: task.createdBy?.phone || 'Not provided',
           priority: task.priority ? task.priority.charAt(0).toUpperCase() + task.priority.slice(1) : 'Medium',
-          status: task.status ? task.status.charAt(0).toUpperCase() + task.status.slice(1).replace('-', ' ') : 'Pending',
+          status: TASK_STATUS_LABELS[(task.status || '').toLowerCase()] || 'Pending',
           assignedDate: task.createdAt ? new Date(task.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+          displayDate: task.createdAt ? new Date(task.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '',
           displayTime: task.createdAt ? new Date(task.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Unknown',
+          updatedAt: task.updatedAt || null,
           isToday: task.createdAt ? new Date(task.createdAt).toDateString() === new Date().toDateString() : false,
-          dueBy: 'Today, 04:30 PM', // Default - would need backend due date field
+          // The API has no due-date field, so none is shown (see renders).
+          dueBy: null,
           description: task.description || 'No description provided',
         }))
         
         setTasks(mappedTasks)
+        setActivities(buildActivities(mappedTasks))
       } catch (err) {
         setError(err.message || 'Failed to load tasks. Please try again.')
         setTasks([])
+        setActivities([])
       } finally {
         setIsLoading(false)
       }
@@ -257,14 +169,9 @@ function TechnicianDashboard() {
   // Computed KPI Counters
   const metrics = useMemo(() => {
     const totalAssigned = tasks.length
-    const pendingCount = tasks.filter((t) => t.status.toLowerCase() === 'pending' || t.status === 'Pending').length
-    const inProgressCount = tasks.filter((t) => 
-      t.status.toLowerCase().includes('progress') || 
-      t.status === 'In Progress' || 
-      t.status.toLowerCase() === 'in-progress' ||
-      t.status.toLowerCase() === 'assigned'
-    ).length
-    const completedCount = tasks.filter((t) => t.status.toLowerCase() === 'resolved' || t.status === 'Completed' || t.status === 'Resolved').length
+    const pendingCount = tasks.filter((t) => t.status === 'Assigned' || t.status === 'Pending').length
+    const inProgressCount = tasks.filter((t) => t.status === 'In Progress').length
+    const completedCount = tasks.filter((t) => t.status === 'Completed').length
     const todaysTasks = tasks.filter((t) => t.isToday)
 
     return {
@@ -281,15 +188,14 @@ function TechnicianDashboard() {
   const filteredTasks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
     return tasks.filter((task) => {
-      // Map backend statuses to UI statuses for filtering
-      const taskStatus = task.status.toLowerCase()
       let matchesStatus = true
       if (statusFilter !== 'All') {
-        const filterStatus = statusFilter.toLowerCase()
-        if (filterStatus === 'pending') matchesStatus = taskStatus === 'pending'
-        else if (filterStatus === 'in progress') matchesStatus = taskStatus.includes('progress') || taskStatus === 'in-progress' || taskStatus === 'assigned'
-        else if (filterStatus === 'completed') matchesStatus = taskStatus === 'resolved' || taskStatus === 'completed'
-        else matchesStatus = taskStatus === filterStatus
+        // The 'Pending' tab means "assigned, awaiting start".
+        if (statusFilter === 'Pending') {
+          matchesStatus = task.status === 'Assigned' || task.status === 'Pending'
+        } else {
+          matchesStatus = task.status === statusFilter
+        }
       }
       
       const matchesQuery =
@@ -301,7 +207,7 @@ function TechnicianDashboard() {
     })
   }, [tasks, statusFilter, searchQuery])
 
-  // Demo Availability Toggle
+  // Availability toggle — local only (no backend field stores it yet)
   const handleToggleAvailability = () => {
     const nextMap = {
       Available: 'Busy',
@@ -311,8 +217,8 @@ function TechnicianDashboard() {
     const nextStatus = nextMap[availability]
     setAvailability(nextStatus)
     showToast(
-      'success',
-      `Technician availability updated to "${nextStatus}" (demo mode).`
+      'info',
+      `Availability set to "${nextStatus}" on this device only — not saved to the server.`
     )
   }
 
@@ -320,30 +226,17 @@ function TechnicianDashboard() {
   const handleUpdateTaskStatus = async (taskId, newStatus) => {
     try {
       // Map UI status to backend status
-      const backendStatusMap = {
-        'Pending': 'pending',
-        'In Progress': 'in-progress',
-        'Completed': 'resolved',
-        'Assigned': 'assigned'
-      }
-      
-      const backendStatus = backendStatusMap[newStatus] || newStatus.toLowerCase()
-      
+      const backendStatus = TASK_STATUS_API[newStatus]
+      if (!backendStatus) return
+
       // Check allowed transitions based on backend rules
+      // (assigned -> in-progress, in-progress -> resolved / assigned)
       const currentTask = tasks.find(t => t.id === taskId)
       if (!currentTask) return
-      
-      const currentStatus = currentTask.status.toLowerCase()
-      
-      // Check if transition is allowed (from API docs: assigned -> in-progress, in-progress -> resolved, in-progress -> assigned)
-      const allowedTransitions = {
-        'assigned': ['in-progress'],
-        'in-progress': ['resolved', 'assigned'],
-        'pending': ['in-progress'] // Assuming pending can go to in-progress
-      }
-      
-      const currentBackendStatus = currentStatus.replace(' ', '-')
-      const allowedNextStatuses = allowedTransitions[currentBackendStatus] || []
+
+      const currentBackendStatus =
+        TASK_STATUS_API[currentTask.status] || currentTask.status.toLowerCase()
+      const allowedNextStatuses = ALLOWED_TASK_TRANSITIONS[currentBackendStatus] || []
       
       if (!allowedNextStatuses.includes(backendStatus) && backendStatus !== currentBackendStatus) {
         showToast('error', `Status transition from ${currentTask.status} to ${newStatus} is not allowed.`)
@@ -412,6 +305,8 @@ function TechnicianDashboard() {
   const getStatusBadgeClass = (status) => {
     switch (status) {
       case 'Pending':
+        return 'badge-status badge-status--pending'
+      case 'Assigned':
         return 'badge-status badge-status--pending'
       case 'In Progress':
         return 'badge-status badge-status--progress'
@@ -498,15 +393,6 @@ function TechnicianDashboard() {
           </Link>
 
           <Link
-            to="/technician/tasks/CMP-1052"
-            className="sidebar-nav__item"
-            onClick={() => setSidebarOpen(false)}
-          >
-            <FileText size={18} />
-            <span>Task Details</span>
-          </Link>
-
-          <Link
             to="/technician/completed-tasks"
             className="sidebar-nav__item"
             onClick={() => setSidebarOpen(false)}
@@ -577,7 +463,7 @@ function TechnicianDashboard() {
           </div>
 
           <div className="tech-header-controls">
-            {/* Availability Status Demo Toggle */}
+            {/* Availability Status Toggle (local only — not saved to the server) */}
             <button
               type="button"
               className={`availability-toggle-pill ${availabilityClass}`}
@@ -660,6 +546,12 @@ function TechnicianDashboard() {
         </header>
 
         <main className="tech-content">
+          {isLoading && (
+            <p role="status" aria-live="polite">Loading your tasks…</p>
+          )}
+          {error && (
+            <p role="alert" className="admin-error-banner">{error}</p>
+          )}
           {/* Toast Alert */}
           {toastMessage && (
             <div
@@ -846,7 +738,7 @@ function TechnicianDashboard() {
                           </span>
                           <span>
                             <Clock size={12} />
-                            Due: {task.dueBy}
+                            Due: {task.dueBy || 'Not set'}
                           </span>
                         </div>
                       </div>
@@ -880,6 +772,11 @@ function TechnicianDashboard() {
 
               <div className="tech-panel-body">
                 <div className="admin-activity-list">
+                  {activities.length === 0 && (
+                    <p style={{ fontSize: '0.84rem', color: 'var(--muted)', padding: '0.5rem 0' }}>
+                      No recent activity yet — tasks assigned to you will appear here.
+                    </p>
+                  )}
                   {activities.slice(0, 5).map((act) => {
                     const iconBg =
                       act.type === 'completed'
@@ -1028,7 +925,7 @@ function TechnicianDashboard() {
                               {task.displayTime}
                             </span>
                             <span style={{ fontSize: '0.74rem', color: 'var(--muted)' }}>
-                              {task.dueBy}
+                              {task.dueBy || 'Not set'}
                             </span>
                           </td>
                           <td>
@@ -1082,7 +979,7 @@ function TechnicianDashboard() {
       </div>
 
       {/* ====================================================================
-          View Task Details Modal (Demo Preview & Status Quick-Actions)
+          View Task Details Modal (Status Quick-Actions)
           ==================================================================== */}
       {selectedTask && (
         <div
@@ -1147,7 +1044,7 @@ function TechnicianDashboard() {
                 <div className="user-detail-tile">
                   <label>Contact / Target Due</label>
                   <span>
-                    {selectedTask.reporterPhone} • {selectedTask.dueBy}
+                    {selectedTask.reporterPhone} • Due: {selectedTask.dueBy || 'Not set'}
                   </span>
                 </div>
               </div>
@@ -1177,7 +1074,7 @@ function TechnicianDashboard() {
                   <span>Full Task Details</span>
                 </Link>
 
-                {selectedTask.status === 'Pending' && (
+                {(selectedTask.status === 'Assigned' || selectedTask.status === 'Pending') && (
                   <button
                     type="button"
                     className="btn-tech-primary"
@@ -1188,7 +1085,7 @@ function TechnicianDashboard() {
                   </button>
                 )}
 
-                {selectedTask.status !== 'Completed' && (
+                {selectedTask.status === 'In Progress' && (
                   <button
                     type="button"
                     className="btn-tech-primary"

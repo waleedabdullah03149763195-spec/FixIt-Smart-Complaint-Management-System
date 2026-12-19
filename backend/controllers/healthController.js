@@ -11,7 +11,6 @@ export async function getHealthStatus(req, res, next) {
     res.status(200).json({
       success: true,
       message: 'FixIt backend server is running',
-      environment: process.env.NODE_ENV || 'development',
       database: dbStatus,
       timestamp: new Date().toISOString(),
     })

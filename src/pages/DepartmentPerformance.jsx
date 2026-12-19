@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom'
 import {
   AlertCircle,
   Award,
-  BarChart3,
   Bell,
   Building2,
   Calendar,
@@ -12,21 +11,16 @@ import {
   ChevronDown,
   Clock,
   Download,
-  Eye,
   FileSpreadsheet,
-  FileText,
   HardHat,
   LayoutDashboard,
   Loader2,
-  Lock,
   LogOut,
   Menu,
   RotateCcw,
   Search,
   Shield,
-  TrendingUp,
   Trophy,
-  Users,
   X,
 } from 'lucide-react'
 import { getOverviewReport, getComplaintsReport } from '../services/reportService'
@@ -68,26 +62,30 @@ function getDateRangeParams(range) {
   const params = {}
   
   switch (range) {
-    case '30d':
+    case '30d': {
       const thirtyDaysAgo = new Date(now)
       thirtyDaysAgo.setDate(now.getDate() - 30)
       params.startDate = thirtyDaysAgo.toISOString().split('T')[0]
       break
-    case '90d':
+    }
+    case '90d': {
       const ninetyDaysAgo = new Date(now)
       ninetyDaysAgo.setDate(now.getDate() - 90)
       params.startDate = ninetyDaysAgo.toISOString().split('T')[0]
       break
-    case '6m':
+    }
+    case '6m': {
       const sixMonthsAgo = new Date(now)
       sixMonthsAgo.setMonth(now.getMonth() - 6)
       params.startDate = sixMonthsAgo.toISOString().split('T')[0]
       break
-    case '1y':
+    }
+    case '1y': {
       const oneYearAgo = new Date(now)
       oneYearAgo.setFullYear(now.getFullYear() - 1)
       params.startDate = oneYearAgo.toISOString().split('T')[0]
       break
+    }
     // 'all' will not send date params, returning all data
   }
   
@@ -119,7 +117,6 @@ function DepartmentPerformance() {
   // UI states
   const [dateRange, setDateRange] = useState('all')
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedDept, setSelectedDept] = useState(null)
 
   // Fetch report data
   useEffect(() => {
@@ -158,81 +155,45 @@ function DepartmentPerformance() {
     setTimeout(() => setToastMessage(null), 4000)
   }
 
-  // Extract department/category data from API response
+  // Extract department/category data from API response.
+  // The complaints report only gives a real total per category, so this
+  // shows exactly that (plus each category's share of all complaints).
+  // Per-category status splits are NOT in the API response, so they are
+  // not estimated here.
   const departmentData = useMemo(() => {
     if (!complaintsReport?.byCategory || !Array.isArray(complaintsReport.byCategory)) {
       return []
     }
 
-    const statusData = complaintsReport.byStatus || {}
-    const totalComplaints = Object.values(statusData).reduce((sum, count) => sum + count, 0)
-    const resolvedComplaints = statusData.resolved || 0
-    const pendingComplaints = statusData.pending || 0
-    const inProgressComplaints = statusData['in-progress'] || 0
-    const assignedComplaints = statusData.assigned || 0
-    
-    // Calculate overall resolution rate
-    const overallResolutionRate = totalComplaints > 0 
-      ? Number(((resolvedComplaints / totalComplaints) * 100).toFixed(1))
-      : 0
+    const totalComplaints = complaintsReport.byCategory.reduce(
+      (sum, category) => sum + (category.count || 0),
+      0
+    )
 
     // Process each category
     const categories = complaintsReport.byCategory.map((category, index) => {
       const categoryCount = category.count || 0
-      // Estimate distribution based on overall ratios
-      const categoryResolved = Math.round(categoryCount * (resolvedComplaints / totalComplaints)) || 0
-      const categoryPending = Math.round(categoryCount * (pendingComplaints / totalComplaints)) || 0
-      const categoryInProgress = Math.round(categoryCount * (inProgressComplaints / totalComplaints)) || 0
-      const categoryAssigned = Math.round(categoryCount * (assignedComplaints / totalComplaints)) || 0
-      
-      const categoryTotalOpen = categoryPending + categoryInProgress + categoryAssigned
-      const categoryResolutionRate = categoryCount > 0
-        ? Number(((categoryResolved / categoryCount) * 100).toFixed(1))
+      const shareOfTotal = totalComplaints > 0
+        ? Number(((categoryCount / totalComplaints) * 100).toFixed(1))
         : 0
-
-      // Determine performance indicator
-      let indicator = {
-        label: 'Needs Attention',
-        className: 'perf-indicator--attention',
-      }
-      if (categoryResolutionRate >= 90) {
-        indicator = {
-          label: 'Excellent',
-          className: 'perf-indicator--excellent',
-        }
-      } else if (categoryResolutionRate >= 84) {
-        indicator = {
-          label: 'On Target',
-          className: 'perf-indicator--ontarget',
-        }
-      }
 
       return {
         id: `CAT-${index + 1}`,
         name: category.category,
         shortName: category.category.split(' ')[0] || category.category,
-        head: 'N/A', // API doesn't provide this
-        staffCount: 0, // API doesn't provide this
-        slaTargetHours: 0, // API doesn't provide this
         color: CATEGORY_COLORS[category.category] || DEFAULT_CATEGORY_COLOR,
         total: categoryCount,
-        pending: categoryPending,
-        inProgress: categoryInProgress,
-        assigned: categoryAssigned,
-        resolved: categoryResolved,
-        resolutionRate: categoryResolutionRate,
-        avgResolutionHours: overviewData?.averageResolutionTimeHours || 0,
-        indicator,
+        shareOfTotal,
       }
     })
 
-    // Sort by resolution rate (highest first)
-    return categories.sort((a, b) => b.resolutionRate - a.resolutionRate)
+    // Sort by total complaints (highest first)
+    return categories.sort((a, b) => b.total - a.total)
       .map((dept, index) => ({
         ...dept,
         rank: index + 1,
       }))
-  }, [complaintsReport, overviewData])
+  }, [complaintsReport])
 
   // Filter by search query
   const filteredDepartments = useMemo(() => {
@@ -254,7 +215,7 @@ function DepartmentPerformance() {
         totalResolved: 0,
         totalOpen: 0,
         avgResolutionRate: 0,
-        avgHours: 0,
+        avgHours: null,
         topDept: null,
       }
     }
@@ -266,7 +227,8 @@ function DepartmentPerformance() {
     const avgResolutionRate = totalComplaints > 0
       ? Number(((totalResolved / totalComplaints) * 100).toFixed(1))
       : 0
-    const avgHours = overviewData.averageResolutionTimeHours || 0
+    // averageResolutionTimeHours is null when no complaints are resolved yet.
+    const avgHours = overviewData.averageResolutionTimeHours ?? null
     const topDept = departmentData[0] || null
 
     return {
@@ -278,25 +240,6 @@ function DepartmentPerformance() {
       topDept,
     }
   }, [overviewData, complaintsReport, departmentData])
-
-  // Monthly trend data (if available)
-  const monthlyTrendAggregate = useMemo(() => {
-    if (!complaintsReport?.monthly || !Array.isArray(complaintsReport.monthly)) {
-      return []
-    }
-
-    return complaintsReport.monthly.map((month) => {
-      const monthName = new Date(month.year, month.month - 1).toLocaleDateString('en-US', { month: 'short' })
-      return {
-        monthKey: `${month.year}-${String(month.month).padStart(2, '0')}`,
-        label: monthName,
-        total: month.count,
-        resolved: Math.round(month.count * (summaryStats.avgResolutionRate / 100)),
-        pending: Math.round(month.count * (1 - summaryStats.avgResolutionRate / 100)),
-        rate: summaryStats.avgResolutionRate,
-      }
-    })
-  }, [complaintsReport, summaryStats])
 
   // Client-side Export CSV
   const handleExportCSV = () => {
@@ -321,25 +264,13 @@ function DepartmentPerformance() {
         'Rank',
         'Category',
         'Total Complaints',
-        'Pending',
-        'In Progress',
-        'Assigned',
-        'Resolved',
-        'Resolution Rate (%)',
-        'Avg Resolution Time (hrs)',
-        'Performance Status',
+        'Share of Total (%)',
       ],
       ...filteredDepartments.map((d) => [
         `#${d.rank}`,
         d.name,
         d.total,
-        d.pending,
-        d.inProgress,
-        d.assigned,
-        d.resolved,
-        `${d.resolutionRate}%`,
-        d.avgResolutionHours,
-        d.indicator.label,
+        `${d.shareOfTotal}%`,
       ]),
     ]
 
@@ -356,9 +287,6 @@ function DepartmentPerformance() {
 
     showToast('success', 'Department Performance CSV exported successfully.')
   }
-
-  const maxDeptTotal = Math.max(10, ...filteredDepartments.map((d) => d.total))
-  const maxTrendTotal = Math.max(10, ...monthlyTrendAggregate.map((m) => m.total))
 
   return (
     <div className="manager-layout">
@@ -399,7 +327,7 @@ function DepartmentPerformance() {
 
         <nav className="sidebar-nav">
           <Link
-            to="/manager/dashboard"
+            to="/manager/department-performance"
             className="sidebar-nav__item"
             onClick={() => setSidebarOpen(false)}
           >
@@ -468,7 +396,7 @@ function DepartmentPerformance() {
                 <span className="manager-portal-badge">Real Data</span>
               </h1>
               <p>
-                Cross-department SLA metrics, monthly resolution trends, and category rankings.
+                Complaint volumes by category, overall resolution rate, and category rankings.
               </p>
             </div>
           </div>
@@ -490,8 +418,8 @@ function DepartmentPerformance() {
               onClick={() =>
                 showToast(
                   'info',
-                  summaryStats.topDept 
-                    ? `Top category: ${summaryStats.topDept.name} (${summaryStats.topDept.resolutionRate}% resolution rate)`
+                  summaryStats.topDept
+                    ? `Largest category: ${summaryStats.topDept.name} (${summaryStats.topDept.total} complaints)`
                     : 'No category data available'
                 )
               }
@@ -557,12 +485,12 @@ function DepartmentPerformance() {
             </div>
           )}
 
-          {/* Data Disclaimer */}
+          {/* Data Note */}
           <div className="demo-data-banner">
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
               <AlertCircle size={17} />
               <span>
-                <strong>Real Analytics Data:</strong> Showing category performance based on actual complaint statistics. Some metrics like department heads and staff counts are estimated from overall statistics.
+                <strong>Real Analytics Data:</strong> Category totals come from actual complaint records. Per-category status breakdowns are not tracked by the API, so only totals and shares are shown.
               </span>
             </div>
           </div>
@@ -710,20 +638,24 @@ function DepartmentPerformance() {
                     <div>
                       <span className="dept-perf-kpi-label">Avg Resolution Time</span>
                       <div className="dept-perf-kpi-value" style={{ color: '#2563eb' }}>
-                        {summaryStats.avgHours}h
+                        {summaryStats.avgHours === null ? '—' : `${summaryStats.avgHours}h`}
                       </div>
                     </div>
                     <div className="report-kpi-icon metric-icon--indigo">
                       <Clock size={21} />
                     </div>
                   </div>
-                  <div className="dept-perf-kpi-sub">System-wide average resolution time</div>
+                  <div className="dept-perf-kpi-sub">
+                    {summaryStats.avgHours === null
+                      ? 'No resolved complaints yet'
+                      : 'System-wide average resolution time'}
+                  </div>
                 </div>
 
                 <div className="dept-perf-kpi-card">
                   <div className="dept-perf-kpi-top">
                     <div>
-                      <span className="dept-perf-kpi-label">Top Performing Category</span>
+                      <span className="dept-perf-kpi-label">Largest Category</span>
                       <div
                         className="dept-perf-kpi-value"
                         style={{ fontSize: '1.15rem', color: '#6d28d9', marginTop: '0.2rem' }}
@@ -739,7 +671,7 @@ function DepartmentPerformance() {
                     </div>
                   </div>
                   <div className="dept-perf-kpi-sub">
-                    {summaryStats.topDept ? `#${summaryStats.topDept.rank} with ${summaryStats.topDept.resolutionRate}% rate` : 'No data'}
+                    {summaryStats.topDept ? `#${summaryStats.topDept.rank} with ${summaryStats.topDept.total} complaints` : 'No data'}
                   </div>
                 </div>
               </section>
@@ -765,14 +697,8 @@ function DepartmentPerformance() {
                       <tr>
                         <th>Rank</th>
                         <th>Category</th>
-                        <th>Total</th>
-                        <th>Pending</th>
-                        <th>In Progress</th>
-                        <th>Assigned</th>
-                        <th>Resolved</th>
-                        <th>Avg Time</th>
-                        <th>Resolution Rate</th>
-                        <th>Status</th>
+                        <th>Total Complaints</th>
+                        <th>Share of Total</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -787,20 +713,10 @@ function DepartmentPerformance() {
                           <td>
                             <strong>{dept.total}</strong>
                           </td>
-                          <td style={{ color: '#d97706', fontWeight: 700 }}>{dept.pending}</td>
-                          <td style={{ color: '#2563eb', fontWeight: 700 }}>{dept.inProgress}</td>
-                          <td style={{ color: '#7c3aed', fontWeight: 700 }}>{dept.assigned}</td>
-                          <td style={{ color: '#059669', fontWeight: 700 }}>{dept.resolved}</td>
-                          <td>{dept.avgResolutionHours} hrs</td>
                           <td>
                             <strong style={{ color: 'var(--navy)' }}>
-                              {dept.resolutionRate}%
+                              {dept.shareOfTotal}%
                             </strong>
-                          </td>
-                          <td>
-                            <span className={`perf-indicator-badge ${dept.indicator.className}`}>
-                              {dept.indicator.label}
-                            </span>
                           </td>
                         </tr>
                       ))}

@@ -216,7 +216,7 @@ ban sakta.
 **Pehla admin banane ke liye** — `.env` mein apni admin details likhein:
 
 ```ini
-ADMIN_EMAIL=waleed03149763195@gmail.com
+ADMIN_EMAIL=admin@example.com
 ADMIN_PASSWORD=koi-lambi-random-password
 ADMIN_FULL_NAME=Aapka Naam
 ```

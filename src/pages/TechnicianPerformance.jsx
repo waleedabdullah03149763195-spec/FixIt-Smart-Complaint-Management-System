@@ -3,7 +3,6 @@ import { useMemo, useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AlertCircle,
-  Award,
   BarChart3,
   Bell,
   Building2,
@@ -12,7 +11,6 @@ import {
   Clock,
   Download,
   Eye,
-  FileSpreadsheet,
   FileText,
   HardHat,
   LayoutDashboard,
@@ -24,7 +22,6 @@ import {
   RotateCcw,
   Search,
   Shield,
-  Star,
   Users,
   X,
 } from 'lucide-react'
@@ -46,25 +43,6 @@ const DEPARTMENT_OPTIONS = [
   'Cleaning & Custodial',
   'General Maintenance',
   'Other',
-]
-
-// Department-based average hours (estimated for missing API data)
-const DEPARTMENT_AVG_HOURS = {
-  'Electrical': 9.5,
-  'Plumbing': 8.5,
-  'IT Support': 6.5,
-  'Civil Maintenance': 18.5,
-  'Cleaning & Custodial': 3.8,
-  'General Maintenance': 11.3,
-  'Other': 7.0,
-}
-
-// Date range options
-const DATE_RANGE_OPTIONS = [
-  { value: 'all', label: 'All Time' },
-  { value: '6m', label: 'Last 6 Months' },
-  { value: '90d', label: 'Last 90 Days' },
-  { value: '30d', label: 'Last 30 Days' },
 ]
 
 function TechnicianPerformance() {
@@ -91,8 +69,7 @@ function TechnicianPerformance() {
   // Search, Filters & Sort
   const [searchQuery, setSearchQuery] = useState('')
   const [departmentFilter, setDepartmentFilter] = useState('All')
-  const [dateRange, setDateRange] = useState('all')
-  const [sortBy, setSortBy] = useState('rate-desc') // 'rate-desc' | 'rate-asc' | 'rating-desc' | 'rating-asc'
+  const [sortBy, setSortBy] = useState('rate-desc') // 'rate-desc' | 'rate-asc' | 'resolved-desc' | 'resolved-asc'
 
   const [selectedTech, setSelectedTech] = useState(null)
 
@@ -137,67 +114,30 @@ function TechnicianPerformance() {
       .slice(0, 2)
   }
 
-  // Generate deterministic ratings based on technician ID
-  const getDeterministicRating = (techId) => {
-    // Create a hash from the tech ID for deterministic rating
-    const hash = techId.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0)
-    return 3.5 + (hash % 150) / 100 // Returns 3.5-5.0
-  }
-
-  // Helper to generate specialization from department
-  const generateSpecialization = (department) => {
-    const specializations = {
-      'Electrical': 'High-Voltage Circuits & HVAC',
-      'Plumbing': 'Water Mains & Drain Systems',
-      'IT Support': 'Network Infrastructure & AV Systems',
-      'Civil Maintenance': 'Structural Masonry & Doors',
-      'Cleaning & Custodial': 'Sanitation & Bio-Clean',
-      'General Maintenance': 'Fixtures, Windows & Doors',
-      'Other': 'General Campus Facilities',
-    }
-    return specializations[department] || `${department} Specialist`
-  }
-
-  // Helper to generate recent highlight (deterministic based on tech data)
-  const generateRecentHighlight = (technician) => {
-    const highlights = [
-      `Completed ${Math.floor(technician.resolvedCount * 1.5)} priority tickets this period.`,
-      `Maintained ${technician.activeWorkload} active workloads with high efficiency.`,
-      `Achieved ${(technician.resolvedCount / (technician.assignedCount || 1) * 100).toFixed(0)}% resolution rate in assigned tasks.`,
-      `Received positive feedback on ${technician.resolvedCount} completed complaints.`,
-      `Managed ${technician.activeWorkload} simultaneous assignments effectively.`,
-    ]
-    // Use a deterministic index based on technician ID
-    const hash = technician._id.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0)
-    return highlights[hash % highlights.length]
-  }
-
-  // Enrich technicians with calculated fields
+  // Enrich technicians with calculated fields.
+  // Only the counts the API returns are used. The API provides no ratings
+  // or average completion times, so those metrics are not shown anywhere.
   const enrichedTechnicians = useMemo(() => {
     if (!techniciansData?.technicians) return []
 
     return techniciansData.technicians.map((tech) => {
-      const completionRate = tech.totalAssigned > 0 
+      const completionRate = tech.totalAssigned > 0
         ? Number(((tech.resolvedCount / tech.totalAssigned) * 100).toFixed(1))
         : 0
 
-      // Generate missing data
       const initials = generateInitials(tech.fullName)
-      const rating = getDeterministicRating(tech._id)
-      const avgHours = DEPARTMENT_AVG_HOURS[tech.department] || 7.0
-      const specialization = generateSpecialization(tech.department)
-      const recentHighlight = generateRecentHighlight(tech)
 
+      // Performance status is derived from the real completion rate only.
       let performanceStatus = {
         label: 'Needs Coaching',
         className: 'tech-perf-badge--coaching',
       }
-      if (completionRate >= 85 && rating >= 4.6) {
+      if (completionRate >= 85) {
         performanceStatus = {
           label: 'Top Performer',
           className: 'tech-perf-badge--top',
         }
-      } else if (completionRate >= 75 && rating >= 4.1) {
+      } else if (completionRate >= 75) {
         performanceStatus = {
           label: 'On Target',
           className: 'tech-perf-badge--target',
@@ -209,17 +149,13 @@ function TechnicianPerformance() {
         name: tech.fullName,
         initials,
         department: tech.department,
-        specialization,
         assigned: tech.totalAssigned,
         assignedCount: tech.assignedCount,
         inProgressCount: tech.inProgressCount,
         resolvedCount: tech.resolvedCount,
         activeWorkload: tech.activeWorkload,
-        avgHours,
-        rating,
         completionRate,
         performanceStatus,
-        recentHighlight,
       }
     })
   }, [techniciansData])
@@ -234,7 +170,7 @@ function TechnicianPerformance() {
           !q ||
           tech.name.toLowerCase().includes(q) ||
           tech.id.toLowerCase().includes(q) ||
-          tech.specialization.toLowerCase().includes(q)
+          tech.department.toLowerCase().includes(q)
 
         const matchesDept =
           departmentFilter === 'All' || tech.department === departmentFilter
@@ -243,8 +179,8 @@ function TechnicianPerformance() {
       })
       .sort((a, b) => {
         if (sortBy === 'rate-asc') return a.completionRate - b.completionRate
-        if (sortBy === 'rating-desc') return b.rating - a.rating
-        if (sortBy === 'rating-asc') return a.rating - b.rating
+        if (sortBy === 'resolved-desc') return b.resolvedCount - a.resolvedCount
+        if (sortBy === 'resolved-asc') return a.resolvedCount - b.resolvedCount
         return b.completionRate - a.completionRate
       })
   }, [enrichedTechnicians, searchQuery, departmentFilter, sortBy])
@@ -258,8 +194,6 @@ function TechnicianPerformance() {
         totalInProgressComplaints: 0,
         totalResolvedComplaints: 0,
         overallCompletionRate: 0,
-        avgRating: 0,
-        avgHours: 0,
       }
     }
 
@@ -272,40 +206,23 @@ function TechnicianPerformance() {
       ? Number(((totalCompleted / totalAssigned) * 100).toFixed(1))
       : 0
 
-    // Calculate average rating and hours from filtered technicians
-    const avgRating = totalTechnicians > 0
-      ? (
-          filteredTechnicians.reduce((s, t) => s + t.rating, 0) / totalTechnicians
-        ).toFixed(1)
-      : '0.0'
-
-    const avgHours = totalTechnicians > 0
-      ? (
-          filteredTechnicians.reduce((s, t) => s + t.avgHours, 0) / totalTechnicians
-        ).toFixed(1)
-      : '0.0'
-
     return {
       totalTechnicians,
       totalAssignedComplaints: totalAssigned,
       totalInProgressComplaints: totalPending,
       totalResolvedComplaints: totalCompleted,
       overallCompletionRate,
-      avgRating,
-      avgHours,
     }
   }, [techniciansData, filteredTechnicians])
 
   const hasActiveFilters =
     searchQuery.trim() !== '' ||
     departmentFilter !== 'All' ||
-    dateRange !== 'all' ||
     sortBy !== 'rate-desc'
 
   const handleResetFilters = () => {
     setSearchQuery('')
     setDepartmentFilter('All')
-    setDateRange('all')
     setSortBy('rate-desc')
   }
 
@@ -339,15 +256,12 @@ function TechnicianPerformance() {
       'Technician ID',
       'Name',
       'Department',
-      'Specialization',
       'Total Assigned',
       'Assigned Count',
       'In Progress',
       'Resolved',
       'Active Workload',
       'Completion Rate (%)',
-      'Avg Hours',
-      'Rating',
       'Performance Status',
     ]
 
@@ -355,15 +269,12 @@ function TechnicianPerformance() {
       tech.id,
       tech.name,
       tech.department,
-      tech.specialization,
       tech.assigned,
       tech.assignedCount,
       tech.inProgressCount,
       tech.resolvedCount,
       tech.activeWorkload,
       tech.completionRate,
-      tech.avgHours,
-      tech.rating,
       tech.performanceStatus.label,
     ])
 
@@ -429,7 +340,7 @@ function TechnicianPerformance() {
             type="button"
             className="sidebar-nav__item"
             onClick={() => {
-              showToast('info', 'Manager executive overview summary is displayed in demo mode.')
+              showToast('info', 'Manager Dashboard is not available in this portal.')
               setSidebarOpen(false)
             }}
           >
@@ -459,7 +370,7 @@ function TechnicianPerformance() {
             type="button"
             className="sidebar-nav__item"
             onClick={() => {
-              showToast('info', 'Read-only Complaint Oversight module preview active.')
+              showToast('info', 'Complaint Oversight is not available in this portal.')
               setSidebarOpen(false)
             }}
           >
@@ -512,7 +423,7 @@ function TechnicianPerformance() {
                 <span className="manager-portal-badge">Live Data</span>
               </h1>
               <p>
-                Workforce completion velocity, pending queues, and customer satisfaction ratings.
+                Workforce completion rates, assigned queues, and resolution counts.
               </p>
             </div>
           </div>
@@ -529,7 +440,7 @@ function TechnicianPerformance() {
               onClick={() =>
                 showToast(
                   'info',
-                  `Showing demo performance figures across ${summaryStats.count} technicians.`
+                  `Showing live performance data for ${summaryStats.totalTechnicians} technician(s).`
                 )
               }
               aria-label="Notifications"
@@ -620,14 +531,13 @@ function TechnicianPerformance() {
             </div>
           )}
 
-          {/* Real Data & Disclaimer Banner */}
+          {/* Real Data Banner */}
           {!isLoading && !error && techniciansData && (
             <div className="demo-data-banner real-data-banner">
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
                 <CheckCircle2 size={17} color="#059669" />
                 <span>
-                  <strong>Live Technician Performance Data:</strong> Showing real backend API data for {techniciansData.summary?.totalTechnicians || 0} technicians. 
-                  <span className="disclaimer-note"> Ratings and average hours are estimated for demonstration purposes.</span>
+                  <strong>Live Technician Performance Data:</strong> Showing real backend data for {techniciansData.summary?.totalTechnicians || 0} technicians.
                 </span>
               </div>
             </div>
@@ -708,37 +618,37 @@ function TechnicianPerformance() {
               <div className="dept-perf-kpi-card">
                 <div className="dept-perf-kpi-top">
                   <div>
-                    <span className="dept-perf-kpi-label">Avg Completion Time</span>
+                    <span className="dept-perf-kpi-label">Resolved Tasks</span>
                     <div className="dept-perf-kpi-value" style={{ color: '#2563eb' }}>
-                      {summaryStats.avgHours}h
+                      {summaryStats.totalResolvedComplaints}
                     </div>
                   </div>
                   <div className="report-kpi-icon metric-icon--indigo">
-                    <Clock size={21} />
+                    <CheckCircle2 size={21} />
                   </div>
                 </div>
-                <div className="dept-perf-kpi-sub">Estimated average resolution time</div>
+                <div className="dept-perf-kpi-sub">Tasks resolved by technicians</div>
               </div>
 
               <div className="dept-perf-kpi-card">
                 <div className="dept-perf-kpi-top">
                   <div>
-                    <span className="dept-perf-kpi-label">Avg Customer Rating</span>
+                    <span className="dept-perf-kpi-label">In Progress Tasks</span>
                     <div className="dept-perf-kpi-value" style={{ color: '#d97706' }}>
-                      {summaryStats.avgRating} / 5
+                      {summaryStats.totalInProgressComplaints}
                     </div>
                   </div>
                   <div className="report-kpi-icon metric-icon--amber">
-                    <Award size={21} />
+                    <Clock size={21} />
                   </div>
                 </div>
-                <div className="dept-perf-kpi-sub">Estimated satisfaction score</div>
+                <div className="dept-perf-kpi-sub">Tasks currently being worked on</div>
               </div>
             </section>
           )}
 
           {/* ================================================================
-              2. Search, Department, Date Range & Sort Toolbar
+              2. Search, Department & Sort Toolbar
               ================================================================ */}
           <section className="tech-perf-toolbar" aria-label="Search and filter technician performance">
             <div className="tech-perf-toolbar-left">
@@ -747,7 +657,7 @@ function TechnicianPerformance() {
                 <input
                   type="text"
                   className="admin-search-input"
-                  placeholder="Search technician by name, ID, or trade..."
+                  placeholder="Search technician by name, ID, or department..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
@@ -770,27 +680,14 @@ function TechnicianPerformance() {
 
               <select
                 className="table-filter-select"
-                value={dateRange}
-                onChange={(e) => setDateRange(e.target.value)}
-                aria-label="Filter by date range"
-              >
-                {DATE_RANGE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                className="table-filter-select"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
                 aria-label="Sort technicians"
               >
                 <option value="rate-desc">Sort: Highest Completion Rate</option>
                 <option value="rate-asc">Sort: Lowest Completion Rate</option>
-                <option value="rating-desc">Sort: Highest Rating</option>
-                <option value="rating-asc">Sort: Lowest Rating</option>
+                <option value="resolved-desc">Sort: Most Resolved</option>
+                <option value="resolved-asc">Sort: Fewest Resolved</option>
               </select>
 
               {filteredTechnicians.length > 0 && (
@@ -845,7 +742,7 @@ function TechnicianPerformance() {
                           <div key={tech.id} className="perf-chart-col">
                             <div className="trends-tooltip">
                               {tech.name}: {tech.resolvedCount}/{tech.assigned} resolved (
-                              {tech.completionRate}%) • {tech.rating}★
+                              {tech.completionRate}%)
                             </div>
                             <div className="perf-chart-bars">
                               <div className="perf-bar perf-bar--total" style={{ height: totalH }} />
@@ -878,7 +775,7 @@ function TechnicianPerformance() {
                     </div>
                     <div className="legend-chip">
                       <span className="legend-swatch" style={{ background: '#d97706' }} />
-                      <span>Pending</span>
+                      <span>In Progress</span>
                     </div>
                   </div>
                 </div>
@@ -889,10 +786,10 @@ function TechnicianPerformance() {
                 <div className="report-panel-header">
                   <h2 className="report-panel-title">
                     <PieChart size={18} style={{ color: '#059669' }} />
-                    <span>Completed vs Pending Tasks (Live Data)</span>
+                    <span>Completed vs In Progress Tasks (Live Data)</span>
                   </h2>
                   <span className="report-panel-sub">
-                    {summaryStats.totalAssigned} Total Tasks
+                    {summaryStats.totalAssignedComplaints} Total Tasks
                   </span>
                 </div>
 
@@ -954,7 +851,7 @@ function TechnicianPerformance() {
                         </div>
                         <div className="comparison-stat-right">
                           <span className="comparison-stat-count">
-                            {summaryStats.totalCompleted}
+                            {summaryStats.totalResolvedComplaints}
                           </span>
                           <span className="comparison-stat-pct">
                             {summaryStats.overallCompletionRate}%
@@ -968,11 +865,11 @@ function TechnicianPerformance() {
                             className="comparison-dot"
                             style={{ background: '#f59e0b' }}
                           />
-                          <span>Pending Tasks</span>
+                          <span>In Progress Tasks</span>
                         </div>
                         <div className="comparison-stat-right">
                           <span className="comparison-stat-count">
-                            {summaryStats.totalPending}
+                            {summaryStats.totalInProgressComplaints}
                           </span>
                           <span className="comparison-stat-pct">
                             {Math.max(0, 100 - summaryStats.overallCompletionRate).toFixed(1)}%
@@ -1008,7 +905,7 @@ function TechnicianPerformance() {
                 <h3>No Technician Performance Records Found</h3>
                 <p>
                   No technicians matched your current search or department filter. Reset filters to
-                  view all technician demo metrics.
+                  view all technicians.
                 </p>
                 <button
                   type="button"
@@ -1032,8 +929,6 @@ function TechnicianPerformance() {
                         <th>Resolved</th>
                         <th>In Progress</th>
                         <th>Completion Rate</th>
-                        <th>Avg Time</th>
-                        <th>Rating</th>
                         <th>Status</th>
                         <th>Details</th>
                       </tr>
@@ -1080,13 +975,6 @@ function TechnicianPerformance() {
                                   {tech.completionRate}%
                                 </strong>
                               </div>
-                            </td>
-                            <td>{tech.avgHours} hrs</td>
-                            <td>
-                              <span className="rating-inline-chip">
-                                <Star size={14} fill="#f59e0b" color="#f59e0b" />
-                                {tech.rating.toFixed(1)}
-                              </span>
                             </td>
                             <td>
                               <span
@@ -1142,11 +1030,7 @@ function TechnicianPerformance() {
                           In Progress: <strong style={{ color: '#d97706' }}>{tech.inProgressCount}</strong>
                         </span>
                         <span>
-                          Avg Time: <strong>{tech.avgHours}h</strong>
-                        </span>
-                        <span className="rating-inline-chip">
-                          <Star size={13} fill="#f59e0b" color="#f59e0b" />
-                          {tech.rating.toFixed(1)} / 5.0
+                          Active Workload: <strong>{tech.activeWorkload}</strong>
                         </span>
                       </div>
 
@@ -1187,7 +1071,7 @@ function TechnicianPerformance() {
                   {selectedTech.name} ({selectedTech.id}) • Live Performance Scorecard
                 </h3>
                 <span style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
-                  {selectedTech.department} • Live API Data with Estimated Metrics
+                  {selectedTech.department} • Live data from the FixIt API
                 </span>
               </div>
               <button
@@ -1204,10 +1088,7 @@ function TechnicianPerformance() {
               <div className="feedback-modal-hero">
                 <div>
                   <span className="student-id-code">{selectedTech.id}</span>
-                  <div style={{ fontWeight: 700, color: 'var(--navy)', marginTop: '0.35rem' }}>
-                    {selectedTech.specialization}
-                  </div>
-                  <span style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
+                  <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--muted)', marginTop: '0.35rem' }}>
                     Department: {selectedTech.department}
                   </span>
                 </div>
@@ -1224,7 +1105,7 @@ function TechnicianPerformance() {
 
               <div className="user-details-grid">
                 <div className="user-detail-tile">
-                  <label>Total Assigned (Demo)</label>
+                  <label>Total Assigned</label>
                   <span>{selectedTech.assigned} Tasks</span>
                 </div>
                 <div className="user-detail-tile">
@@ -1235,22 +1116,19 @@ function TechnicianPerformance() {
                   </span>
                 </div>
                 <div className="user-detail-tile">
-                  <label>Average Completion Time</label>
-                  <span>{selectedTech.avgHours} Hours</span>
+                  <label>Assigned (Not Started)</label>
+                  <span>{selectedTech.assignedCount} Tasks</span>
                 </div>
                 <div className="user-detail-tile">
-                  <label>Customer Feedback Rating</label>
-                  <span className="rating-inline-chip">
-                    <Star size={14} fill="#f59e0b" color="#f59e0b" />
-                    {selectedTech.rating.toFixed(1)} / 5.0
-                  </span>
+                  <label>Active Workload</label>
+                  <span>{selectedTech.activeWorkload} Tasks</span>
                 </div>
               </div>
 
-              <div className="feedback-quote-box">
-                <span className="feedback-quote-label">Recent Performance Note</span>
-                <p className="feedback-quote-text">{selectedTech.recentHighlight}</p>
-              </div>
+              <p style={{ fontSize: '0.85rem', color: 'var(--muted)', lineHeight: 1.55 }}>
+                Ratings and average completion times are not tracked by the API yet, so they are
+                not shown here.
+              </p>
             </div>
 
             <div className="modal-footer" style={{ justifyContent: 'space-between' }}>

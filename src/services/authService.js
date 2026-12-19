@@ -54,6 +54,24 @@ export async function getCurrentUser() {
   return data
 }
 
+export async function updateProfile({ fullName, phone, department }) {
+  const data = await apiRequest('/auth/me', {
+    method: 'PATCH',
+    body: { fullName, phone, department },
+  })
+  if (data?.user) {
+    setStoredUser(data.user)
+  }
+  return data
+}
+
+export async function changePassword({ currentPassword, newPassword }) {
+  return apiRequest('/auth/change-password', {
+    method: 'POST',
+    body: { currentPassword, newPassword },
+  })
+}
+
 export async function forgotPassword({ email }) {
   return apiRequest('/auth/forgot-password', {
     method: 'POST',

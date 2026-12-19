@@ -13,7 +13,6 @@ import {
   ClipboardList,
   Clock,
   Eye,
-  FileText,
   History,
   LayoutDashboard,
   LogOut,
@@ -25,136 +24,50 @@ import {
   User,
   Wrench,
   X,
-  Loader2,
 } from 'lucide-react'
 import { getMyTasks, updateTaskStatus } from '../services/taskService'
 import './AssignedTasks.css'
 import { useAuth } from '../context/AuthContext'
-
-// ============================================================================
-// Mock Technician & Assigned Tasks Dataset
-// ============================================================================
-
-const INITIAL_ASSIGNED_TASKS = [
-  {
-    id: 'CMP-1052',
-    title: 'Main Distribution Panel Tripping in Science Lab',
-    department: 'Electrical',
-    location: 'Science Complex Block C, Basement Panel 2',
-    assignedDate: '2026-12-01',
-    displayDate: 'Dec 01, 2026',
-    priority: 'Urgent',
-    status: 'Pending',
-    reporterName: 'Jordan Lee',
-    reporterPhone: '+1 (555) 401-2219',
-    description:
-      'Breaker #4 trips immediately whenever fume hoods and bench outlets draw concurrent load. Needs thermal inspection and relay replacement.',
-  },
-  {
-    id: 'CMP-1048',
-    title: 'Faulty AC Cooling Compressor in Computer Lab 3',
-    department: 'Electrical',
-    location: 'Academic Complex, Room 302',
-    assignedDate: '2026-12-01',
-    displayDate: 'Dec 01, 2026',
-    priority: 'High',
-    status: 'In Progress',
-    reporterName: 'Alex Morgan',
-    reporterPhone: '+1 (555) 401-8842',
-    description:
-      'Room temperature reached 29°C during morning lab. Outdoor condenser fan stalls 5 minutes after compressor start.',
-  },
-  {
-    id: 'CMP-1046',
-    title: 'Emergency Exit Corridor Signage Unlit',
-    department: 'Electrical',
-    location: 'Hostel Block A, 2nd Floor North Corridor',
-    assignedDate: '2026-12-01',
-    displayDate: 'Dec 01, 2026',
-    priority: 'High',
-    status: 'Pending',
-    reporterName: 'Sophia Patel',
-    reporterPhone: '+1 (555) 392-1180',
-    description:
-      'Two illuminated exit fixtures near the north stairwell lost mains voltage and backup battery LED blinks amber.',
-  },
-  {
-    id: 'CMP-1044',
-    title: 'HVAC Thermostat Calibration Error in Seminar 201',
-    department: 'General Maintenance',
-    location: 'Humanities Wing, Room 201',
-    assignedDate: '2026-11-30',
-    displayDate: 'Nov 30, 2026',
-    priority: 'Medium',
-    status: 'Pending',
-    reporterName: 'Prof. Elena Gomez',
-    reporterPhone: '+1 (555) 290-3312',
-    description:
-      'Wall thermostat reads 18°C regardless of room temperature, leaving dampers continuously closed.',
-  },
-  {
-    id: 'CMP-1043',
-    title: 'Projector Ceiling Power Outlet Loose',
-    department: 'IT Support',
-    location: 'Lecture Hall B, Auditorium Ceiling Mount',
-    assignedDate: '2026-11-30',
-    displayDate: 'Nov 30, 2026',
-    priority: 'Medium',
-    status: 'In Progress',
-    reporterName: 'Dr. Liam Chen',
-    reporterPhone: '+1 (555) 881-0432',
-    description:
-      'Ceiling duplex receptacle drops power intermittently when motorized projection screen retracts.',
-  },
-  {
-    id: 'CMP-1039',
-    title: 'Flickering LED Tubes in Central Study Hall',
-    department: 'Electrical',
-    location: 'Central Library, 1st Floor Study Wing',
-    assignedDate: '2026-11-28',
-    displayDate: 'Nov 28, 2026',
-    priority: 'Low',
-    status: 'Completed',
-    reporterName: 'Chloe Bennett',
-    reporterPhone: '+1 (555) 774-5509',
-    description:
-      'Replaced three worn LED drivers and rewired flickering ceiling fixtures quietly during off-peak hours.',
-  },
-  {
-    id: 'CMP-1032',
-    title: 'Power Socket Sparking in Organic Chemistry Lab',
-    department: 'Electrical',
-    location: 'Chemistry Block, Lab 202',
-    assignedDate: '2026-11-26',
-    displayDate: 'Nov 26, 2026',
-    priority: 'High',
-    status: 'Completed',
-    reporterName: 'Priya Patel',
-    reporterPhone: '+1 (555) 619-9043',
-    description:
-      'Isolated shorted GFCI duplex outlet, installed new industrial-grade receptacle, and verified ground continuity.',
-  },
-  {
-    id: 'CMP-1025',
-    title: 'Backup Generator Transfer Switch Routine Test',
-    department: 'Electrical',
-    location: 'Utility Plant Annex, Generator Bay 1',
-    assignedDate: '2026-11-22',
-    displayDate: 'Nov 22, 2026',
-    priority: 'Medium',
-    status: 'Completed',
-    reporterName: 'Facility Operations',
-    reporterPhone: 'Ext. 4100',
-    description:
-      'Completed scheduled monthly automatic transfer switch test under simulated load.',
-  },
-]
 
 const PRIORITY_WEIGHT = {
   Urgent: 4,
   High: 3,
   Medium: 2,
   Low: 1,
+}
+
+// Backend task statuses are lowercase ('assigned', 'in-progress',
+// 'resolved'); the UI shows canonical labels. Only the transitions the
+// API allows are offered: Assigned -> In Progress -> Completed.
+const TASK_STATUS_LABELS = {
+  pending: 'Pending',
+  approved: 'Approved',
+  assigned: 'Assigned',
+  'in-progress': 'In Progress',
+  resolved: 'Completed',
+  rejected: 'Rejected',
+}
+
+const TASK_STATUS_API = {
+  Pending: 'pending',
+  Approved: 'approved',
+  Assigned: 'assigned',
+  'In Progress': 'in-progress',
+  Completed: 'resolved',
+  Rejected: 'rejected',
+}
+
+const TASK_NEXT_STATUSES = {
+  Assigned: ['Assigned', 'In Progress'],
+  'In Progress': ['In Progress', 'Completed'],
+  Completed: ['Completed'],
+  Pending: ['Pending', 'In Progress'],
+  Approved: ['Approved', 'In Progress'],
+  Rejected: ['Rejected'],
+}
+
+function getStatusOptions(status) {
+  return TASK_NEXT_STATUSES[status] || [status]
 }
 
 function AssignedTasks() {
@@ -178,7 +91,7 @@ function AssignedTasks() {
   const [tasks, setTasks] = useState([])
     const [isLoading, setIsLoading] = useState(true)
     const [error, setError] = useState(null)
-  const [activeTab, setActiveTab] = useState('All') // 'All' | 'Pending' | 'In Progress' | 'Completed'
+  const [activeTab, setActiveTab] = useState('All') // 'All' | 'Assigned' | 'In Progress' | 'Completed'
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
   const [priorityFilter, setPriorityFilter] = useState('All')
@@ -205,7 +118,7 @@ function AssignedTasks() {
           assignedDate: task.createdAt ? new Date(task.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
           displayDate: task.createdAt ? new Date(task.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Unknown',
           priority: task.priority ? task.priority.charAt(0).toUpperCase() + task.priority.slice(1) : 'Medium',
-          status: task.status ? task.status.charAt(0).toUpperCase() + task.status.slice(1).replace('-', ' ') : 'Pending',
+          status: TASK_STATUS_LABELS[(task.status || '').toLowerCase()] || 'Pending',
           reporterName: task.createdBy?.fullName || 'Unknown Reporter',
           reporterPhone: task.createdBy?.phone || 'Not provided',
           description: task.description || 'No description provided',
@@ -231,16 +144,9 @@ function AssignedTasks() {
   const tabCounts = useMemo(() => {
     return {
       All: tasks.length,
-      Pending: tasks.filter((t) => t.status.toLowerCase() === 'pending').length,
-      'In Progress': tasks.filter((t) => 
-        t.status.toLowerCase().includes('progress') || 
-        t.status.toLowerCase() === 'assigned' ||
-        t.status.toLowerCase() === 'in-progress'
-      ).length,
-      Completed: tasks.filter((t) => 
-        t.status.toLowerCase() === 'resolved' || 
-        t.status.toLowerCase() === 'completed'
-      ).length,
+      Assigned: tasks.filter((t) => t.status === 'Assigned').length,
+      'In Progress': tasks.filter((t) => t.status === 'In Progress').length,
+      Completed: tasks.filter((t) => t.status === 'Completed').length,
     }
   }, [tasks])
 
@@ -262,6 +168,14 @@ function AssignedTasks() {
   }
 
   // Filtered and Sorted Task List
+  // Date boundaries are computed in render (not inside the memo) so the
+  // memo stays pure; they refresh whenever the component re-renders.
+  const todayIso = new Date().toISOString().split('T')[0]
+  const sevenDaysAgoIso = new Date(
+    new Date(todayIso).getTime() - 7 * 24 * 60 * 60 * 1000
+  )
+    .toISOString()
+    .split('T')[0]
   const filteredTasks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
 
@@ -278,11 +192,11 @@ function AssignedTasks() {
 
         let matchesDate = true
         if (dateFilter === 'today') {
-          matchesDate = task.assignedDate === '2026-12-01'
+          matchesDate = task.assignedDate === todayIso
         } else if (dateFilter === '7d') {
-          matchesDate = task.assignedDate >= '2026-11-24'
-        } else if (dateFilter === 'nov') {
-          matchesDate = task.assignedDate.startsWith('2026-11')
+          matchesDate = task.assignedDate >= sevenDaysAgoIso
+        } else if (dateFilter === 'month') {
+          matchesDate = task.assignedDate.startsWith(todayIso.slice(0, 7))
         }
 
         return matchesTab && matchesStatus && matchesPriority && matchesQuery && matchesDate
@@ -299,17 +213,28 @@ function AssignedTasks() {
         }
         return b.assignedDate.localeCompare(a.assignedDate)
       })
-  }, [tasks, activeTab, statusFilter, priorityFilter, searchQuery, dateFilter, sortBy])
+  }, [tasks, activeTab, statusFilter, priorityFilter, searchQuery, dateFilter, sortBy, todayIso, sevenDaysAgoIso])
 
-  // Demo Status Update
-  const handleStatusChange = (taskId, newStatus) => {
-    setTasks((prev) =>
-      prev.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t))
-    )
-    if (selectedTask && selectedTask.id === taskId) {
-      setSelectedTask((prev) => ({ ...prev, status: newStatus }))
+  // Update task status through the real API (PATCH /api/tasks/:id/status).
+  // A transition the backend rejects shows the server error and leaves
+  // the local state unchanged.
+  const handleStatusChange = async (taskId, newStatus) => {
+    const apiStatus = TASK_STATUS_API[newStatus]
+    if (!apiStatus) return
+    const currentTask = tasks.find((t) => t.id === taskId)
+    if (!currentTask || currentTask.status === newStatus) return
+    try {
+      await updateTaskStatus(taskId, apiStatus)
+      setTasks((prev) =>
+        prev.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t))
+      )
+      if (selectedTask && selectedTask.id === taskId) {
+        setSelectedTask((prev) => ({ ...prev, status: newStatus }))
+      }
+      showToast('success', `Task status updated to "${newStatus}".`)
+    } catch (err) {
+      showToast('error', err.message || 'Failed to update task status. Please try again.')
     }
-    showToast('success', `Task ${taskId} status updated to "${newStatus}" (demo mode).`)
   }
 
   // Tab switch keeps status dropdown coherent
@@ -326,7 +251,9 @@ function AssignedTasks() {
     }
     const next = nextMap[availability]
     setAvailability(next)
-    showToast('success', `Availability status changed to "${next}".`)
+    // No backend field stores availability yet: this only changes the
+    // badge on this device.
+    showToast('info', `Availability set to "${next}" on this device only — not saved to the server.`)
   }
 
   const getPriorityClass = (priority) => {
@@ -345,6 +272,8 @@ function AssignedTasks() {
   const getStatusBadgeClass = (status) => {
     switch (status) {
       case 'Pending':
+        return 'badge-status badge-status--pending'
+      case 'Assigned':
         return 'badge-status badge-status--pending'
       case 'In Progress':
         return 'badge-status badge-status--progress'
@@ -424,17 +353,8 @@ function AssignedTasks() {
             <ClipboardList size={18} />
             <span>Assigned Tasks</span>
             <span className="sidebar-badge" style={{ background: '#2563eb' }}>
-              {tabCounts.Pending + tabCounts['In Progress']}
+              {tabCounts.Assigned + tabCounts['In Progress']}
             </span>
-          </Link>
-
-          <Link
-            to="/technician/tasks/CMP-1052"
-            className="sidebar-nav__item"
-            onClick={() => setSidebarOpen(false)}
-          >
-            <FileText size={18} />
-            <span>Task Details</span>
           </Link>
 
           <Link
@@ -524,7 +444,7 @@ function AssignedTasks() {
               onClick={() =>
                 showToast(
                   'info',
-                  `${tabCounts.Pending} pending tasks awaiting start in your queue.`
+                  `${tabCounts.Assigned} assigned tasks awaiting start in your queue.`
                 )
               }
               aria-label="Notifications"
@@ -579,6 +499,12 @@ function AssignedTasks() {
         </header>
 
         <main className="assigned-tasks-content">
+          {isLoading && (
+            <p role="status" aria-live="polite">Loading your tasks…</p>
+          )}
+          {error && (
+            <p role="alert" className="admin-error-banner">{error}</p>
+          )}
           {/* Toast Alert */}
           {toastMessage && (
             <div
@@ -610,7 +536,7 @@ function AssignedTasks() {
               ================================================================ */}
           <div className="assigned-tabs-strip">
             <div className="assigned-status-tabs" role="tablist" aria-label="Task status tabs">
-              {['All', 'Pending', 'In Progress', 'Completed'].map((tab) => (
+              {['All', 'Assigned', 'In Progress', 'Completed'].map((tab) => (
                 <button
                   key={tab}
                   type="button"
@@ -657,7 +583,7 @@ function AssignedTasks() {
                 aria-label="Filter by status"
               >
                 <option value="All">All Statuses</option>
-                <option value="Pending">Pending</option>
+                <option value="Assigned">Assigned</option>
                 <option value="In Progress">In Progress</option>
                 <option value="Completed">Completed</option>
               </select>
@@ -682,9 +608,9 @@ function AssignedTasks() {
                 aria-label="Filter by assigned date"
               >
                 <option value="All">All Dates</option>
-                <option value="today">Today (Dec 01)</option>
+                <option value="today">Today</option>
                 <option value="7d">Last 7 Days</option>
-                <option value="nov">November 2026</option>
+                <option value="month">This month</option>
               </select>
 
               <select
@@ -809,7 +735,7 @@ function AssignedTasks() {
                                 <span>Details</span>
                               </Link>
 
-                              {task.status === 'Pending' && (
+                              {task.status === 'Assigned' && (
                                 <button
                                   type="button"
                                   className="btn-start-task"
@@ -825,10 +751,11 @@ function AssignedTasks() {
                                 value={task.status}
                                 onChange={(e) => handleStatusChange(task.id, e.target.value)}
                                 aria-label={`Update status for ${task.id}`}
+                                disabled={task.status === 'Completed'}
                               >
-                                <option value="Pending">Pending</option>
-                                <option value="In Progress">In Progress</option>
-                                <option value="Completed">Completed</option>
+                                {getStatusOptions(task.status).map((option) => (
+                                  <option key={option} value={option}>{option}</option>
+                                ))}
                               </select>
                             </div>
                           </td>
@@ -882,7 +809,7 @@ function AssignedTasks() {
                             <span>View</span>
                           </Link>
 
-                          {task.status === 'Pending' && (
+                          {task.status === 'Assigned' && (
                             <button
                               type="button"
                               className="btn-start-task"
@@ -899,10 +826,11 @@ function AssignedTasks() {
                           value={task.status}
                           onChange={(e) => handleStatusChange(task.id, e.target.value)}
                           aria-label={`Update status for ${task.id}`}
+                          disabled={task.status === 'Completed'}
                         >
-                          <option value="Pending">Pending</option>
-                          <option value="In Progress">In Progress</option>
-                          <option value="Completed">Completed</option>
+                          {getStatusOptions(task.status).map((option) => (
+                            <option key={option} value={option}>{option}</option>
+                          ))}
                         </select>
                       </div>
                     </div>
@@ -915,7 +843,7 @@ function AssignedTasks() {
       </div>
 
       {/* ====================================================================
-          Task Details & Demo Status Update Modal
+          Task Details Modal
           ==================================================================== */}
       {selectedTask && (
         <div
@@ -1000,7 +928,7 @@ function AssignedTasks() {
               </button>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-                {selectedTask.status === 'Pending' && (
+                {selectedTask.status === 'Assigned' && (
                   <button
                     type="button"
                     className="btn-start-task"
@@ -1018,10 +946,11 @@ function AssignedTasks() {
                   value={selectedTask.status}
                   onChange={(e) => handleStatusChange(selectedTask.id, e.target.value)}
                   aria-label="Update task status"
+                  disabled={selectedTask.status === 'Completed'}
                 >
-                  <option value="Pending">Pending</option>
-                  <option value="In Progress">In Progress</option>
-                  <option value="Completed">Completed</option>
+                  {getStatusOptions(selectedTask.status).map((option) => (
+                    <option key={option} value={option}>{option}</option>
+                  ))}
                 </select>
               </div>
             </div>

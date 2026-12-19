@@ -190,23 +190,76 @@ function AdminReports() {
     }))
   }, [techniciansData])
 
-  // Handle CSV export
+  // Export the loaded report data as a real CSV download
   const handleExportCSV = () => {
-    showToast('info', 'CSV export would be implemented here')
-    // Implementation would go here
+    const esc = (value) => {
+      const text = value === null || value === undefined ? '' : String(value)
+      return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+    }
+    const lines = []
+    lines.push('FixIt Report')
+    lines.push(`Generated,${new Date().toISOString()}`)
+    lines.push(`Date Range,${activeDateRangeLabel}`)
+    lines.push('')
+    lines.push('Summary')
+    lines.push('Metric,Value')
+    lines.push(`Total Complaints,${summaryStats.totalComplaints}`)
+    lines.push(`Resolved Complaints,${summaryStats.resolvedComplaints}`)
+    lines.push(`Unresolved Complaints,${summaryStats.unresolvedComplaints}`)
+    lines.push(`Resolution Rate %,${summaryStats.resolutionRate}`)
+    lines.push(`Avg Resolution Hours,${summaryStats.avgResolutionHours}`)
+    lines.push(`Total Users,${summaryStats.totalUsers}`)
+    lines.push(`Total Technicians,${summaryStats.totalTechnicians}`)
+    lines.push('')
+    lines.push('Complaints by Status')
+    lines.push('Status,Count')
+    for (const [status, count] of Object.entries(processedData.byStatus || {})) {
+      lines.push(`${esc(status)},${count}`)
+    }
+    lines.push('')
+    lines.push('Complaints by Category')
+    lines.push('Category,Count')
+    for (const row of processedData.categories || []) {
+      lines.push(`${esc(row.category)},${row.count || 0}`)
+    }
+    lines.push('')
+    lines.push('Complaints by Month')
+    lines.push('Month,Count')
+    for (const row of processedData.monthly || []) {
+      lines.push(`${esc(row.label)},${row.count || 0}`)
+    }
+    lines.push('')
+    lines.push('Technicians')
+    lines.push('Name,Department,Total Assigned,Assigned,In Progress,Resolved,Active Workload')
+    for (const tech of processedTechnicians) {
+      lines.push(
+        [
+          esc(tech.name),
+          esc(tech.department),
+          tech.totalAssigned,
+          tech.assignedCount,
+          tech.inProgressCount,
+          tech.resolvedCount,
+          tech.activeWorkload,
+        ].join(',')
+      )
+    }
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `fixit-report-${new Date().toISOString().split('T')[0]}.csv`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+    showToast('success', 'Report exported as CSV.')
   }
 
   // Handle print
   const handlePrintReport = () => {
     window.print()
   }
-
-  // Filter flags (kept for potential future use)
-  const _showTrendsAndComparison = categoryFilter === 'All' || categoryFilter === 'Trends'
-  const _showDepartmentsAndPriority = categoryFilter === 'All' || categoryFilter === 'Departments' || categoryFilter === 'Priority'
-  const _showDepartments = categoryFilter === 'All' || categoryFilter === 'Departments'
-  const _showPriority = categoryFilter === 'All' || categoryFilter === 'Priority'
-  const _showTechnicians = categoryFilter === 'All' || categoryFilter === 'Technicians'
 
   return (
     <div className="admin-reports-layout">

@@ -1,9 +1,8 @@
 import { logoutUser } from '../services/authService'
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AlertCircle,
-  AlertTriangle,
   BarChart3,
   Bell,
   Building2,
@@ -19,6 +18,7 @@ import {
   LogOut,
   Menu,
   MessageSquare,
+  Plus,
   Power,
   RotateCcw,
   Search,
@@ -31,192 +31,35 @@ import {
 } from 'lucide-react'
 import './ManageUsers.css'
 import { useAuth } from '../context/AuthContext'
-
-// Initial Campus Users Mock Dataset
-const INITIAL_USERS_DATA = [
-  {
-    id: 'USR-101',
-    name: 'Alex Morgan',
-    email: 'alex.morgan@campus.edu',
-    studentId: 'STU-2024-8842',
-    department: 'Computer Science & IT',
-    phone: '+1 (555) 482-9013',
-    registrationDate: 'Sep 15, 2024',
-    status: 'Active',
-    totalComplaints: 24,
-    resolvedComplaints: 10,
-    residence: 'Hostel Block A, Room 204',
-    emergencyContact: '+1 (555) 309-8812 (Guardian)',
-  },
-  {
-    id: 'USR-102',
-    name: 'Jordan Lee',
-    email: 'jordan.lee@campus.edu',
-    studentId: 'STU-2024-5519',
-    department: 'Civil Facilities',
-    phone: '+1 (555) 482-9055',
-    registrationDate: 'Oct 02, 2024',
-    status: 'Active',
-    totalComplaints: 3,
-    resolvedComplaints: 1,
-    residence: 'Hostel Block B, Room 112',
-    emergencyContact: '+1 (555) 902-1144',
-  },
-  {
-    id: 'USR-103',
-    name: 'Sophia Martinez',
-    email: 'sophia.m@campus.edu',
-    studentId: 'STU-2023-4108',
-    department: 'Computer Science & IT',
-    phone: '+1 (555) 482-7721',
-    registrationDate: 'Sep 10, 2023',
-    status: 'Active',
-    totalComplaints: 5,
-    resolvedComplaints: 4,
-    residence: 'Hostel Block A, Room 309',
-    emergencyContact: '+1 (555) 341-9900',
-  },
-  {
-    id: 'USR-104',
-    name: 'Marcus Wright',
-    email: 'marcus.w@campus.edu',
-    studentId: 'STU-2024-1923',
-    department: 'Hostel & Residential',
-    phone: '+1 (555) 482-6632',
-    registrationDate: 'Aug 28, 2024',
-    status: 'Active',
-    totalComplaints: 4,
-    resolvedComplaints: 2,
-    residence: 'Hostel Block A, Room 102',
-    emergencyContact: '+1 (555) 662-7711',
-  },
-  {
-    id: 'USR-105',
-    name: 'Chloe Bennett',
-    email: 'c.bennett@campus.edu',
-    studentId: 'STU-2023-7712',
-    department: 'Central Library',
-    phone: '+1 (555) 482-5509',
-    registrationDate: 'Sep 12, 2023',
-    status: 'Active',
-    totalComplaints: 6,
-    resolvedComplaints: 6,
-    residence: 'Hostel Block C, Room 215',
-    emergencyContact: '+1 (555) 881-2233',
-  },
-  {
-    id: 'USR-106',
-    name: 'Daniel Kim',
-    email: 'daniel.kim@campus.edu',
-    studentId: 'STU-2024-3381',
-    department: 'Science Laboratories',
-    phone: '+1 (555) 482-4418',
-    registrationDate: 'Oct 15, 2024',
-    status: 'Pending Verification',
-    totalComplaints: 1,
-    resolvedComplaints: 0,
-    residence: 'Hostel Block B, Room 408',
-    emergencyContact: '+1 (555) 124-7766',
-  },
-  {
-    id: 'USR-107',
-    name: 'Tariq Al-Mansoor',
-    email: 't.mansoor@campus.edu',
-    studentId: 'STU-2023-9022',
-    department: 'Civil Facilities',
-    phone: '+1 (555) 482-9901',
-    registrationDate: 'Aug 20, 2023',
-    status: 'Active',
-    totalComplaints: 8,
-    resolvedComplaints: 6,
-    residence: 'Off-Campus Housing Unit 4',
-    emergencyContact: '+1 (555) 901-4455',
-  },
-  {
-    id: 'USR-108',
-    name: 'Priya Patel',
-    email: 'priya.patel@campus.edu',
-    studentId: 'STU-2024-6649',
-    department: 'Science Laboratories',
-    phone: '+1 (555) 482-3312',
-    registrationDate: 'Sep 01, 2024',
-    status: 'Active',
-    totalComplaints: 7,
-    resolvedComplaints: 5,
-    residence: 'Hostel Block C, Room 104',
-    emergencyContact: '+1 (555) 334-1188',
-  },
-  {
-    id: 'USR-109',
-    name: 'Kevin Zhao',
-    email: 'kevin.zhao@campus.edu',
-    studentId: 'STU-2023-8821',
-    department: 'Computer Science & IT',
-    phone: '+1 (555) 482-1149',
-    registrationDate: 'Sep 18, 2023',
-    status: 'Active',
-    totalComplaints: 2,
-    resolvedComplaints: 1,
-    residence: 'Hostel Block A, Room 410',
-    emergencyContact: '+1 (555) 772-9911',
-  },
-  {
-    id: 'USR-110',
-    name: 'Elena Rostova',
-    email: 'elena.rostov@campus.edu',
-    studentId: 'STU-2024-9104',
-    department: 'Civil Facilities',
-    phone: '+1 (555) 482-8874',
-    registrationDate: 'Nov 20, 2026',
-    status: 'Active',
-    totalComplaints: 0,
-    resolvedComplaints: 0,
-    residence: 'Hostel Block B, Room 220',
-    emergencyContact: '+1 (555) 441-2299',
-  },
-  {
-    id: 'USR-111',
-    name: 'Prof. Harrison Cole',
-    email: 'h.cole@campus.edu',
-    studentId: 'FAC-2021-0042',
-    department: 'Campus Administration',
-    phone: '+1 (555) 482-0012',
-    registrationDate: 'Jan 15, 2021',
-    status: 'Inactive',
-    totalComplaints: 1,
-    resolvedComplaints: 0,
-    residence: 'Faculty Residential Quarters 12',
-    emergencyContact: '+1 (555) 001-4477',
-  },
-  {
-    id: 'USR-112',
-    name: 'Amina Idris',
-    email: 'amina.idris@campus.edu',
-    studentId: 'STU-2024-7733',
-    department: 'Civil Facilities',
-    phone: '+1 (555) 482-2289',
-    registrationDate: 'Sep 05, 2024',
-    status: 'Active',
-    totalComplaints: 2,
-    resolvedComplaints: 1,
-    residence: 'Hostel Block C, Room 301',
-    emergencyContact: '+1 (555) 229-3300',
-  },
-]
-
-const DEPARTMENTS = [
-  'All Departments',
-  'Computer Science & IT',
-  'Civil Facilities',
-  'Hostel & Residential',
-  'Science Laboratories',
-  'Central Library',
-  'Campus Administration',
-]
+import { listUsers, createStaffAccount } from '../services/adminService'
 
 const STATUSES = ['All Statuses', 'Active', 'Inactive', 'Pending Verification']
 
 const ITEMS_PER_PAGE = 6
+
+// Map a real account from GET /api/rbac/users to the directory row shape.
+// The backend has no "inactive" flag and no complaint counts, residence or
+// emergency contact — those fields are not shown anywhere.
+function mapUserToRow(raw) {
+  const created = raw.createdAt ? new Date(raw.createdAt) : null
+  const role = typeof raw.role === 'string' && raw.role ? raw.role : 'user'
+  return {
+    id: raw._id || raw.id || '',
+    name: raw.fullName || 'Unknown User',
+    email: raw.email || '',
+    idCode: raw.studentStaffId || raw.staffId || '',
+    role,
+    roleLabel: role.charAt(0).toUpperCase() + role.slice(1),
+    department: raw.department || 'Not assigned',
+    phone: raw.phone || 'Not provided',
+    registrationDate:
+      created && !Number.isNaN(created.getTime())
+        ? created.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+        : '—',
+    registrationTime: created && !Number.isNaN(created.getTime()) ? created.getTime() : 0,
+    status: raw.isVerified ? 'Active' : 'Pending Verification',
+  }
+}
 
 function ManageUsers() {
   const { user } = useAuth()
@@ -234,9 +77,13 @@ function ManageUsers() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false)
 
-  // Master Data & Feedback
-  const [users, setUsers] = useState(INITIAL_USERS_DATA)
+  // Real data from GET /api/rbac/users (no hardcoded users).
+  const [users, setUsers] = useState([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [loadError, setLoadError] = useState(null)
   const [toastMessage, setToastMessage] = useState(null)
+  // Bumped to reload the user list (retry button, after adding a manager).
+  const [reloadKey, setReloadKey] = useState(0)
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState('')
@@ -247,21 +94,48 @@ function ManageUsers() {
 
   // Modals state
   const [detailsModalOpen, setDetailsModalOpen] = useState(false)
-  const [editModalOpen, setEditModalOpen] = useState(false)
-  const [deleteModalOpen, setDeleteModalOpen] = useState(false)
+  const [addManagerModalOpen, setAddManagerModalOpen] = useState(false)
   const [activeUser, setActiveUser] = useState(null)
 
-  // Edit form state
-  const [editForm, setEditForm] = useState({
+  // The Manager ID the system allotted to the manager just created.
+  const [createdManager, setCreatedManager] = useState(null)
+
+  // Add Manager form state
+  const [managerForm, setManagerForm] = useState({
     name: '',
     email: '',
-    studentId: '',
+    password: '',
     department: '',
     phone: '',
-    status: 'Active',
-    residence: '',
   })
-  const [editErrors, setEditErrors] = useState({})
+  const [managerErrors, setManagerErrors] = useState({})
+
+  useEffect(() => {
+    const fetchUsers = async () => {
+      setIsLoading(true)
+      setLoadError(null)
+      try {
+        const response = await listUsers()
+        const list = Array.isArray(response?.users) ? response.users : []
+        setUsers(list.map(mapUserToRow))
+      } catch (err) {
+        setLoadError(err?.message || 'Failed to load users. Please try again.')
+        setUsers([])
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
+    fetchUsers()
+  }, [reloadKey])
+
+  // Department filter options derived from the real accounts.
+  const departments = useMemo(() => {
+    const unique = [...new Set(users.map((u) => u.department))].sort((a, b) =>
+      a.localeCompare(b)
+    )
+    return ['All Departments', ...unique]
+  }, [users])
 
   // Stats calculation
   const stats = useMemo(() => {
@@ -275,20 +149,21 @@ function ManageUsers() {
 
   // Filtered and sorted users
   const processedUsers = useMemo(() => {
-    const result = users.filter((user) => {
+    const result = users.filter((row) => {
       const q = searchQuery.toLowerCase().trim()
       const matchesSearch =
         !q ||
-        user.name.toLowerCase().includes(q) ||
-        user.email.toLowerCase().includes(q) ||
-        user.studentId.toLowerCase().includes(q) ||
-        user.department.toLowerCase().includes(q) ||
-        user.id.toLowerCase().includes(q)
+        row.name.toLowerCase().includes(q) ||
+        row.email.toLowerCase().includes(q) ||
+        row.idCode.toLowerCase().includes(q) ||
+        row.department.toLowerCase().includes(q) ||
+        row.roleLabel.toLowerCase().includes(q) ||
+        row.id.toLowerCase().includes(q)
 
       const matchesDept =
-        departmentFilter === 'All Departments' || user.department === departmentFilter
+        departmentFilter === 'All Departments' || row.department === departmentFilter
       const matchesStatus =
-        statusFilter === 'All Statuses' || user.status === statusFilter
+        statusFilter === 'All Statuses' || row.status === statusFilter
 
       return matchesSearch && matchesDept && matchesStatus
     })
@@ -297,8 +172,8 @@ function ManageUsers() {
     result.sort((a, b) => {
       if (sortBy === 'name-asc') return a.name.localeCompare(b.name)
       if (sortBy === 'name-desc') return b.name.localeCompare(a.name)
-      if (sortBy === 'date-desc') return new Date(b.registrationDate) - new Date(a.registrationDate)
-      if (sortBy === 'id-asc') return a.studentId.localeCompare(b.studentId)
+      if (sortBy === 'date-desc') return b.registrationTime - a.registrationTime
+      if (sortBy === 'id-asc') return a.idCode.localeCompare(b.idCode)
       return 0
     })
 
@@ -328,96 +203,77 @@ function ManageUsers() {
   }
 
   // 1. View User Details
-  const handleOpenDetails = (user) => {
-    setActiveUser(user)
+  const handleOpenDetails = (row) => {
+    setActiveUser(row)
     setDetailsModalOpen(true)
   }
 
-  // 2. Open Edit Modal
-  const handleOpenEdit = (user) => {
-    setActiveUser(user)
-    setEditForm({
-      name: user.name,
-      email: user.email,
-      studentId: user.studentId,
-      department: user.department,
-      phone: user.phone,
-      status: user.status,
-      residence: user.residence,
-    })
-    setEditErrors({})
-    setEditModalOpen(true)
+  // 2. Add Manager — the only write action here. The Staff ID is allotted
+  // by the system (MGR-1001, ...) and shown after creation; no ID is typed.
+  const handleOpenAddManager = () => {
+    setManagerForm({ name: '', email: '', password: '', department: '', phone: '' })
+    setManagerErrors({})
+    setCreatedManager(null)
+    setAddManagerModalOpen(true)
   }
 
-  const validateEditForm = () => {
+  const validateManagerForm = () => {
     const errors = {}
-    if (!editForm.name.trim()) errors.name = 'Full name is required.'
+    if (!managerForm.name.trim()) errors.name = 'Full name is required.'
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!editForm.email.trim()) {
+    if (!managerForm.email.trim()) {
       errors.email = 'Email address is required.'
-    } else if (!emailRegex.test(editForm.email.trim())) {
+    } else if (!emailRegex.test(managerForm.email.trim())) {
       errors.email = 'Enter a valid email address.'
     }
 
-    if (!editForm.studentId.trim()) errors.studentId = 'Student ID is required.'
-    if (!editForm.phone.trim()) errors.phone = 'Phone number is required.'
+    if (!managerForm.password.trim()) {
+      errors.password = 'Set an initial password (at least 8 characters).'
+    } else if (managerForm.password.length < 8) {
+      errors.password = 'Password must be at least 8 characters long.'
+    }
+
+    if (!managerForm.department.trim()) errors.department = 'Department is required.'
 
     return errors
   }
 
-  const handleSaveEditUser = (e) => {
+  const handleSaveNewManager = async (e) => {
     e.preventDefault()
-    const errors = validateEditForm()
+    const errors = validateManagerForm()
 
     if (Object.keys(errors).length > 0) {
-      setEditErrors(errors)
+      setManagerErrors(errors)
       return
     }
 
-    setUsers((prev) =>
-      prev.map((u) => (u.id === activeUser.id ? { ...u, ...editForm } : u))
-    )
-
-    setEditModalOpen(false)
-    setToastMessage({
-      type: 'success',
-      text: `User profile for ${editForm.name} updated successfully.`,
-    })
-    setTimeout(() => setToastMessage(null), 3000)
-  }
-
-  // 3. Activate / Deactivate demo account
-  const handleToggleStatus = (user) => {
-    const nextStatus = user.status === 'Active' ? 'Inactive' : 'Active'
-
-    setUsers((prev) =>
-      prev.map((u) => (u.id === user.id ? { ...u, status: nextStatus } : u))
-    )
-
-    setToastMessage({
-      type: 'info',
-      text: `Account ${user.studentId} (${user.name}) status changed to "${nextStatus}".`,
-    })
-    setTimeout(() => setToastMessage(null), 3000)
-  }
-
-  // 4. Delete user
-  const handleOpenDelete = (user) => {
-    setActiveUser(user)
-    setDeleteModalOpen(true)
-  }
-
-  const handleConfirmDelete = () => {
-    if (!activeUser) return
-
-    setUsers((prev) => prev.filter((u) => u.id !== activeUser.id))
-    setDeleteModalOpen(false)
-    setToastMessage({
-      type: 'info',
-      text: `User ${activeUser.name} (${activeUser.studentId}) removed from campus directory.`,
-    })
-    setTimeout(() => setToastMessage(null), 3500)
+    setManagerErrors({})
+    try {
+      const response = await createStaffAccount({
+        fullName: managerForm.name.trim(),
+        email: managerForm.email.trim(),
+        password: managerForm.password,
+        role: 'manager',
+        department: managerForm.department.trim(),
+        phone: managerForm.phone.trim() || undefined,
+      })
+      const created = response?.user || {}
+      const staffId = created.staffId || ''
+      setAddManagerModalOpen(false)
+      setCreatedManager({ name: created.fullName || managerForm.name, staffId })
+      setToastMessage({
+        type: 'success',
+        text: `Manager ${created.fullName || managerForm.name} added — allotted Manager ID: ${staffId}. Share this ID with them; they will sign in with their email and password.`,
+      })
+      setTimeout(() => setToastMessage(null), 8000)
+      setReloadKey((k) => k + 1)
+    } catch (err) {
+      setManagerErrors({
+        submit:
+          err?.errors?.email || err?.message || 'Could not create the manager. Please try again.',
+      })
+    }
   }
 
   // Status Badge Class
@@ -431,6 +287,11 @@ function ManageUsers() {
         return 'badge-user-status badge-user-status--pending'
     }
   }
+
+  // Editing, status changes and deletion have no backend endpoint yet, so
+  // those buttons are disabled with this note instead of pretending to work.
+  const comingSoonNote = 'Coming soon — user editing is not available yet'
+  const deleteSoonNote = 'Coming soon — user deletion is not available yet'
 
   return (
     <div className="manage-users-layout">
@@ -591,11 +452,23 @@ function ManageUsers() {
           <div className="admin-header-controls">
             <button
               type="button"
+              className="btn-add-tech"
+              onClick={handleOpenAddManager}
+            >
+              <Plus size={16} />
+              <span>Add Manager</span>
+            </button>
+
+            <button
+              type="button"
               className="header-icon-btn"
               onClick={() =>
                 setToastMessage({
                   type: 'info',
-                  text: 'User alerts: 1 student account pending registrar verification.',
+                  text:
+                    stats.pending > 0
+                      ? `User alerts: ${stats.pending} account${stats.pending === 1 ? '' : 's'} pending verification.`
+                      : 'No user accounts pending verification.',
                 })
               }
               aria-label="Notifications"
@@ -615,9 +488,9 @@ function ManageUsers() {
                   className="profile-avatar-thumb"
                   style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
                 >
-                  EV
+                  {userInitials}
                 </div>
-                <span className="profile-menu-name">Admin Eleanor</span>
+                <span className="profile-menu-name">{displayName}</span>
                 <ChevronDown size={14} color="#64748b" />
               </button>
 
@@ -684,6 +557,49 @@ function ManageUsers() {
               </button>
             </div>
           )}
+
+          {/* Allotted Manager ID for the manager just created */}
+          {createdManager && (
+            <div
+              className="admin-toast admin-toast--success"
+              role="status"
+              aria-live="polite"
+              style={{ marginBottom: '1rem' }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                <CheckCircle2 size={18} />
+                <span>
+                  Manager <strong>{createdManager.name}</strong> created — allotted
+                  Manager ID: <strong>{createdManager.staffId}</strong>. Share this
+                  ID with them.
+                </span>
+              </div>
+              <button
+                type="button"
+                className="profile-toast-close"
+                onClick={() => setCreatedManager(null)}
+                aria-label="Dismiss message"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          )}
+
+          {/* Read-only note: no user update/delete endpoint exists yet. */}
+          <div
+            style={{
+              fontSize: '0.84rem',
+              color: '#0369a1',
+              background: '#f0f9ff',
+              border: '1px solid #bae6fd',
+              borderRadius: '10px',
+              padding: '0.6rem 0.75rem',
+              marginBottom: '1rem',
+            }}
+          >
+            Coming soon — user editing is not available yet. This directory is read-only
+            for now; new managers can be added with the Add Manager button above.
+          </div>
 
           {/* ================================================================
               1. Top Statistics Quick Strip
@@ -770,7 +686,7 @@ function ManageUsers() {
                 <input
                   type="text"
                   className="users-search-input"
-                  placeholder="Search by student name, ID (#STU-2024-8842), or email..."
+                  placeholder="Search by name, ID code, role, or email..."
                   value={searchQuery}
                   onChange={(e) => handleFilterChange(setSearchQuery, e.target.value)}
                 />
@@ -782,7 +698,7 @@ function ManageUsers() {
                 onChange={(e) => handleFilterChange(setDepartmentFilter, e.target.value)}
                 aria-label="Filter by department"
               >
-                {DEPARTMENTS.map((dept) => (
+                {departments.map((dept) => (
                   <option key={dept} value={dept}>
                     {dept}
                   </option>
@@ -813,7 +729,7 @@ function ManageUsers() {
                 <option value="name-asc">Name (A → Z)</option>
                 <option value="name-desc">Name (Z → A)</option>
                 <option value="date-desc">Registration Date (Newest)</option>
-                <option value="id-asc">Student ID Code</option>
+                <option value="id-asc">ID Code</option>
               </select>
 
               {(searchQuery ||
@@ -835,6 +751,36 @@ function ManageUsers() {
               3. Users Table & Mobile Cards View
               ================================================================ */}
           <div className="users-table-card">
+            {isLoading ? (
+              <div style={{ textAlign: 'center', padding: '3.5rem 1rem' }} role="status" aria-live="polite">
+                <Users size={32} style={{ color: '#94a3b8', margin: '0 auto 0.65rem' }} />
+                <p style={{ fontWeight: 700, color: 'var(--navy)', fontSize: '1rem' }}>
+                  Loading users…
+                </p>
+                <p style={{ fontSize: '0.84rem', color: 'var(--muted)', marginTop: '0.2rem' }}>
+                  Fetching the user directory.
+                </p>
+              </div>
+            ) : loadError ? (
+              <div style={{ textAlign: 'center', padding: '3.5rem 1rem' }} role="alert">
+                <AlertCircle size={32} style={{ color: '#dc2626', margin: '0 auto 0.65rem' }} />
+                <p style={{ fontWeight: 700, color: 'var(--navy)', fontSize: '1rem' }}>
+                  Could not load users.
+                </p>
+                <p style={{ fontSize: '0.84rem', color: 'var(--muted)', marginTop: '0.2rem' }}>
+                  {loadError}
+                </p>
+                <button
+                  type="button"
+                  className="btn-table-assign"
+                  style={{ marginTop: '1rem' }}
+                  onClick={() => setReloadKey((k) => k + 1)}
+                >
+                  Retry
+                </button>
+              </div>
+            ) : (
+              <>
             {/* Desktop Data Table */}
             <div className="users-table-container">
               <table className="manage-users-table">
@@ -842,7 +788,7 @@ function ManageUsers() {
                   <tr>
                     <th>User ID</th>
                     <th>Full Name & Email</th>
-                    <th>Student ID</th>
+                    <th>ID Code</th>
                     <th>Department</th>
                     <th>Registered</th>
                     <th>Status</th>
@@ -850,7 +796,19 @@ function ManageUsers() {
                   </tr>
                 </thead>
                 <tbody>
-                  {paginatedUsers.length === 0 ? (
+                  {users.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} style={{ textAlign: 'center', padding: '3.5rem 1rem' }}>
+                        <Users size={32} style={{ color: '#94a3b8', margin: '0 auto 0.65rem' }} />
+                        <p style={{ fontWeight: 700, color: 'var(--navy)', fontSize: '1rem' }}>
+                          No users yet.
+                        </p>
+                        <p style={{ fontSize: '0.84rem', color: 'var(--muted)', marginTop: '0.2rem' }}>
+                          Accounts created by admins and public registration will appear here.
+                        </p>
+                      </td>
+                    </tr>
+                  ) : paginatedUsers.length === 0 ? (
                     <tr>
                       <td colSpan={7} style={{ textAlign: 'center', padding: '3.5rem 1rem' }}>
                         <Users size={32} style={{ color: '#94a3b8', margin: '0 auto 0.65rem' }} />
@@ -871,17 +829,17 @@ function ManageUsers() {
                       </td>
                     </tr>
                   ) : (
-                    paginatedUsers.map((user) => (
-                      <tr key={user.id}>
+                    paginatedUsers.map((row) => (
+                      <tr key={row.id}>
                         {/* User ID */}
                         <td>
                           <span
                             className="student-id-code"
-                            onClick={() => handleOpenDetails(user)}
+                            onClick={() => handleOpenDetails(row)}
                             style={{ cursor: 'pointer' }}
-                            title="Click to view details"
+                            title={row.id}
                           >
-                            {user.id}
+                            {row.id.slice(0, 8)}
                           </span>
                         </td>
 
@@ -889,38 +847,41 @@ function ManageUsers() {
                         <td>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                             <div className="user-avatar-mini">
-                              {user.name.split(' ').map((n) => n[0]).join('')}
+                              {row.name.split(' ').map((n) => n[0]).join('')}
                             </div>
                             <div>
-                              <span className="user-name-title">{user.name}</span>
-                              <span className="user-email-sub">{user.email}</span>
+                              <span className="user-name-title">{row.name}</span>
+                              <span className="user-email-sub">{row.email}</span>
+                              <span style={{ display: 'block', fontSize: '0.74rem', color: 'var(--muted)' }}>
+                                {row.roleLabel}
+                              </span>
                             </div>
                           </div>
                         </td>
 
-                        {/* Student ID */}
+                        {/* ID Code (Student ID for users, Staff ID for staff) */}
                         <td>
-                          <span className="student-id-code">{user.studentId}</span>
+                          <span className="student-id-code">{row.idCode || '—'}</span>
                         </td>
 
                         {/* Department */}
                         <td>
                           <span style={{ fontSize: '0.84rem', fontWeight: 500 }}>
-                            {user.department}
+                            {row.department}
                           </span>
                         </td>
 
                         {/* Registered Date */}
                         <td>
                           <span style={{ fontSize: '0.82rem', color: 'var(--slate)', whiteSpace: 'nowrap' }}>
-                            {user.registrationDate}
+                            {row.registrationDate}
                           </span>
                         </td>
 
                         {/* Status */}
                         <td>
-                          <span className={getStatusBadgeClass(user.status)}>
-                            {user.status}
+                          <span className={getStatusBadgeClass(row.status)}>
+                            {row.status}
                           </span>
                         </td>
 
@@ -930,7 +891,7 @@ function ManageUsers() {
                             <button
                               type="button"
                               className="btn-action-icon"
-                              onClick={() => handleOpenDetails(user)}
+                              onClick={() => handleOpenDetails(row)}
                               title="View User Details"
                             >
                               <Eye size={14} />
@@ -939,8 +900,9 @@ function ManageUsers() {
                             <button
                               type="button"
                               className="btn-action-icon"
-                              onClick={() => handleOpenEdit(user)}
-                              title="Edit User Details"
+                              disabled
+                              title={comingSoonNote}
+                              style={{ opacity: 0.45, cursor: 'not-allowed' }}
                             >
                               <Edit3 size={14} />
                             </button>
@@ -948,9 +910,9 @@ function ManageUsers() {
                             <button
                               type="button"
                               className="btn-action-icon"
-                              style={{ color: user.status === 'Active' ? '#d97706' : '#059669' }}
-                              onClick={() => handleToggleStatus(user)}
-                              title={user.status === 'Active' ? 'Deactivate Account' : 'Activate Account'}
+                              disabled
+                              title={comingSoonNote}
+                              style={{ color: '#d97706', opacity: 0.45, cursor: 'not-allowed' }}
                             >
                               <Power size={14} />
                             </button>
@@ -958,9 +920,9 @@ function ManageUsers() {
                             <button
                               type="button"
                               className="btn-action-icon"
-                              style={{ color: '#ef4444' }}
-                              onClick={() => handleOpenDelete(user)}
-                              title="Delete User"
+                              disabled
+                              title={deleteSoonNote}
+                              style={{ color: '#ef4444', opacity: 0.45, cursor: 'not-allowed' }}
                             >
                               <Trash2 size={14} />
                             </button>
@@ -975,36 +937,36 @@ function ManageUsers() {
 
             {/* Mobile Cards (Shown on small screens) */}
             <div className="users-mobile-cards">
-              {paginatedUsers.map((user) => (
-                <div key={user.id} className="user-mobile-card">
+              {paginatedUsers.map((row) => (
+                <div key={row.id} className="user-mobile-card">
                   <div className="user-mobile-card__header">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                       <div className="user-avatar-mini">
-                        {user.name.split(' ').map((n) => n[0]).join('')}
+                        {row.name.split(' ').map((n) => n[0]).join('')}
                       </div>
                       <div>
-                        <span className="user-name-title">{user.name}</span>
-                        <span className="user-email-sub">{user.studentId}</span>
+                        <span className="user-name-title">{row.name}</span>
+                        <span className="user-email-sub">{row.idCode || row.roleLabel}</span>
                       </div>
                     </div>
 
-                    <span className={getStatusBadgeClass(user.status)}>
-                      {user.status}
+                    <span className={getStatusBadgeClass(row.status)}>
+                      {row.status}
                     </span>
                   </div>
 
                   <div className="user-mobile-card__body">
                     <div>
                       <span style={{ color: 'var(--muted)' }}>Department: </span>
-                      <span style={{ fontWeight: 600 }}>{user.department}</span>
+                      <span style={{ fontWeight: 600 }}>{row.department}</span>
                     </div>
                     <div>
                       <span style={{ color: 'var(--muted)' }}>Email: </span>
-                      <span>{user.email}</span>
+                      <span>{row.email}</span>
                     </div>
                     <div>
                       <span style={{ color: 'var(--muted)' }}>Registered: </span>
-                      <span>{user.registrationDate}</span>
+                      <span>{row.registrationDate}</span>
                     </div>
                   </div>
 
@@ -1012,7 +974,7 @@ function ManageUsers() {
                     <button
                       type="button"
                       className="btn-tech-card-action"
-                      onClick={() => handleOpenDetails(user)}
+                      onClick={() => handleOpenDetails(row)}
                     >
                       <Eye size={13} />
                       <span>Details</span>
@@ -1020,7 +982,9 @@ function ManageUsers() {
                     <button
                       type="button"
                       className="btn-tech-card-action"
-                      onClick={() => handleOpenEdit(user)}
+                      disabled
+                      title={comingSoonNote}
+                      style={{ opacity: 0.45, cursor: 'not-allowed' }}
                     >
                       <Edit3 size={13} />
                       <span>Edit</span>
@@ -1028,8 +992,9 @@ function ManageUsers() {
                     <button
                       type="button"
                       className="btn-tech-card-action"
-                      style={{ color: '#ef4444' }}
-                      onClick={() => handleOpenDelete(user)}
+                      disabled
+                      title={deleteSoonNote}
+                      style={{ color: '#ef4444', opacity: 0.45, cursor: 'not-allowed' }}
                     >
                       <Trash2 size={13} />
                     </button>
@@ -1085,12 +1050,14 @@ function ManageUsers() {
                 </div>
               </div>
             )}
+              </>
+            )}
           </div>
         </main>
       </div>
 
       {/* ====================================================================
-          1. View User Details Modal
+          1. View User Details Modal (read-only — real account fields only)
           ==================================================================== */}
       {detailsModalOpen && activeUser && (
         <div
@@ -1122,7 +1089,7 @@ function ManageUsers() {
                     {activeUser.name}
                   </h3>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.2rem' }}>
-                    <span className="student-id-code">{activeUser.studentId}</span>
+                    <span className="student-id-code">{activeUser.idCode || activeUser.roleLabel}</span>
                     <span className={getStatusBadgeClass(activeUser.status)}>
                       {activeUser.status}
                     </span>
@@ -1133,7 +1100,17 @@ function ManageUsers() {
               <div className="user-details-grid">
                 <div className="user-detail-tile">
                   <label>Internal User ID</label>
-                  <span>{activeUser.id}</span>
+                  <span title={activeUser.id}>{activeUser.id.slice(0, 8)}</span>
+                </div>
+
+                <div className="user-detail-tile">
+                  <label>Role</label>
+                  <span>{activeUser.roleLabel}</span>
+                </div>
+
+                <div className="user-detail-tile">
+                  <label>{activeUser.role === 'user' ? 'Student ID' : 'Staff ID'}</label>
+                  <span>{activeUser.idCode || '—'}</span>
                 </div>
 
                 <div className="user-detail-tile">
@@ -1155,27 +1132,11 @@ function ManageUsers() {
                   <label>Registered Date</label>
                   <span>{activeUser.registrationDate}</span>
                 </div>
-
-                <div className="user-detail-tile">
-                  <label>Campus Residence</label>
-                  <span>{activeUser.residence}</span>
-                </div>
-
-                <div className="user-detail-tile">
-                  <label>Complaints Logged</label>
-                  <span style={{ color: '#2563eb' }}>{activeUser.totalComplaints} Tickets</span>
-                </div>
-
-                <div className="user-detail-tile">
-                  <label>Complaints Resolved</label>
-                  <span style={{ color: '#059669' }}>{activeUser.resolvedComplaints} Resolved</span>
-                </div>
-
-                <div className="user-detail-tile" style={{ gridColumn: '1 / -1' }}>
-                  <label>Emergency Contact</label>
-                  <span>{activeUser.emergencyContact}</span>
-                </div>
               </div>
+
+              <p style={{ fontSize: '0.8rem', color: 'var(--muted)', marginTop: '0.85rem' }}>
+                {comingSoonNote}.
+              </p>
             </div>
 
             <div className="modal-footer">
@@ -1186,45 +1147,35 @@ function ManageUsers() {
               >
                 Close
               </button>
-              <button
-                type="button"
-                className="btn-settings-save"
-                onClick={() => {
-                  setDetailsModalOpen(false)
-                  handleOpenEdit(activeUser)
-                }}
-              >
-                Edit User
-              </button>
             </div>
           </div>
         </div>
       )}
 
       {/* ====================================================================
-          2. Edit User Modal
+          2. Add Manager Modal
           ==================================================================== */}
-      {editModalOpen && activeUser && (
+      {addManagerModalOpen && (
         <div
           className="modal-backdrop"
-          onClick={() => setEditModalOpen(false)}
+          onClick={() => setAddManagerModalOpen(false)}
           role="dialog"
           aria-modal="true"
         >
           <div className="assign-modal-card" style={{ maxWidth: '540px' }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3>Edit User Profile ({activeUser.id})</h3>
+              <h3>Add New Manager</h3>
               <button
                 type="button"
                 className="sidebar-close-btn"
                 style={{ display: 'inline-flex' }}
-                onClick={() => setEditModalOpen(false)}
+                onClick={() => setAddManagerModalOpen(false)}
               >
                 <X size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleSaveEditUser}>
+            <form onSubmit={handleSaveNewManager}>
               <div className="modal-body">
                 <div className="modal-form-grid">
                   <div className="modal-form-group">
@@ -1233,12 +1184,13 @@ function ManageUsers() {
                     </label>
                     <input
                       type="text"
-                      className={`modal-input ${editErrors.name ? 'modal-input--error' : ''}`}
-                      value={editForm.name}
-                      onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                      className={`modal-input ${managerErrors.name ? 'modal-input--error' : ''}`}
+                      placeholder="e.g. Sarah Ahmed"
+                      value={managerForm.name}
+                      onChange={(e) => setManagerForm({ ...managerForm, name: e.target.value })}
                     />
-                    {editErrors.name && (
-                      <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>{editErrors.name}</span>
+                    {managerErrors.name && (
+                      <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>{managerErrors.name}</span>
                     )}
                   </div>
 
@@ -1248,147 +1200,100 @@ function ManageUsers() {
                     </label>
                     <input
                       type="email"
-                      className={`modal-input ${editErrors.email ? 'modal-input--error' : ''}`}
-                      value={editForm.email}
-                      onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                      className={`modal-input ${managerErrors.email ? 'modal-input--error' : ''}`}
+                      placeholder="s.ahmed@campus.edu"
+                      value={managerForm.email}
+                      onChange={(e) => setManagerForm({ ...managerForm, email: e.target.value })}
                     />
-                    {editErrors.email && (
-                      <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>{editErrors.email}</span>
+                    {managerErrors.email && (
+                      <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>{managerErrors.email}</span>
                     )}
-                  </div>
-
-                  <div className="modal-form-group">
-                    <label className="modal-label">
-                      <span>Student ID Code *</span>
-                    </label>
-                    <input
-                      type="text"
-                      className={`modal-input ${editErrors.studentId ? 'modal-input--error' : ''}`}
-                      value={editForm.studentId}
-                      onChange={(e) => setEditForm({ ...editForm, studentId: e.target.value })}
-                    />
-                    {editErrors.studentId && (
-                      <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>{editErrors.studentId}</span>
-                    )}
-                  </div>
-
-                  <div className="modal-form-group">
-                    <label className="modal-label">
-                      <span>Phone Number *</span>
-                    </label>
-                    <input
-                      type="tel"
-                      className={`modal-input ${editErrors.phone ? 'modal-input--error' : ''}`}
-                      value={editForm.phone}
-                      onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
-                    />
-                    {editErrors.phone && (
-                      <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>{editErrors.phone}</span>
-                    )}
-                  </div>
-
-                  <div className="modal-form-group">
-                    <label className="modal-label">
-                      <span>Department</span>
-                    </label>
-                    <select
-                      className="modal-input"
-                      value={editForm.department}
-                      onChange={(e) => setEditForm({ ...editForm, department: e.target.value })}
-                    >
-                      {DEPARTMENTS.filter((d) => d !== 'All Departments').map((dept) => (
-                        <option key={dept} value={dept}>
-                          {dept}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="modal-form-group">
-                    <label className="modal-label">
-                      <span>Account Status</span>
-                    </label>
-                    <select
-                      className="modal-input"
-                      value={editForm.status}
-                      onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
-                    >
-                      <option value="Active">Active</option>
-                      <option value="Inactive">Inactive</option>
-                      <option value="Pending Verification">Pending Verification</option>
-                    </select>
                   </div>
 
                   <div className="modal-form-group modal-form-group--full">
+                    <p
+                      style={{
+                        fontSize: '0.84rem',
+                        color: '#0369a1',
+                        background: '#f0f9ff',
+                        border: '1px solid #bae6fd',
+                        borderRadius: '10px',
+                        padding: '0.6rem 0.75rem',
+                        margin: 0,
+                      }}
+                    >
+                      No Manager ID to type — the system will allot one automatically
+                      (e.g. MGR-1001) and show it to you after creation. Managers never
+                      have a Student ID.
+                    </p>
+                  </div>
+
+                  <div className="modal-form-group">
                     <label className="modal-label">
-                      <span>Campus Residence</span>
+                      <span>Initial Password *</span>
+                    </label>
+                    <input
+                      type="password"
+                      className={`modal-input ${managerErrors.password ? 'modal-input--error' : ''}`}
+                      placeholder="At least 8 characters"
+                      value={managerForm.password}
+                      onChange={(e) => setManagerForm({ ...managerForm, password: e.target.value })}
+                    />
+                    {managerErrors.password && (
+                      <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>{managerErrors.password}</span>
+                    )}
+                  </div>
+
+                  <div className="modal-form-group">
+                    <label className="modal-label">
+                      <span>Department *</span>
                     </label>
                     <input
                       type="text"
+                      className={`modal-input ${managerErrors.department ? 'modal-input--error' : ''}`}
+                      placeholder="e.g. Computer Science & IT"
+                      value={managerForm.department}
+                      onChange={(e) => setManagerForm({ ...managerForm, department: e.target.value })}
+                    />
+                    {managerErrors.department && (
+                      <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>{managerErrors.department}</span>
+                    )}
+                  </div>
+
+                  <div className="modal-form-group">
+                    <label className="modal-label">
+                      <span>Phone Number</span>
+                    </label>
+                    <input
+                      type="tel"
                       className="modal-input"
-                      value={editForm.residence}
-                      onChange={(e) => setEditForm({ ...editForm, residence: e.target.value })}
+                      placeholder="+1 (555) 019-XXXX"
+                      value={managerForm.phone}
+                      onChange={(e) => setManagerForm({ ...managerForm, phone: e.target.value })}
                     />
                   </div>
                 </div>
+
+                {managerErrors.submit && (
+                  <p style={{ fontSize: '0.84rem', color: '#dc2626', marginTop: '0.75rem' }}>
+                    {managerErrors.submit}
+                  </p>
+                )}
               </div>
 
               <div className="modal-footer">
                 <button
                   type="button"
                   className="btn-settings-cancel"
-                  onClick={() => setEditModalOpen(false)}
+                  onClick={() => setAddManagerModalOpen(false)}
                 >
                   Cancel
                 </button>
                 <button type="submit" className="btn-settings-save">
-                  Save Changes
+                  Add Manager
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-
-      {/* ====================================================================
-          3. Delete User Confirmation Modal
-          ==================================================================== */}
-      {deleteModalOpen && activeUser && (
-        <div
-          className="modal-backdrop"
-          onClick={() => setDeleteModalOpen(false)}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="confirm-dialog-card" onClick={(e) => e.stopPropagation()}>
-            <div className="confirm-icon-bubble confirm-icon--danger">
-              <AlertTriangle size={26} />
-            </div>
-
-            <h3 className="confirm-title">Delete Campus User Record?</h3>
-
-            <p className="confirm-desc">
-              Are you sure you want to remove <strong>{activeUser.name}</strong> ({activeUser.studentId})
-              from the campus management system? All associated complaint history will be archived.
-            </p>
-
-            <div className="confirm-actions-row">
-              <button
-                type="button"
-                className="btn-confirm-cancel"
-                onClick={() => setDeleteModalOpen(false)}
-              >
-                Cancel
-              </button>
-
-              <button
-                type="button"
-                className="btn-confirm-proceed btn-confirm-proceed--danger"
-                onClick={handleConfirmDelete}
-              >
-                Delete User
-              </button>
-            </div>
           </div>
         </div>
       )}

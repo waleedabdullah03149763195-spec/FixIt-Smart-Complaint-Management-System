@@ -1,4 +1,4 @@
-import { logoutUser } from '../services/authService'
+import { changePassword, logoutUser } from '../services/authService'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -94,6 +94,22 @@ const CAMPUS_BUILDINGS = [
   'Sports Arena & Gymnasium',
 ]
 
+// Notification / appearance preferences have no backend yet, so they are
+// stored only in this browser (localStorage) and labelled as such.
+const SETTINGS_STORAGE_KEY = 'fixit_user_settings'
+
+function loadStoredSettings() {
+  try {
+    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY)
+    if (!raw) return DEFAULT_SETTINGS
+    const parsed = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object') return DEFAULT_SETTINGS
+    return { ...DEFAULT_SETTINGS, ...parsed }
+  } catch {
+    return DEFAULT_SETTINGS
+  }
+}
+
 function UserSettings() {
   const { user } = useAuth()
   
@@ -104,11 +120,11 @@ function UserSettings() {
   const [toastMessage, setToastMessage] = useState(null)
   const [isSaving, setIsSaving] = useState(false)
 
-  // Settings state (Committed vs Working)
-  const [savedSettings, setSavedSettings] = useState(DEFAULT_SETTINGS)
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS)
+  // Settings state (Committed vs Working) — local to this browser only
+  const [savedSettings, setSavedSettings] = useState(loadStoredSettings)
+  const [settings, setSettings] = useState(loadStoredSettings)
 
-  // Password change demo form state
+  // Password change form state
   const [passwordForm, setPasswordForm] = useState({
     currentPassword: '',
     newPassword: '',
@@ -168,27 +184,37 @@ function UserSettings() {
     }))
   }
 
-  // Save changes handler - shows API required message
+  // Save preferences to this browser only (no backend for settings yet)
   const handleSaveAllSettings = () => {
     setIsSaving(true)
-
-    // Show API required message instead of fake save
-    setTimeout(() => {
-      setIsSaving(false)
+    try {
+      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings))
       setSavedSettings({ ...settings })
       setToastMessage({
-        type: 'info',
-        text: 'Settings are in demo mode. Real settings require backend API implementation.',
+        type: 'success',
+        text: 'Preferences saved on this device. They are not synced to the server.',
       })
-    }, 600)
+    } catch {
+      setToastMessage({
+        type: 'error',
+        text: 'Could not save preferences in this browser. Please try again.',
+      })
+    } finally {
+      setIsSaving(false)
+    }
   }
 
   // Reset to defaults
   const handleResetToDefaults = () => {
     setSettings({ ...DEFAULT_SETTINGS })
+    try {
+      localStorage.removeItem(SETTINGS_STORAGE_KEY)
+    } catch {
+      // Ignore storage access errors
+    }
     setToastMessage({
-      type: 'info',
-      text: 'Settings restored to factory campus defaults. Changes are local/demo only.',
+      type: 'success',
+      text: 'Settings restored to campus defaults on this device.',
     })
   }
 
@@ -196,12 +222,13 @@ function UserSettings() {
   const handleCancelPending = () => {
     setSettings({ ...savedSettings })
     setToastMessage({
-      type: 'info',
-      text: 'Pending changes reverted to last saved configuration.',
+      type: 'success',
+      text: 'Pending changes reverted to last saved preferences.',
     })
   }
 
-  // Password form validation & submission
+  // Password form validation & submission (mirrors the backend rules:
+  // new password must be 8–128 characters and different from current)
   const validatePasswordForm = () => {
     const errors = {}
 
@@ -211,8 +238,12 @@ function UserSettings() {
 
     if (!passwordForm.newPassword) {
       errors.newPassword = 'New password is required.'
-    } else if (passwordForm.newPassword.length < 6) {
-      errors.newPassword = 'New password must contain at least 6 characters.'
+    } else if (passwordForm.newPassword.length < 8) {
+      errors.newPassword = 'New password must contain at least 8 characters.'
+    } else if (passwordForm.newPassword.length > 128) {
+      errors.newPassword = 'New password cannot exceed 128 characters.'
+    } else if (passwordForm.newPassword === passwordForm.currentPassword) {
+      errors.newPassword = 'New password must be different from your current password.'
     }
 
     if (!passwordForm.confirmPassword) {
@@ -224,7 +255,7 @@ function UserSettings() {
     return errors
   }
 
-  const handlePasswordSubmit = (e) => {
+  const handlePasswordSubmit = async (e) => {
     e.preventDefault()
     const errors = validatePasswordForm()
 
@@ -236,27 +267,44 @@ function UserSettings() {
     setIsUpdatingPassword(true)
     setPasswordErrors({})
 
-    // Show demo message instead of fake save
-    setTimeout(() => {
-      setIsUpdatingPassword(false)
+    try {
+      await changePassword({
+        currentPassword: passwordForm.currentPassword,
+        newPassword: passwordForm.newPassword,
+      })
       setPasswordForm({
         currentPassword: '',
         newPassword: '',
         confirmPassword: '',
       })
       setToastMessage({
-        type: 'info',
-        text: 'Password change is a demo feature. Real password updates require backend API.',
+        type: 'success',
+        text: 'Password changed successfully.',
       })
-    }, 700)
+    } catch (error) {
+      const apiErrors = error?.errors || {}
+      const mapped = {}
+      if (apiErrors.currentPassword) mapped.currentPassword = apiErrors.currentPassword
+      if (apiErrors.newPassword) mapped.newPassword = apiErrors.newPassword
+      if (error?.status === 401) {
+        mapped.currentPassword = 'Current password is incorrect.'
+      }
+      setPasswordErrors(mapped)
+      setToastMessage({
+        type: 'error',
+        text: error?.message || 'Could not change your password. Please try again.',
+      })
+    } finally {
+      setIsUpdatingPassword(false)
+    }
   }
 
   // Calculate password strength
   const getPasswordStrength = (pwd) => {
     if (!pwd) return 0
     let score = 0
-    if (pwd.length >= 6) score += 1
-    if (pwd.length >= 10) score += 1
+    if (pwd.length >= 8) score += 1
+    if (pwd.length >= 12) score += 1
     if (/[A-Z]/.test(pwd) && /[0-9]/.test(pwd)) score += 1
     if (/[^A-Za-z0-9]/.test(pwd)) score += 1
     return Math.min(score, 3)
@@ -727,7 +775,7 @@ function UserSettings() {
                     <div className="toggle-item-info">
                       <span className="toggle-item-title">Email Notifications</span>
                       <span className="toggle-item-desc">
-                        Receive instant email notifications to alex.morgan@campus.edu whenever an
+                        Receive instant email notifications to {userEmail} whenever an
                         action is taken on your logged tickets.
                       </span>
                     </div>
@@ -1107,7 +1155,7 @@ function UserSettings() {
               </div>
 
               <div className="settings-card__body">
-                {/* Change Password Demo Form */}
+                {/* Change Password Form */}
                 <div
                   style={{
                     background: '#f8fafc',
@@ -1118,11 +1166,11 @@ function UserSettings() {
                 >
                   <div className="password-box-header">
                     <Lock size={16} style={{ color: 'var(--navy)' }} />
-                    <h4>Change Account Password (Demo)</h4>
+                    <h4>Change Account Password</h4>
                   </div>
                   <p className="password-box-desc">
-                    <strong>Demo security form only.</strong> Real password updates would require 
-                    a backend API endpoint with proper authentication and hashing.
+                    Your new password must be at least 8 characters and different from your
+                    current password.
                   </p>
 
                   <form onSubmit={handlePasswordSubmit} noValidate>
@@ -1180,7 +1228,7 @@ function UserSettings() {
                             onChange={(e) =>
                               setPasswordForm({ ...passwordForm, newPassword: e.target.value })
                             }
-                            placeholder="At least 6 characters"
+                            placeholder="At least 8 characters"
                           />
                           <button
                             type="button"
@@ -1289,7 +1337,7 @@ function UserSettings() {
                       Active User Session
                     </span>
                     <span className="logout-banner-desc">
-                      Currently logged in as {userName} on Windows • Chrome Browser. Sign out to end your session.
+                      Currently signed in as {userName} ({userEmail}). Sign out to end your session.
                     </span>
                   </div>
 
@@ -1309,8 +1357,8 @@ function UserSettings() {
             <div className="settings-action-bar__left">
               <CheckCircle2 size={16} style={{ color: '#10b981' }} />
               <span>
-                <strong>Demo mode:</strong> Settings changes are applied locally only. 
-                Backend API required for real persistence.
+                <strong>Saved on this device only:</strong> these preferences are stored
+                in your browser and are not synced to the server yet.
               </span>
             </div>
 
@@ -1345,12 +1393,12 @@ function UserSettings() {
                 {isSaving ? (
                   <>
                     <Loader2 size={16} className="animate-spin" />
-                    <span>Demo Saving...</span>
+                    <span>Saving...</span>
                   </>
                 ) : (
                   <>
                     <Save size={16} />
-                    <span>Demo Save (API Required)</span>
+                    <span>Save Preferences</span>
                   </>
                 )}
               </button>

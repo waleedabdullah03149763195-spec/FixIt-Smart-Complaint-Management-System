@@ -30,6 +30,20 @@ import {
   AlertCircle,
 } from 'lucide-react'
 import { getMyComplaints, normalizeComplaintForUI } from '../services/complaintService'
+import { getMyNotifications, markAllNotificationsAsRead } from '../services/notificationService'
+
+// Short relative time for the header bell (e.g. "15m ago").
+function formatRelativeTime(iso) {
+  if (!iso) return ''
+  const then = new Date(iso).getTime()
+  if (Number.isNaN(then)) return ''
+  const minutes = Math.max(0, Math.floor((Date.now() - then) / 60000))
+  if (minutes < 1) return 'Just now'
+  if (minutes < 60) return `${minutes}m ago`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours}h ago`
+  return `${Math.floor(hours / 24)}d ago`
+}
 import './MyComplaints.css'
 import { useAuth } from '../context/AuthContext'
 
@@ -65,18 +79,8 @@ function MyComplaints() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
-  const [notifications, setNotifications] = useState([
-    {
-      id: 1,
-      message: 'Technician Mike Vance estimated resolution today for CMP-1048.',
-      time: '15m ago',
-    },
-    {
-      id: 2,
-      message: 'Ticket CMP-1042 was verified and closed.',
-      time: '1d ago',
-    },
-  ])
+  const [notifications, setNotifications] = useState([])
+  const [unreadCount, setUnreadCount] = useState(0)
 
   // Complaint data states
   const [complaints, setComplaints] = useState([])
@@ -90,6 +94,33 @@ function MyComplaints() {
   const [deptFilter, setDeptFilter] = useState('All Departments')
   const [sortBy, setSortBy] = useState('date-desc') // 'date-desc', 'date-asc'
   const [currentPage, setCurrentPage] = useState(1)
+
+  // Fetch the user's real notifications for the header bell
+  useEffect(() => {
+    const fetchNotifications = async () => {
+      try {
+        const response = await getMyNotifications()
+        const list = Array.isArray(response?.notifications) ? response.notifications : []
+        setNotifications(
+          list.map((n) => ({
+            id: n._id || n.id,
+            message: n.message || n.title || '',
+            time: formatRelativeTime(n.createdAt),
+          }))
+        )
+        setUnreadCount(
+          typeof response?.unreadCount === 'number'
+            ? response.unreadCount
+            : list.filter((n) => !n.isRead).length
+        )
+      } catch {
+        setNotifications([])
+        setUnreadCount(0)
+      }
+    }
+
+    fetchNotifications()
+  }, [])
 
   // Fetch complaints on component mount
   useEffect(() => {
@@ -253,8 +284,8 @@ function MyComplaints() {
           >
             <Bell size={18} />
             <span>Notifications</span>
-            {notifications.length > 0 && (
-              <span className="sidebar-badge">{notifications.length}</span>
+            {unreadCount > 0 && (
+              <span className="sidebar-badge">{unreadCount}</span>
             )}
           </Link>
 
@@ -337,7 +368,7 @@ function MyComplaints() {
                   aria-expanded={notificationsOpen}
                 >
                   <Bell size={18} />
-                  {notifications.length > 0 && (
+                  {unreadCount > 0 && (
                     <span className="header-notification-dot" aria-hidden="true" />
                   )}
                 </button>
@@ -349,7 +380,15 @@ function MyComplaints() {
                       <button
                         type="button"
                         className="notifications-clear"
-                        onClick={() => setNotifications([])}
+                        onClick={async () => {
+                          try {
+                            await markAllNotificationsAsRead()
+                            setNotifications([])
+                            setUnreadCount(0)
+                          } catch {
+                            // Keep the list if the server call fails.
+                          }
+                        }}
                       >
                         Clear all
                       </button>

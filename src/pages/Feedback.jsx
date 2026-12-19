@@ -47,9 +47,9 @@ function normalizeFeedbackForUI(raw) {
     complaintId: raw.complaint?._id || raw.complaintId,
     complaintTitle: raw.complaint?.title || 'Resolved Complaint',
     overallRating: raw.rating || 0,
-    serviceQuality: raw.serviceQuality || raw.rating || 0,
-    responseTime: raw.responseTime || raw.rating || 0,
-    technicianBehavior: raw.technicianBehavior || raw.rating || 0,
+    serviceQuality: raw.serviceQuality,
+    responseTime: raw.responseTime,
+    technicianBehavior: raw.technicianBehavior,
     comment: raw.comments || '',
     suggestion: raw.suggestion || '',
     submittedDate,
@@ -243,10 +243,12 @@ function Feedback() {
     setErrors({})
 
     try {
-      // Submit feedback to backend
+      // Submit feedback to backend — the API requires an integer rating
+      // 1–5, but the displayed overall score is a decimal average of the
+      // three sub-ratings, so round it before sending.
       await submitFeedback({
         complaint: selectedComplaintId,
-        rating: parseFloat(overallScore),
+        rating: Math.round(parseFloat(overallScore)),
         comments: comment.trim(),
         suggestion: suggestion.trim() || undefined,
       })
@@ -258,7 +260,7 @@ function Feedback() {
         complaintTitle: selectedComplaint.title,
         department: selectedComplaint.department,
         technicianName: `${selectedComplaint.technicianName} (${selectedComplaint.technicianRole})`,
-        overallRating: parseFloat(overallScore),
+        overallRating: Math.round(parseFloat(overallScore)),
         serviceQuality,
         responseTime,
         technicianBehavior,
@@ -824,15 +826,21 @@ function Feedback() {
                             <Star size={13} fill="#f59e0b" color="#f59e0b" />
                             <span>Overall: <strong>{item.overallRating}</strong></span>
                           </div>
-                          <div className="rating-chip">
-                            <span>Quality: <strong>{item.serviceQuality}★</strong></span>
-                          </div>
-                          <div className="rating-chip">
-                            <span>Speed: <strong>{item.responseTime}★</strong></span>
-                          </div>
-                          <div className="rating-chip">
-                            <span>Technician: <strong>{item.technicianBehavior}★</strong></span>
-                          </div>
+                          {item.serviceQuality !== undefined && (
+                            <div className="rating-chip">
+                              <span>Quality: <strong>{item.serviceQuality}★</strong></span>
+                            </div>
+                          )}
+                          {item.responseTime !== undefined && (
+                            <div className="rating-chip">
+                              <span>Speed: <strong>{item.responseTime}★</strong></span>
+                            </div>
+                          )}
+                          {item.technicianBehavior !== undefined && (
+                            <div className="rating-chip">
+                              <span>Technician: <strong>{item.technicianBehavior}★</strong></span>
+                            </div>
+                          )}
                         </div>
 
                         {/* Comment */}

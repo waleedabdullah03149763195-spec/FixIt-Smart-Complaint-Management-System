@@ -93,8 +93,8 @@ Paginated responses include:
 - **Body:**
   ```json
   {
-    "fullName": "Alex Morgan",
-    "email": "alex.morgan@campus.edu",
+    "fullName": "Ali Ahmed",
+    "email": "ali@example.com",
     "password": "Password123!",
     "studentStaffId": "STU-2026-1001",
     "department": "Computer Science & Engineering",
@@ -108,8 +108,8 @@ Paginated responses include:
     "message": "User registered successfully.",
     "user": {
       "_id": "6751a0000000000000000001",
-      "fullName": "Alex Morgan",
-      "email": "alex.morgan@campus.edu",
+      "fullName": "Ali Ahmed",
+      "email": "ali@example.com",
       "role": "user",
       "studentStaffId": "STU-2026-1001",
       "department": "Computer Science & Engineering",
@@ -125,7 +125,7 @@ Paginated responses include:
 - **Body:**
   ```json
   {
-    "email": "alex.morgan@campus.edu",
+    "email": "ali@example.com",
     "password": "Password123!"
   }
   ```
@@ -137,8 +137,8 @@ Paginated responses include:
     "token": "<JWT_TOKEN>",
     "user": {
       "_id": "6751a0000000000000000001",
-      "fullName": "Alex Morgan",
-      "email": "alex.morgan@campus.edu",
+      "fullName": "Ali Ahmed",
+      "email": "ali@example.com",
       "role": "user",
       "department": "Computer Science & Engineering"
     }
@@ -150,12 +150,32 @@ Paginated responses include:
 - **Headers:** `Authorization: Bearer <JWT_TOKEN>`
 - **Response (`200`):** `{ "success": true, "user": { ...safeUser } }`
 
+### `PATCH /api/auth/me`
+- **Access:** Authenticated (`user`, `admin`, `technician`, `manager`)
+- **Headers:** `Authorization: Bearer <JWT_TOKEN>`
+- **Body (any subset):** `{ "fullName": "Ali Ahmed", "phone": "03001234567", "department": "Computer Science & IT" }` — role, email, password and IDs in the body are ignored.
+- **Validation:** `fullName` 2–100 chars, `phone` 7–15 digits when present, `department` max 120 chars; `400` when nothing updatable is sent.
+- **Response (`200`):** `{ "success": true, "user": { ...safeUser } }`
+
+### `POST /api/auth/change-password`
+- **Access:** Authenticated (`user`, `admin`, `technician`, `manager`)
+- **Headers:** `Authorization: Bearer <JWT_TOKEN>`
+- **Body:**
+  ```json
+  {
+    "currentPassword": "OldPassword123!",
+    "newPassword": "NewPassword123!"
+  }
+  ```
+- **Validation:** current password must match (`401` otherwise); new password 8–128 chars and different from the current one (`400` otherwise).
+- **Response (`200`):** `{ "success": true, "message": "Password changed successfully." }`
+
 ### `POST /api/auth/forgot-password`
 - **Access:** Public (requires `EMAIL_USER` and `EMAIL_APP_PASSWORD` configured)
 - **Body:**
   ```json
   {
-    "email": "alex.morgan@campus.edu"
+    "email": "ali@example.com"
   }
   ```
 - **Response (`200`):** Identical message whether email exists or not:
@@ -244,6 +264,12 @@ Paginated responses include:
   }
   ```
 - **Response (`200`):** `{ "success": true, "message": "Complaint updated successfully.", "complaint": { ... } }`
+
+### `PATCH /api/complaints/:id/reopen`
+- **Required Role:** `user` (only the complaint's owner)
+- **Body:** `{ "reason": "The leak started again." }` (optional)
+- **Rules:** only `resolved` or `rejected` complaints can be reopened (`400` otherwise); the complaint returns to `pending` with no technician assigned, and admins are notified.
+- **Response (`200`):** `{ "success": true, "message": "Complaint reopened successfully. It is pending review again.", "complaint": { ... } }`
 
 ### `PATCH /api/complaints/:id/assign`
 - **Required Role:** `admin`

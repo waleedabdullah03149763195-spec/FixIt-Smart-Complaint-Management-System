@@ -30,10 +30,68 @@ import {
   X,
   XCircle,
 } from 'lucide-react'
-import { getComplaintById, normalizeComplaintForUI } from '../services/complaintService'
+import { getComplaintById, normalizeComplaintForUI, reopenComplaint } from '../services/complaintService'
 import { submitFeedback } from '../services/feedbackService'
 import './ComplaintDetails.css'
 import { useAuth } from '../context/AuthContext'
+
+// Build the timeline only from fields the API returns (submitted /
+// assigned / resolved / rejected with real timestamps). Newest first.
+function buildTimeline(c) {
+  const fmt = (iso) => {
+    if (!iso) return ''
+    const d = new Date(iso)
+    if (Number.isNaN(d.getTime())) return ''
+    return d.toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+  }
+  const events = []
+  if (c.createdAt) {
+    events.push({
+      id: 'submitted',
+      title: 'Complaint Submitted',
+      description: `Submitted by ${c.createdBy?.fullName || 'student'}.`,
+      timestamp: fmt(c.createdAt),
+      author: c.createdBy?.fullName || 'Student',
+      status: 'completed',
+    })
+  }
+  if (c.technician?.name) {
+    events.push({
+      id: 'assigned',
+      title: 'Technician Assigned',
+      description: `Assigned to ${c.technician.name}.`,
+      timestamp: fmt(c.updatedAt),
+      author: c.technician.name,
+      status: c.status === 'Resolved' || c.status === 'Rejected' ? 'completed' : 'current',
+    })
+  }
+  if (c.status === 'Resolved') {
+    events.push({
+      id: 'resolved',
+      title: 'Complaint Resolved',
+      description: 'Marked resolved by the assigned technician.',
+      timestamp: fmt(c.updatedAt),
+      author: c.technician?.name || 'Technician',
+      status: 'current',
+    })
+  } else if (c.status === 'Rejected') {
+    events.push({
+      id: 'rejected',
+      title: 'Complaint Rejected',
+      description: 'Rejected by the admin.',
+      timestamp: fmt(c.updatedAt),
+      author: 'Admin',
+      status: 'current',
+    })
+  }
+  return events.reverse()
+}
 
 const PROGRESS_STEPS = [
   'Submitted',
@@ -76,6 +134,8 @@ function ComplaintDetails() {
 
   const [reopenModalOpen, setReopenModalOpen] = useState(false)
   const [reopenReason, setReopenReason] = useState('')
+  const [reopenError, setReopenError] = useState('')
+  const [isReopening, setIsReopening] = useState(false)
 
   const [toastMessage, setToastMessage] = useState(null)
 
@@ -95,6 +155,7 @@ function ComplaintDetails() {
         if (response?.complaint) {
           const normalized = normalizeComplaintForUI(response.complaint)
           if (normalized) {
+            normalized.timeline = buildTimeline(normalized)
             setComplaint(normalized)
           } else {
             setError('Invalid complaint data received from server')
@@ -246,31 +307,30 @@ function ComplaintDetails() {
     }
   }
 
-  // Reopen Complaint Demo Handler
-  const handleReopenSubmit = (e) => {
+  // Reopen Complaint — real API call (PATCH /api/complaints/:id/reopen).
+  // Only resolved/rejected complaints can be reopened; the complaint goes
+  // back to Pending with no technician assigned.
+  const handleReopenSubmit = async (e) => {
     e.preventDefault()
-    setComplaint((prev) => ({
-      ...prev,
-      status: 'Under Review',
-      currentStep: 2,
-      timeline: [
-        {
-          id: prev.timeline.length + 1,
-          title: 'Ticket Reopened by Student',
-          description:
-            reopenReason.trim() || 'Student requested re-inspection of maintenance issue.',
-          timestamp: 'Just now',
-          author: 'Alex Morgan (Student)',
-          status: 'current',
-        },
-        ...prev.timeline,
-      ],
-    }))
-
-    setReopenModalOpen(false)
-    setReopenReason('')
-    setToastMessage(`Ticket ${complaint.id} has been reopened and queued for supervisor re-inspection.`)
-    setTimeout(() => setToastMessage(null), 6000)
+    if (!complaint) return
+    setReopenError('')
+    setIsReopening(true)
+    try {
+      const result = await reopenComplaint(complaint.id, reopenReason.trim())
+      const normalized = normalizeComplaintForUI(result?.complaint)
+      if (normalized) {
+        normalized.timeline = buildTimeline(normalized)
+        setComplaint(normalized)
+      }
+      setReopenModalOpen(false)
+      setReopenReason('')
+      setToastMessage(`Ticket ${complaint.id} has been reopened and is pending review again.`)
+      setTimeout(() => setToastMessage(null), 6000)
+    } catch (err) {
+      setReopenError(err.message || 'Failed to reopen the complaint. Please try again.')
+    } finally {
+      setIsReopening(false)
+    }
   }
 
   return (
@@ -562,17 +622,15 @@ function ComplaintDetails() {
                 </button>
               )}
 
-              {/* Reopen Request Button when Resolved or Rejected - Disabled for real API integration */}
+              {/* Reopen Request Button when Resolved or Rejected */}
               {(complaint.status === 'Resolved' || complaint.status === 'Rejected') && (
                 <button
                   type="button"
                   className="btn btn-reopen"
                   onClick={() => setReopenModalOpen(true)}
-                  disabled={true}
-                  title="Reopen functionality requires backend API support"
                 >
                   <RotateCcw size={15} />
-                  <span>Reopen Request (Disabled)</span>
+                  <span>Reopen Request</span>
                 </button>
               )}
 
@@ -1087,6 +1145,11 @@ function ComplaintDetails() {
                     onChange={(e) => setReopenReason(e.target.value)}
                   />
                 </div>
+                {reopenError && (
+                  <p role="alert" style={{ color: '#dc2626', fontSize: '0.85rem', marginTop: '0.5rem' }}>
+                    {reopenError}
+                  </p>
+                )}
               </div>
 
               <div className="modal-footer">
@@ -1097,9 +1160,14 @@ function ComplaintDetails() {
                 >
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-primary" style={{ background: '#d97706' }}>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  style={{ background: '#d97706' }}
+                  disabled={isReopening}
+                >
                   <RotateCcw size={15} />
-                  <span>Confirm Reopen Request</span>
+                  <span>{isReopening ? 'Reopening…' : 'Confirm Reopen Request'}</span>
                 </button>
               </div>
             </form>

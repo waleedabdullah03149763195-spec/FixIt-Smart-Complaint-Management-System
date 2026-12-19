@@ -36,7 +36,8 @@ import {
 import './AdminSettings.css'
 import { useAuth } from '../context/AuthContext'
 
-// Default Admin System Preferences (Demo Frontend State)
+// Default system settings shown on this page until a server settings
+// API exists. Nothing here is read from or written to the server.
 const DEFAULT_ADMIN_SETTINGS = {
   // 1. General System Settings
   appName: 'FixIt – Smart Campus Maintenance',
@@ -97,8 +98,9 @@ function AdminSettings() {
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false)
   const [activeSection, setActiveSection] = useState('all') // 'all' | 'general' | 'complaints' | 'notifications' | 'users' | 'appearance'
 
-  // Saved vs Working Settings state
-  const [savedSettings, setSavedSettings] = useState(DEFAULT_ADMIN_SETTINGS)
+  // Working settings state. There is no server endpoint for system
+  // settings yet, so these values are only an editable preview — the
+  // Save button stays disabled until the backend exists.
   const [settings, setSettings] = useState(DEFAULT_ADMIN_SETTINGS)
   const [newCategoryInput, setNewCategoryInput] = useState('')
   const [errors, setErrors] = useState({})
@@ -110,8 +112,8 @@ function AdminSettings() {
   }
 
   const hasUnsavedChanges = useMemo(
-    () => JSON.stringify(settings) !== JSON.stringify(savedSettings),
-    [settings, savedSettings]
+    () => JSON.stringify(settings) !== JSON.stringify(DEFAULT_ADMIN_SETTINGS),
+    [settings]
   )
 
   const isDefaultState = useMemo(
@@ -177,68 +179,15 @@ function AdminSettings() {
     }))
   }
 
-  // Validation
-  const validateSettings = () => {
-    const nextErrors = {}
-
-    if (!settings.appName.trim()) {
-      nextErrors.appName = 'Application name is required.'
-    } else if (settings.appName.trim().length < 3) {
-      nextErrors.appName = 'Application name must be at least 3 characters.'
-    }
-
-    if (!settings.supportEmail.trim()) {
-      nextErrors.supportEmail = 'Support email address is required.'
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(settings.supportEmail.trim())) {
-      nextErrors.supportEmail = 'Enter a valid support email address.'
-    }
-
-    if (!settings.systemDescription.trim()) {
-      nextErrors.systemDescription = 'System description cannot be empty.'
-    } else if (settings.systemDescription.trim().length < 15) {
-      nextErrors.systemDescription = 'System description must be at least 15 characters.'
-    }
-
-    if (settings.priorityLevels.length === 0) {
-      nextErrors.priorityLevels = 'Select at least one active complaint priority level.'
-    }
-
-    if (settings.complaintCategories.length === 0) {
-      nextErrors.complaintCategories = 'Keep at least one complaint category configured.'
-    }
-
-    return nextErrors
-  }
-
-  // Save handler (demo React state only)
+  // There is no backend for system settings, so there is nothing real
+  // to save. The Save button is disabled; this handler only guards
+  // against Enter-key submits and says so.
   const handleSave = (event) => {
     event.preventDefault()
-    const nextErrors = validateSettings()
-
-    if (Object.keys(nextErrors).length > 0) {
-      setErrors(nextErrors)
-      setActiveSection('all')
-      showToast(
-        'error',
-        'Please fix the highlighted configuration errors before saving.'
-      )
-      return
-    }
-
-    setErrors({})
-    setSavedSettings(settings)
     showToast(
-      'success',
-      'Demo admin preferences saved in frontend state. No backend or real security settings were modified.'
+      'info',
+      'System settings are not yet connected to the server — changes here are not saved.'
     )
-  }
-
-  // Cancel handler (revert to last saved snapshot)
-  const handleCancel = () => {
-    setSettings(savedSettings)
-    setErrors({})
-    setNewCategoryInput('')
-    showToast('info', 'Unsaved edits discarded. Reverted to last saved demo settings.')
   }
 
   // Reset handler (restore system defaults)
@@ -246,7 +195,7 @@ function AdminSettings() {
     setSettings(DEFAULT_ADMIN_SETTINGS)
     setErrors({})
     setNewCategoryInput('')
-    showToast('info', 'Form restored to default FixIt demo configuration. Click Save to apply.')
+    showToast('info', 'Form restored to default values. These are not saved to the server.')
   }
 
   const showSection = (sectionKey) =>
@@ -406,7 +355,6 @@ function AdminSettings() {
             <div className="admin-greeting">
               <h1>
                 <span>System Settings</span>
-                <span className="admin-portal-badge">Demo Config</span>
               </h1>
               <p>
                 Configure portal display preferences, complaint defaults, notifications, and UI theme.
@@ -415,17 +363,6 @@ function AdminSettings() {
           </div>
 
           <div className="admin-header-controls">
-            <button
-              type="button"
-              className="header-icon-btn"
-              onClick={() =>
-                showToast('info', 'All admin settings run purely in frontend demo state.')
-              }
-              aria-label="Notifications"
-            >
-              <Bell size={18} />
-            </button>
-
             {/* Profile Dropdown */}
             <div className="profile-menu-container">
               <button
@@ -438,9 +375,9 @@ function AdminSettings() {
                   className="profile-avatar-thumb"
                   style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
                 >
-                  EV
+                  {userInitials}
                 </div>
-                <span className="profile-menu-name">Admin Eleanor</span>
+                <span className="profile-menu-name">{displayName}</span>
                 <ChevronDown size={14} color="#64748b" />
               </button>
 
@@ -448,7 +385,7 @@ function AdminSettings() {
                 <div className="profile-dropdown">
                   <div className="profile-dropdown__header">
                     <p className="profile-dropdown__name">{displayName}</p>
-                    <p className="profile-dropdown__email">{savedSettings.supportEmail}</p>
+                    <p className="profile-dropdown__email">{user?.email || ''}</p>
                   </div>
                   <Link
                     to="/admin/dashboard"
@@ -482,13 +419,13 @@ function AdminSettings() {
 
         {/* Settings Form Workspace */}
         <main className="admin-settings-content">
-          {/* Demo Mode Transparency Banner */}
+          {/* Not Connected Banner */}
           <div className="admin-settings-demo-banner">
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
               <Info size={17} />
               <span>
-                <strong>Frontend Demo Mode:</strong> Changes made here update local React state
-                only. No backend server, email gateway, or production security configuration is modified.
+                <strong>System settings are not yet connected to the server — changes here are not saved.</strong>{' '}
+                The values below are the built-in defaults shown for reference until a settings API exists.
               </span>
             </div>
           </div>
@@ -672,7 +609,7 @@ function AdminSettings() {
                         <span className="admin-settings-error-text">{errors.supportEmail}</span>
                       ) : (
                         <span className="admin-settings-hint">
-                          Displayed to students on Contact & Help pages (demo display only).
+                          Displayed to students on Contact & Help pages.
                         </span>
                       )}
                     </div>
@@ -858,7 +795,7 @@ function AdminSettings() {
                       <span>3. Notification Preferences</span>
                     </h2>
                     <p className="admin-settings-card__desc">
-                      Control frontend demo alert triggers for ticket dispatches, completions, and feedback.
+                      Control alert triggers for ticket dispatches, completions, and feedback.
                     </p>
                   </div>
                 </div>
@@ -867,12 +804,12 @@ function AdminSettings() {
                   <div className="toggle-items-list">
                     <div className="toggle-item">
                       <div className="toggle-item-info">
-                        <span className="toggle-item-title">Demo Email Digest Alerts</span>
+                        <span className="toggle-item-title">Email Digest Alerts</span>
                         <span className="toggle-item-desc">
-                          Simulate automated summary notifications for admin supervisors (no real emails sent).
+                          Automated summary notifications for admin supervisors.
                         </span>
                       </div>
-                      <label className="switch-control" aria-label="Demo Email Digest Alerts">
+                      <label className="switch-control" aria-label="Email Digest Alerts">
                         <input
                           type="checkbox"
                           checked={settings.emailAlertsEnabled}
@@ -914,7 +851,7 @@ function AdminSettings() {
                           Complaint Assignment Notification Preference
                         </span>
                         <span className="toggle-item-desc">
-                          Trigger demo dispatch alerts whenever a technician is assigned or reassigned.
+                          Trigger dispatch alerts whenever a technician is assigned or reassigned.
                         </span>
                       </div>
                       <label
@@ -996,7 +933,7 @@ function AdminSettings() {
                       <span>4. User Management Preferences</span>
                     </h2>
                     <p className="admin-settings-card__desc">
-                      Frontend demo controls for public student sign-ups and account activation workflow.
+                      Controls for public student sign-ups and account activation workflow.
                     </p>
                   </div>
                 </div>
@@ -1008,7 +945,7 @@ function AdminSettings() {
                         Public Registration Availability
                       </span>
                       <span className="toggle-item-desc">
-                        Enable or pause self-service student account registration on the /register demo page.
+                        Enable or pause self-service student account registration on the /register page.
                       </span>
                     </div>
                     <label
@@ -1050,7 +987,7 @@ function AdminSettings() {
                         </option>
                       </select>
                       <span className="admin-settings-hint">
-                        Demo workflow setting — does not enforce backend access control.
+                        This setting is not connected to the server yet.
                       </span>
                     </div>
                   </div>
@@ -1173,34 +1110,24 @@ function AdminSettings() {
             )}
 
             {/* ==============================================================
-                Sticky Action Footer (Save / Reset / Cancel)
+                Sticky Action Footer (Save disabled — no server endpoint)
                 ============================================================== */}
             <div className="admin-settings-action-bar">
               <div>
                 {hasUnsavedChanges ? (
                   <span className="dirty-indicator">
                     <AlertCircle size={14} />
-                    Unsaved changes in demo form
+                    Edits are not saved — system settings are not connected to the server yet
                   </span>
                 ) : (
                   <span className="synced-indicator">
                     <CheckCircle2 size={15} />
-                    All demo preferences up to date
+                    Showing built-in default values
                   </span>
                 )}
               </div>
 
               <div className="admin-settings-action-btns">
-                <button
-                  type="button"
-                  className="btn-admin-secondary"
-                  onClick={handleCancel}
-                  disabled={!hasUnsavedChanges}
-                >
-                  <X size={15} />
-                  <span>Cancel</span>
-                </button>
-
                 <button
                   type="button"
                   className="btn-admin-secondary"
@@ -1211,7 +1138,12 @@ function AdminSettings() {
                   <span>Reset</span>
                 </button>
 
-                <button type="submit" className="btn-admin-primary">
+                <button
+                  type="submit"
+                  className="btn-admin-primary"
+                  disabled
+                  title="System settings are not yet connected to the server — saving is unavailable."
+                >
                   <Save size={15} />
                   <span>Save Changes</span>
                 </button>

@@ -6,18 +6,7 @@ import {
   logoutUser,
   registerUser,
 } from '../services/authService'
-
-export const ROLE_DASHBOARD_MAP = {
-  user: '/user/dashboard',
-  admin: '/admin/dashboard',
-  technician: '/technician/dashboard',
-  manager: '/manager/department-performance',
-}
-
-export function getDashboardPathForRole(role) {
-  const normalized = typeof role === 'string' ? role.trim().toLowerCase() : ''
-  return ROLE_DASHBOARD_MAP[normalized] || '/login'
-}
+import { getDashboardPathForRole } from '../utils/roleDashboard'
 
 const AuthContext = createContext(null)
 
@@ -91,6 +80,17 @@ export function AuthProvider({ children }) {
     setUser(null)
   }, [])
 
+  // Re-fetch the current user (e.g. after a profile update) so every
+  // page using useAuth() sees the new name immediately.
+  const refreshUser = useCallback(async () => {
+    try {
+      const data = await getCurrentUser()
+      setUser(data?.user || null)
+    } catch {
+      // Keep the current user on a transient failure.
+    }
+  }, [])
+
   const value = {
     user,
     isAuthenticated: Boolean(user && getAuthToken()),
@@ -98,11 +98,13 @@ export function AuthProvider({ children }) {
     login,
     register,
     logout,
+    refreshUser,
   }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- provider + hook together is the standard context pattern; shared helpers live in utils/roleDashboard.js.
 export function useAuth() {
   const context = useContext(AuthContext)
   if (!context) {

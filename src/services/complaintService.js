@@ -36,6 +36,13 @@ export async function updateComplaint(complaintId, updates) {
   })
 }
 
+export async function reopenComplaint(complaintId, reason) {
+  return apiRequest(`/complaints/${encodeURIComponent(complaintId)}/reopen`, {
+    method: 'PATCH',
+    body: { reason },
+  })
+}
+
 export async function deleteComplaint(complaintId) {
   return apiRequest(`/complaints/${encodeURIComponent(complaintId)}`, {
     method: 'DELETE',

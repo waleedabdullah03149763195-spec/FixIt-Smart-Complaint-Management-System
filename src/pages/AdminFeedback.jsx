@@ -7,7 +7,6 @@ import {
   BarChart3,
   Bell,
   Building2,
-  Check,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -16,17 +15,14 @@ import {
   FileText,
   HardHat,
   LayoutDashboard,
-  Loader2,
   LogOut,
   Menu,
   MessageSquare,
   RotateCcw,
-  Save,
   Search,
   Settings,
   ShieldCheck,
   Star,
-  StickyNote,
   ThumbsUp,
   Users,
   X,
@@ -59,15 +55,10 @@ function normalizeAdminFeedbackForUI(raw) {
     department: raw.complaint?.category || raw.complaint?.department || 'Campus Facilities',
     technician: raw.technicianName || (raw.complaint?.assignedTechnician?.fullName || 'Technician'),
     rating: raw.rating || 0,
-    serviceQuality: raw.serviceQuality || raw.rating || 0,
-    responseTime: raw.responseTime || raw.rating || 0,
-    technicianBehavior: raw.technicianBehavior || raw.rating || 0,
     comment: raw.comments || '',
     suggestion: raw.suggestion || '',
     submittedDate,
     displayDate,
-    reviewed: raw.adminNote && raw.adminNote.trim().length > 0 ? true : false,
-    adminNote: raw.adminNote || '',
   }
 }
 
@@ -113,7 +104,6 @@ function AdminFeedback() {
 
   // View / Admin Notes Modal state
   const [selectedFeedback, setSelectedFeedback] = useState(null)
-  const [draftAdminNote, setDraftAdminNote] = useState('')
 
   // Fetch feedback data
   useEffect(() => {
@@ -160,10 +150,6 @@ function AdminFeedback() {
     const positivePct =
       totalReviews > 0 ? Math.round((positiveCount / totalReviews) * 100) : 0
     const lowRatingCount = feedbackList.filter((item) => item.rating <= 2).length
-    const unreviewedLowCount = feedbackList.filter(
-      (item) => item.rating <= 2 && !item.reviewed
-    ).length
-    const pendingReviewCount = feedbackList.filter((item) => !item.reviewed).length
 
     return {
       totalReviews,
@@ -171,8 +157,6 @@ function AdminFeedback() {
       positiveCount,
       positivePct,
       lowRatingCount,
-      unreviewedLowCount,
-      pendingReviewCount,
     }
   }, [feedbackList])
 
@@ -264,55 +248,6 @@ function AdminFeedback() {
   // Open full feedback modal
   const handleOpenModal = (item) => {
     setSelectedFeedback(item)
-    setDraftAdminNote(item.adminNote || '')
-  }
-
-  // Toggle Reviewed Status
-  const handleToggleReviewed = (item) => {
-    const nextStatus = !item.reviewed
-    setFeedbackList((prev) =>
-      prev.map((fb) => (fb.id === item.id ? { ...fb, reviewed: nextStatus } : fb))
-    )
-    if (selectedFeedback && selectedFeedback.id === item.id) {
-      setSelectedFeedback((prev) => ({ ...prev, reviewed: nextStatus }))
-    }
-    showToast(
-      'success',
-      nextStatus
-        ? `Feedback for ${item.complaintId} marked as reviewed.`
-        : `Feedback for ${item.complaintId} moved back to Pending Review.`
-    )
-  }
-
-  // Save internal admin note (and optionally mark reviewed)
-  const handleSaveAdminNote = (markAsReviewed = false) => {
-    if (!selectedFeedback) return
-    const trimmedNote = draftAdminNote.trim()
-
-    setFeedbackList((prev) =>
-      prev.map((fb) =>
-        fb.id === selectedFeedback.id
-          ? {
-              ...fb,
-              adminNote: trimmedNote,
-              reviewed: markAsReviewed ? true : fb.reviewed,
-            }
-          : fb
-      )
-    )
-
-    setSelectedFeedback((prev) => ({
-      ...prev,
-      adminNote: trimmedNote,
-      reviewed: markAsReviewed ? true : prev.reviewed,
-    }))
-
-    showToast(
-      'success',
-      markAsReviewed
-        ? `Internal note saved & ${selectedFeedback.complaintId} marked as reviewed.`
-        : `Internal admin note saved for ${selectedFeedback.complaintId}.`
-    )
   }
 
   const renderStars = (rating) => {
@@ -491,12 +426,9 @@ function AdminFeedback() {
             <div className="admin-greeting">
               <h1>
                 <span>Manage User Feedback</span>
-                <span className="admin-portal-badge">
-                  {stats.pendingReviewCount} Pending Review
-                </span>
               </h1>
               <p>
-                Audit user service ratings, investigate low-rating alerts, and log supervisor notes.
+                Audit user service ratings and investigate low-rating alerts.
               </p>
             </div>
           </div>
@@ -508,7 +440,7 @@ function AdminFeedback() {
               onClick={() =>
                 showToast(
                   'info',
-                  `${stats.unreviewedLowCount} unreviewed low-rating feedback item(s) need attention.`
+                  `${stats.lowRatingCount} low-rating feedback item(s) need attention.`
                 )
               }
               aria-label="Notifications"
@@ -572,6 +504,12 @@ function AdminFeedback() {
 
         {/* Main Content */}
         <main className="feedback-admin-content">
+          {isLoading && (
+            <p role="status" aria-live="polite">Loading feedback…</p>
+          )}
+          {error && (
+            <p role="alert" className="admin-error-banner">{error}</p>
+          )}
           {/* Toast Notification */}
           {toastMessage && (
             <div
@@ -632,10 +570,6 @@ function AdminFeedback() {
                   <MessageSquare size={21} />
                 </div>
               </div>
-              <div className="feedback-stat-footer">
-                <strong style={{ color: 'var(--navy)' }}>{stats.pendingReviewCount}</strong>
-                <span>awaiting supervisor review</span>
-              </div>
             </div>
 
             {/* Positive Feedback */}
@@ -674,7 +608,7 @@ function AdminFeedback() {
                 </div>
               </div>
               <div className="feedback-stat-footer">
-                <strong style={{ color: '#dc2626' }}>{stats.unreviewedLowCount} unreviewed</strong>
+                <strong style={{ color: '#dc2626' }}>{stats.lowRatingCount}</strong>
                 <span>rated 1★–2★ (highlighted below)</span>
               </div>
             </div>
@@ -815,7 +749,6 @@ function AdminFeedback() {
                         <th>Rating</th>
                         <th>Comment</th>
                         <th>Submitted</th>
-                        <th>Review Status</th>
                         <th>Actions</th>
                       </tr>
                     </thead>
@@ -857,35 +790,10 @@ function AdminFeedback() {
                               <p className="feedback-comment-excerpt" title={item.comment}>
                                 {item.comment}
                               </p>
-                              {item.adminNote && (
-                                <span className="feedback-note-indicator">
-                                  <StickyNote size={11} />
-                                  Admin note added
-                                </span>
-                              )}
                             </td>
 
                             <td style={{ whiteSpace: 'nowrap', fontSize: '0.82rem' }}>
                               {item.displayDate}
-                            </td>
-
-                            <td>
-                              <span
-                                className={`review-status-badge ${
-                                  item.reviewed
-                                    ? 'review-status-badge--reviewed'
-                                    : 'review-status-badge--pending'
-                                }`}
-                              >
-                                {item.reviewed ? (
-                                  <>
-                                    <CheckCircle2 size={12} />
-                                    Reviewed
-                                  </>
-                                ) : (
-                                  'Pending Review'
-                                )}
-                              </span>
                             </td>
 
                             <td>
@@ -900,17 +808,6 @@ function AdminFeedback() {
                                   <span>View</span>
                                 </button>
 
-                                {!item.reviewed && (
-                                  <button
-                                    type="button"
-                                    className="btn-feedback-action btn-feedback-action--mark"
-                                    onClick={() => handleToggleReviewed(item)}
-                                    title="Mark feedback as reviewed"
-                                  >
-                                    <Check size={14} />
-                                    <span>Mark Reviewed</span>
-                                  </button>
-                                )}
                               </div>
                             </td>
                           </tr>
@@ -971,11 +868,6 @@ function AdminFeedback() {
                           <span>
                             Date: <strong>{item.displayDate}</strong>
                           </span>
-                          {item.adminNote && (
-                            <span style={{ color: '#1d4ed8', fontWeight: 600 }}>
-                              Has Admin Note
-                            </span>
-                          )}
                         </div>
 
                         <div className="feedback-mobile-footer">
@@ -988,16 +880,6 @@ function AdminFeedback() {
                             <span>View Details</span>
                           </button>
 
-                          {!item.reviewed && (
-                            <button
-                              type="button"
-                              className="btn-feedback-action btn-feedback-action--mark"
-                              onClick={() => handleToggleReviewed(item)}
-                            >
-                              <Check size={14} />
-                              <span>Mark Reviewed</span>
-                            </button>
-                          )}
                         </div>
                       </div>
                     )
@@ -1145,27 +1027,13 @@ function AdminFeedback() {
                 </div>
               </div>
 
-              {/* Sub-Ratings Breakdown */}
+              {/* Overall rating — the API stores one integer rating per feedback */}
               <div className="feedback-subratings-grid">
                 <div className="subrating-pill-box">
-                  <label>Service Quality</label>
+                  <label>Overall Rating</label>
                   <strong>
                     <Star size={14} fill="#f59e0b" color="#f59e0b" />
-                    {selectedFeedback.serviceQuality} / 5
-                  </strong>
-                </div>
-                <div className="subrating-pill-box">
-                  <label>Response Time</label>
-                  <strong>
-                    <Star size={14} fill="#f59e0b" color="#f59e0b" />
-                    {selectedFeedback.responseTime} / 5
-                  </strong>
-                </div>
-                <div className="subrating-pill-box">
-                  <label>Tech Behavior</label>
-                  <strong>
-                    <Star size={14} fill="#f59e0b" color="#f59e0b" />
-                    {selectedFeedback.technicianBehavior} / 5
+                    {selectedFeedback.rating} / 5
                   </strong>
                 </div>
               </div>
@@ -1200,50 +1068,31 @@ function AdminFeedback() {
                 )}
               </div>
 
-              {/* Internal Admin Notes */}
-              <div className="admin-notes-form-box">
-                <label htmlFor="internalAdminNote">Internal Supervisor Notes (Admin Only)</label>
-                <textarea
-                  id="internalAdminNote"
-                  className="admin-notes-textarea"
-                  placeholder="Add internal follow-up notes, escalation details, or technician coaching remarks..."
-                  value={draftAdminNote}
-                  onChange={(e) => setDraftAdminNote(e.target.value)}
-                />
-              </div>
+              {/* Review status and internal notes are coming soon — no
+                  backend endpoint stores them yet. */}
+              <p
+                style={{
+                  fontSize: '0.84rem',
+                  color: 'var(--muted)',
+                  background: '#f8fafc',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '8px',
+                  padding: '0.6rem 0.75rem',
+                }}
+              >
+                Review status and internal notes are coming soon — they are
+                not saved to the server yet.
+              </p>
             </div>
 
-            <div className="modal-footer" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+            <div className="modal-footer" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
               <button
                 type="button"
-                className="btn-feedback-action"
-                onClick={() => handleToggleReviewed(selectedFeedback)}
+                className="btn-report-outline"
+                onClick={() => setSelectedFeedback(null)}
               >
-                <CheckCircle2 size={15} />
-                <span>
-                  {selectedFeedback.reviewed ? 'Reopen as Unreviewed' : 'Mark as Reviewed'}
-                </span>
+                Close
               </button>
-
-              <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="btn-report-outline"
-                  onClick={() => setSelectedFeedback(null)}
-                >
-                  Close
-                </button>
-                <button
-                  type="button"
-                  className="btn-report-primary"
-                  onClick={() => handleSaveAdminNote(!selectedFeedback.reviewed)}
-                >
-                  <Save size={15} />
-                  <span>
-                    {selectedFeedback.reviewed ? 'Save Note' : 'Save Note & Mark Reviewed'}
-                  </span>
-                </button>
-              </div>
             </div>
           </div>
         </div>

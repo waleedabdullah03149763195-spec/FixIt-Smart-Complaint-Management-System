@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom'
 import {
   AlertTriangle,
   AlertCircle,
-  Award,
   Bell,
   Building2,
   Calendar,
@@ -15,7 +14,6 @@ import {
   Clock,
   ExternalLink,
   Eye,
-  FileText,
   History,
   LayoutDashboard,
   LogOut,
@@ -23,8 +21,6 @@ import {
   Menu,
   RotateCcw,
   Search,
-  Star,
-  StickyNote,
   Wrench,
   X,
   Loader2,
@@ -34,139 +30,55 @@ import './CompletedTasks.css'
 import { useAuth } from '../context/AuthContext'
 
 // ============================================================================
-// Mock Completed Maintenance Tasks Data (Frontend State Only)
+// Real completed-task helpers
+//
+// GET /api/tasks/my returns the technician's assigned complaints; the ones
+// with status 'resolved' are the completed tasks. The API provides no
+// turnaround hours, user ratings, resolution notes, or technician remarks,
+// so this page only renders the fields the API actually returns.
+// updated_at is refreshed on every UPDATE, so for a resolved task it is the
+// time the task was last changed (i.e. resolved).
 // ============================================================================
 
-const INITIAL_COMPLETED_TASKS = [
-  {
-    id: 'CMP-1039',
-    title: 'Flickering LED Tubes in Central Study Hall',
-    department: 'Electrical',
-    location: 'Central Library, 1st Floor Study Wing',
-    completionDate: '2026-11-28',
-    displayCompletionDate: 'Nov 28, 2026',
-    priority: 'Low',
-    turnaroundHours: 2.3,
-    rating: 5,
-    hasFullRoute: true,
-    resolutionSummary:
-      'Replaced three aging T8 LED drivers and secured overhead aluminum troffer clips.',
-    resolutionNotes:
-      'Isolated Bay C lighting branch circuit, swapped out 3 defective 18W drivers, and inspected terminal wiring blocks for loose crimps.',
-    technicianRemarks:
-      'Verified steady flicker-free illumination for 20 minutes without disturbing students studying for exams.',
-  },
-  {
-    id: 'CMP-1032',
-    title: 'Power Socket Sparking in Organic Chemistry Lab',
-    department: 'Electrical',
-    location: 'Chemistry Block, Organic Lab 202',
-    completionDate: '2026-11-26',
-    displayCompletionDate: 'Nov 26, 2026',
-    priority: 'High',
-    turnaroundHours: 1.5,
-    rating: 5,
-    hasFullRoute: true,
-    resolutionSummary:
-      'Replaced scorched terminal block and installed hospital-grade 20A GFCI duplex outlet.',
-    resolutionNotes:
-      'Isolated sub-breaker #9, trimmed heat-damaged wire ends back to clean copper, mounted 20A GFCI outlet, and tested trip threshold at 5mA.',
-    technicianRemarks:
-      'Advised lab TA not to daisy-chain high-wattage heating mantles onto a single duplex receptacle.',
-  },
-  {
-    id: 'CMP-1025',
-    title: 'Backup Generator Transfer Switch Routine Test',
-    department: 'Electrical',
-    location: 'Utility Plant Annex, Generator Bay 1',
-    completionDate: '2026-11-22',
-    displayCompletionDate: 'Nov 22, 2026',
-    priority: 'Medium',
-    turnaroundHours: 1.2,
-    rating: 5,
-    hasFullRoute: true,
-    resolutionSummary:
-      'Completed scheduled monthly automatic transfer switch load verification test.',
-    resolutionNotes:
-      'Simulated grid loss on primary feeder; ATS transferred load to generator bus in 4.2 seconds with stable 480V phase balance.',
-    technicianRemarks:
-      'Battery bank float voltage (27.4V) and diesel coolant levels verified within specification.',
-  },
-  {
-    id: 'CMP-1018',
-    title: 'HVAC Air Handler Belt Replacement in Lecture Hall A',
-    department: 'HVAC & Cooling',
-    location: 'Main Academic Block, Mechanical Mezzanine',
-    completionDate: '2026-11-18',
-    displayCompletionDate: 'Nov 18, 2026',
-    priority: 'High',
-    turnaroundHours: 3.1,
-    rating: 4,
-    hasFullRoute: false,
-    resolutionSummary:
-      'Replaced frayed A-44 blower drive belt and realigned motor pulley tension.',
-    resolutionNotes:
-      'Locked out air handling unit AHU-2, removed worn V-belt showing sidewall cracking, installed matched twin-belt set, and laser-aligned sheaves.',
-    technicianRemarks:
-      'Audible squealing eliminated; airflow velocity at auditorium diffusers restored to nominal CFM.',
-  },
-  {
-    id: 'CMP-1014',
-    title: 'Projector Motorized Screen Power Relay Jammed',
-    department: 'IT Support',
-    location: 'Engineering Auditorium, Ceiling Recess',
-    completionDate: '2026-11-14',
-    displayCompletionDate: 'Nov 14, 2026',
-    priority: 'Medium',
-    turnaroundHours: 2.0,
-    rating: 5,
-    hasFullRoute: false,
-    resolutionSummary:
-      'Replaced stuck 24V wall-switch relay module and recalibrated lower screen stop limit.',
-    resolutionNotes:
-      'Used mobile scaffold to access ceiling junction box; swapped corroded relay contact board and adjusted down-limit micro-switch.',
-    technicianRemarks:
-      'Tested 5 full raise/lower cycles with AV support staff present.',
-  },
-  {
-    id: 'CMP-1007',
-    title: 'Parking Lot South Light Pole Photocell Failure',
-    department: 'Electrical',
-    location: 'South Campus Student Parking Zone B',
-    completionDate: '2026-10-29',
-    displayCompletionDate: 'Oct 29, 2026',
-    priority: 'Medium',
-    turnaroundHours: 2.8,
-    rating: 4,
-    hasFullRoute: false,
-    resolutionSummary:
-      'Installed new dusk-to-dawn twist-lock photocell sensor on lighting mast #7.',
-    resolutionNotes:
-      'Bucket-truck access to pole top housing; replaced moisture-damaged photocontrol relay and checked mast fuse holder.',
-    technicianRemarks:
-      'Verified automatic fixture ignition by covering photocell sensor; all 4 flood lamps operational.',
-  },
-  {
-    id: 'CMP-1003',
-    title: 'Chiller Pump Vibration & Relay Reset in Hostel B',
-    department: 'HVAC & Cooling',
-    location: 'Hostel Block B, Basement Chiller Room',
-    completionDate: '2026-10-19',
-    displayCompletionDate: 'Oct 19, 2026',
-    priority: 'Urgent',
-    turnaroundHours: 4.5,
-    rating: 5,
-    hasFullRoute: false,
-    resolutionSummary:
-      'Replaced worn flexible pump coupling insert and reset thermal overload contactor.',
-    resolutionNotes:
-      'Shutdown chilled-water loop circulation pump P-2, replaced deteriorated elastomer spider coupling, and tightened anchor bolts.',
-    technicianRemarks:
-      'Vibration amplitude dropped by 75%; advised periodic bearing lubrication next quarter.',
-  },
-]
+const capitalize = (value) =>
+  typeof value === 'string' && value.length > 0
+    ? value.charAt(0).toUpperCase() + value.slice(1)
+    : ''
 
-const DEPARTMENT_OPTIONS = ['All', 'Electrical', 'HVAC & Cooling', 'IT Support']
+const formatDisplayDate = (iso) => {
+  if (!iso) return 'Date not recorded'
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return 'Date not recorded'
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
+}
+
+const toDateKey = (iso) => {
+  if (!iso) return ''
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toISOString().split('T')[0]
+}
+
+const daysAgoKey = (days) => {
+  const date = new Date()
+  date.setDate(date.getDate() - days)
+  return date.toISOString().split('T')[0]
+}
+
+const normalizeCompletedTask = (apiTask) => ({
+  id: apiTask._id || apiTask.id || '',
+  title: apiTask.title || 'Untitled Task',
+  department: apiTask.category || 'General',
+  location: apiTask.location || 'Unknown location',
+  description: apiTask.description || 'No description provided.',
+  priority: capitalize(apiTask.priority) || 'Medium',
+  completionDate: toDateKey(apiTask.updatedAt),
+  displayCompletionDate: formatDisplayDate(apiTask.updatedAt),
+})
 
 function CompletedTasks() {
   const { user } = useAuth()
@@ -186,6 +98,8 @@ function CompletedTasks() {
   const [toastMessage, setToastMessage] = useState(null)
 
   const [completedTasks, setCompletedTasks] = useState([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [departmentFilter, setDepartmentFilter] = useState('All')
   const [dateFilter, setDateFilter] = useState('All')
@@ -197,24 +111,71 @@ function CompletedTasks() {
     setTimeout(() => setToastMessage(null), 3500)
   }
 
-  // Completion Statistics
+  // Fetch the technician's real tasks and keep only the resolved ones.
+  useEffect(() => {
+    let cancelled = false
+
+    const fetchCompletedTasks = async () => {
+      setIsLoading(true)
+      setError('')
+      try {
+        const result = await getMyTasks()
+        const tasksList = Array.isArray(result?.tasks) ? result.tasks : []
+        if (!cancelled) {
+          setCompletedTasks(
+            tasksList
+              .filter((t) => typeof t?.status === 'string' && t.status.toLowerCase() === 'resolved')
+              .map(normalizeCompletedTask)
+          )
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err?.message || 'Failed to load completed tasks.')
+          setCompletedTasks([])
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false)
+      }
+    }
+
+    fetchCompletedTasks()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // Department options derived from the real categories in the data.
+  const departmentOptions = useMemo(() => {
+    const departments = [...new Set(completedTasks.map((t) => t.department))].sort()
+    return ['All', ...departments]
+  }, [completedTasks])
+
+  // Completion Statistics (only what the API provides)
   const stats = useMemo(() => {
     const totalCompleted = completedTasks.length
+    const currentMonthKey = new Date().toISOString().slice(0, 7)
     const thisMonthCount = completedTasks.filter((t) =>
-      t.completionDate.startsWith('2026-11')
+      t.completionDate.startsWith(currentMonthKey)
     ).length
-    const avgHours =
-      totalCompleted > 0
-        ? (
-            completedTasks.reduce((sum, t) => sum + t.turnaroundHours, 0) / totalCompleted
-          ).toFixed(1)
-        : '0.0'
-    const avgRating =
-      totalCompleted > 0
-        ? (completedTasks.reduce((sum, t) => sum + t.rating, 0) / totalCompleted).toFixed(1)
-        : '0.0'
+    const thisWeekCount = completedTasks.filter(
+      (t) => t.completionDate && t.completionDate >= daysAgoKey(7)
+    ).length
+    const last30DaysCount = completedTasks.filter(
+      (t) => t.completionDate && t.completionDate >= daysAgoKey(30)
+    ).length
+    const currentMonthLabel = new Date().toLocaleDateString('en-US', {
+      month: 'long',
+      year: 'numeric',
+    })
 
-    return { totalCompleted, thisMonthCount, avgHours, avgRating }
+    return {
+      totalCompleted,
+      thisMonthCount,
+      thisWeekCount,
+      last30DaysCount,
+      currentMonthKey,
+      currentMonthLabel,
+    }
   }, [completedTasks])
 
   // Filtered & Sorted Records
@@ -234,13 +195,11 @@ function CompletedTasks() {
 
         let matchesDate = true
         if (dateFilter === '7d') {
-          matchesDate = task.completionDate >= '2026-11-22'
+          matchesDate = task.completionDate !== '' && task.completionDate >= daysAgoKey(7)
         } else if (dateFilter === '30d') {
-          matchesDate = task.completionDate >= '2026-10-29'
-        } else if (dateFilter === 'nov') {
-          matchesDate = task.completionDate.startsWith('2026-11')
-        } else if (dateFilter === 'oct') {
-          matchesDate = task.completionDate.startsWith('2026-10')
+          matchesDate = task.completionDate !== '' && task.completionDate >= daysAgoKey(30)
+        } else if (dateFilter === 'month') {
+          matchesDate = task.completionDate.startsWith(stats.currentMonthKey)
         }
 
         return matchesQuery && matchesDept && matchesDate
@@ -251,7 +210,7 @@ function CompletedTasks() {
         }
         return b.completionDate.localeCompare(a.completionDate)
       })
-  }, [completedTasks, searchQuery, departmentFilter, dateFilter, sortOrder])
+  }, [completedTasks, searchQuery, departmentFilter, dateFilter, sortOrder, stats.currentMonthKey])
 
   const hasActiveFilters =
     searchQuery.trim() !== '' ||
@@ -336,15 +295,6 @@ function CompletedTasks() {
           </Link>
 
           <Link
-            to="/technician/tasks/CMP-1039"
-            className="sidebar-nav__item"
-            onClick={() => setSidebarOpen(false)}
-          >
-            <FileText size={18} />
-            <span>Task Details</span>
-          </Link>
-
-          <Link
             to="/technician/completed-tasks"
             className="sidebar-nav__item sidebar-nav__item--active"
             onClick={() => setSidebarOpen(false)}
@@ -407,7 +357,7 @@ function CompletedTasks() {
                 <span className="tech-portal-badge">{stats.totalCompleted} Closed</span>
               </h1>
               <p>
-                Review resolved maintenance tickets, resolution summaries, and supervisor remarks.
+                Review your resolved maintenance tickets.
               </p>
             </div>
           </div>
@@ -419,7 +369,7 @@ function CompletedTasks() {
               onClick={() =>
                 showToast(
                   'info',
-                  `Your average feedback score across completed repairs is ${stats.avgRating}/5.0.`
+                  `You have completed ${stats.totalCompleted} task(s).`
                 )
               }
               aria-label="Notifications"
@@ -532,37 +482,37 @@ function CompletedTasks() {
                   <Calendar size={21} />
                 </div>
               </div>
-              <div className="completed-stat-foot">November 2026 sprint output</div>
+              <div className="completed-stat-foot">{stats.currentMonthLabel} output</div>
             </div>
 
             <div className="completed-stat-card">
               <div className="completed-stat-top">
                 <div>
-                  <span className="completed-stat-label">Avg Turnaround</span>
+                  <span className="completed-stat-label">Completed This Week</span>
                   <div className="completed-stat-val" style={{ color: '#7c3aed' }}>
-                    {stats.avgHours}h
+                    {stats.thisWeekCount}
                   </div>
                 </div>
                 <div className="completed-stat-icon metric-icon--indigo">
                   <Clock size={21} />
                 </div>
               </div>
-              <div className="completed-stat-foot">From task start to verification</div>
+              <div className="completed-stat-foot">Resolved in the last 7 days</div>
             </div>
 
             <div className="completed-stat-card">
               <div className="completed-stat-top">
                 <div>
-                  <span className="completed-stat-label">User Rating</span>
+                  <span className="completed-stat-label">Completed Last 30 Days</span>
                   <div className="completed-stat-val" style={{ color: '#d97706' }}>
-                    {stats.avgRating} / 5
+                    {stats.last30DaysCount}
                   </div>
                 </div>
                 <div className="completed-stat-icon metric-icon--amber">
-                  <Award size={21} />
+                  <Calendar size={21} />
                 </div>
               </div>
-              <div className="completed-stat-foot">Campus satisfaction average</div>
+              <div className="completed-stat-foot">Resolved in the last 30 days</div>
             </div>
           </section>
 
@@ -590,7 +540,7 @@ function CompletedTasks() {
                 onChange={(e) => setDepartmentFilter(e.target.value)}
                 aria-label="Filter by department"
               >
-                {DEPARTMENT_OPTIONS.map((dept) => (
+                {departmentOptions.map((dept) => (
                   <option key={dept} value={dept}>
                     {dept === 'All' ? 'All Departments' : dept}
                   </option>
@@ -606,8 +556,7 @@ function CompletedTasks() {
                 <option value="All">All Completion Dates</option>
                 <option value="7d">Last 7 Days</option>
                 <option value="30d">Last 30 Days</option>
-                <option value="nov">November 2026</option>
-                <option value="oct">October 2026</option>
+                <option value="month">This Month</option>
               </select>
 
               <select
@@ -637,24 +586,55 @@ function CompletedTasks() {
               3. Completed Tasks Table + Responsive Mobile Cards + Empty State
               ================================================================ */}
           <section className="completed-table-card" aria-label="Completed maintenance tasks">
-            {filteredTasks.length === 0 ? (
+            {isLoading ? (
+              <div className="feedback-empty-state" role="status" aria-live="polite">
+                <div className="feedback-empty-icon">
+                  <Loader2 size={26} className="loading-spinner-icon" />
+                </div>
+                <h3>Loading Completed Tasks</h3>
+                <p>Fetching your resolved work orders from the server…</p>
+              </div>
+            ) : error ? (
+              <div className="feedback-empty-state" role="alert">
+                <div className="feedback-empty-icon">
+                  <AlertCircle size={26} />
+                </div>
+                <h3>Could Not Load Completed Tasks</h3>
+                <p>{error}</p>
+                <button
+                  type="button"
+                  className="btn-tech-primary"
+                  onClick={() => window.location.reload()}
+                >
+                  <RotateCcw size={15} />
+                  <span>Retry</span>
+                </button>
+              </div>
+            ) : filteredTasks.length === 0 ? (
               <div className="feedback-empty-state">
                 <div className="feedback-empty-icon">
                   <ClipboardCheck size={26} />
                 </div>
-                <h3>No Completed Tasks Match</h3>
+                <h3>
+                  {completedTasks.length === 0
+                    ? 'No Completed Tasks Yet'
+                    : 'No Completed Tasks Match'}
+                </h3>
                 <p>
-                  No resolved work orders matched your current search or department/date filters.
-                  Reset filters to view your full completion log.
+                  {completedTasks.length === 0
+                    ? 'You have not resolved any assigned tasks yet. Completed work orders will appear here.'
+                    : 'No resolved work orders matched your current search or department/date filters. Reset filters to view your full completion log.'}
                 </p>
-                <button
-                  type="button"
-                  className="btn-tech-primary"
-                  onClick={handleResetFilters}
-                >
-                  <RotateCcw size={15} />
-                  <span>Clear Filters</span>
-                </button>
+                {completedTasks.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn-tech-primary"
+                    onClick={handleResetFilters}
+                  >
+                    <RotateCcw size={15} />
+                    <span>Clear Filters</span>
+                  </button>
+                )}
               </div>
             ) : (
               <>
@@ -668,7 +648,7 @@ function CompletedTasks() {
                         <th>Department</th>
                         <th>Priority</th>
                         <th>Completion Date</th>
-                        <th>Resolution Summary</th>
+                        <th>Description</th>
                         <th>Action</th>
                       </tr>
                     </thead>
@@ -706,19 +686,12 @@ function CompletedTasks() {
 
                           <td style={{ whiteSpace: 'nowrap', fontSize: '0.83rem' }}>
                             <strong>{task.displayCompletionDate}</strong>
-                            <span style={{ display: 'block', fontSize: '0.73rem', color: 'var(--muted)' }}>
-                              {task.turnaroundHours}h turnaround
-                            </span>
                           </td>
 
                           <td>
-                            <p className="resolution-summary-snippet" title={task.resolutionSummary}>
-                              {task.resolutionSummary}
+                            <p className="resolution-summary-snippet" title={task.description}>
+                              {task.description}
                             </p>
-                            <span className="remarks-pill-badge">
-                              <StickyNote size={11} />
-                              Notes & Remarks Included
-                            </span>
                           </td>
 
                           <td>
@@ -762,7 +735,7 @@ function CompletedTasks() {
                         </span>
                       </div>
 
-                      <p className="resolution-summary-snippet">{task.resolutionSummary}</p>
+                      <p className="resolution-summary-snippet">{task.description}</p>
 
                       <div className="completed-mobile-footer">
                         <span className={getPriorityClass(task.priority)}>{task.priority}</span>
@@ -785,7 +758,7 @@ function CompletedTasks() {
       </div>
 
       {/* ====================================================================
-          Completed Task Details, Resolution Notes & Remarks Modal
+          Completed Task Details Modal
           ==================================================================== */}
       {selectedTask && (
         <div
@@ -800,8 +773,7 @@ function CompletedTasks() {
               <div>
                 <h3 id="completedDetailTitle">Completed Task • {selectedTask.id}</h3>
                 <span style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
-                  Closed on {selectedTask.displayCompletionDate} • {selectedTask.turnaroundHours}h
-                  turnaround
+                  Closed on {selectedTask.displayCompletionDate}
                 </span>
               </div>
               <button
@@ -842,25 +814,16 @@ function CompletedTasks() {
                   <span>{selectedTask.displayCompletionDate}</span>
                 </div>
                 <div className="user-detail-tile">
-                  <label>User Rating</label>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                    <Star size={14} fill="#f59e0b" color="#f59e0b" />
-                    {selectedTask.rating}.0 / 5.0
+                  <label>Priority</label>
+                  <span className={getPriorityClass(selectedTask.priority)}>
+                    {selectedTask.priority} Priority
                   </span>
                 </div>
               </div>
 
               <div className="resolution-notes-card">
-                <span className="resolution-notes-label">Resolution Summary & Notes</span>
-                <p className="resolution-notes-body" style={{ fontWeight: 600 }}>
-                  {selectedTask.resolutionSummary}
-                </p>
-                <p className="resolution-notes-body">{selectedTask.resolutionNotes}</p>
-              </div>
-
-              <div className="feedback-quote-box">
-                <span className="feedback-quote-label">Technician Completion Remarks</span>
-                <p className="feedback-quote-text">{selectedTask.technicianRemarks}</p>
+                <span className="resolution-notes-label">Description</span>
+                <p className="resolution-notes-body">{selectedTask.description}</p>
               </div>
             </div>
 
@@ -873,16 +836,14 @@ function CompletedTasks() {
                 Close
               </button>
 
-              {selectedTask.hasFullRoute && (
-                <Link
-                  to={`/technician/tasks/${selectedTask.id}`}
-                  className="btn-tech-primary"
-                  style={{ textDecoration: 'none' }}
-                >
-                  <ExternalLink size={14} />
-                  <span>Open Full Task Page</span>
-                </Link>
-              )}
+              <Link
+                to={`/technician/tasks/${selectedTask.id}`}
+                className="btn-tech-primary"
+                style={{ textDecoration: 'none' }}
+              >
+                <ExternalLink size={14} />
+                <span>Open Full Task Page</span>
+              </Link>
             </div>
           </div>
         </div>

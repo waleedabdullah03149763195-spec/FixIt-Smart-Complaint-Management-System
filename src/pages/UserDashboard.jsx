@@ -1,5 +1,5 @@
 import { logoutUser } from '../services/authService'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Activity,
@@ -28,153 +28,99 @@ import {
 } from 'lucide-react'
 import './UserDashboard.css'
 import { useAuth } from '../context/AuthContext'
+import {
+  createComplaint,
+  getMyComplaints,
+  normalizeComplaintForUI,
+} from '../services/complaintService'
+import { getMyNotifications, markAllNotificationsAsRead } from '../services/notificationService'
 
-// Initial mock complaints data
-const INITIAL_COMPLAINTS = [
-  {
-    id: 'CMP-1048',
-    title: 'Faulty AC in Computer Lab 3',
-    department: 'Computer Science',
-    location: 'Science Block C, Room 302',
-    date: 'Nov 22, 2026',
-    priority: 'High',
-    status: 'In Progress',
-    technician: 'Mike Vance (HVAC Tech)',
-    description:
-      'The split AC unit is making a loud buzzing noise and not cooling. Ambient temperature in the lab is exceeding 30°C during practical sessions.',
-    timelineStep: 3,
-  },
-  {
-    id: 'CMP-1045',
-    title: 'Water Leakage in 2nd Floor Restroom',
-    department: 'Civil Facilities',
-    location: 'Hostel Block B, West Wing',
-    date: 'Nov 21, 2026',
-    priority: 'High',
-    status: 'Pending',
-    technician: 'Unassigned (Under Review)',
-    description:
-      'Continuous pipe leakage under sink 3 causing water accumulation on the floor, posing a slip hazard for students.',
-    timelineStep: 1,
-  },
-  {
-    id: 'CMP-1042',
-    title: 'Broken Projector in Seminar Hall 102',
-    department: 'Information Technology',
-    location: 'Academic Complex, Ground Floor',
-    date: 'Nov 19, 2026',
-    priority: 'Medium',
-    status: 'Resolved',
-    technician: 'David Cole (AV Support)',
-    description:
-      'HDMI port on the podium was damaged and flickering red color. Replaced HDMI transmitter module and tested presentation display.',
-    timelineStep: 4,
-  },
-  {
-    id: 'CMP-1039',
-    title: 'Flickering LED Lights in Library Hall',
-    department: 'Electrical Engineering',
-    location: 'Central Library, 1st Floor Study Area',
-    date: 'Nov 18, 2026',
-    priority: 'Low',
-    status: 'Resolved',
-    technician: 'Sarah Jenkins (Electrician)',
-    description:
-      'Two ceiling LED panels were flickering intermittently. Ballast and wiring connectors were replaced.',
-    timelineStep: 4,
-  },
-  {
-    id: 'CMP-1035',
-    title: 'Damaged Chair & Desk Set',
-    department: 'Campus Administration',
-    location: 'Lecture Hall 4A',
-    date: 'Nov 16, 2026',
-    priority: 'Low',
-    status: 'Pending',
-    technician: 'Unassigned (Queued)',
-    description:
-      'Row 4 desk hinge is cracked and loose, needs carpentry tightening or seat replacement.',
-    timelineStep: 1,
-  },
-  {
-    id: 'CMP-1031',
-    title: 'Elevator Emergency Call Button Unresponsive',
-    department: 'Hostel & Residential',
-    location: 'Hostel Tower A, Lift 2',
-    date: 'Nov 14, 2026',
-    priority: 'High',
-    status: 'In Progress',
-    technician: 'Elevator OEM Team',
-    description:
-      'Intercom call button inside Lift 2 does not ring the security guard cabin. Technicians dispatched for circuit testing.',
-    timelineStep: 3,
-  },
-  {
-    id: 'CMP-1028',
-    title: 'Door Lock Jammed in Room 204',
-    department: 'Hostel & Residential',
-    location: 'Hostel Block A, 2nd Floor',
-    date: 'Nov 12, 2026',
-    priority: 'Medium',
-    status: 'Resolved',
-    technician: 'Arthur Pendelton (Locksmith)',
-    description:
-      'Cylinder lock replaced and two new keys handed over to student resident.',
-    timelineStep: 4,
-  },
-]
+// Short display label derived from the real complaint id (a UUID).
+function ticketLabel(id) {
+  if (!id) return ''
+  return `CMP-${String(id).replace(/-/g, '').slice(0, 8).toUpperCase()}`
+}
 
-const INITIAL_ACTIVITIES = [
-  {
-    id: 1,
-    type: 'assigned',
-    title: 'Technician Assigned',
-    desc: 'Mike Vance was assigned to your ticket CMP-1048 (Faulty AC in Computer Lab 3).',
-    time: '25 mins ago',
-  },
-  {
-    id: 2,
-    type: 'resolved',
-    title: 'Complaint Resolved',
-    desc: 'Ticket CMP-1042 (Broken Projector) was inspected & marked resolved by David Cole.',
-    time: '3 hours ago',
-  },
-  {
-    id: 3,
-    type: 'updated',
-    title: 'Status Updated to In Progress',
-    desc: 'Ticket CMP-1031 (Elevator Emergency Button) is now actively undergoing repair.',
-    time: 'Yesterday at 4:15 PM',
-  },
-  {
-    id: 4,
-    type: 'feedback',
-    title: 'Resolution Feedback Requested',
-    desc: 'Please rate your recent maintenance experience for ticket CMP-1039.',
-    time: '2 days ago',
-  },
-]
+function formatRelativeTime(isoDate) {
+  if (!isoDate) return ''
+  const date = new Date(isoDate)
+  if (Number.isNaN(date.getTime())) return ''
+  const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000))
+  if (seconds < 60) return 'just now'
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return `${minutes} min${minutes === 1 ? '' : 's'} ago`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`
+  const days = Math.floor(hours / 24)
+  if (days < 7) return `${days} day${days === 1 ? '' : 's'} ago`
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+}
 
-const INITIAL_NOTIFICATIONS = [
-  {
-    id: 1,
-    title: 'Ticket #CMP-1048 Updated',
-    message: 'Technician Mike Vance estimated resolution today by 4:00 PM.',
-    time: '15m ago',
-  },
-  {
-    id: 2,
-    title: 'Scheduled Maintenance Notice',
-    message: 'Water pipeline maintenance in Hostel Block B from 2:00 PM to 4:00 PM.',
-    time: '2h ago',
-  },
-  {
-    id: 3,
-    title: 'Ticket #CMP-1042 Closed',
-    message: 'Your ticket has been marked resolved. Tap to submit satisfaction feedback.',
-    time: '1d ago',
-  },
-]
+// Map the 4-step detail modal (Submitted, Review, In Progress, Resolved)
+// onto a complaint's real status label.
+function timelineStepFromStatus(status) {
+  switch (status) {
+    case 'Resolved':
+      return 4
+    case 'Assigned':
+    case 'In Progress':
+      return 3
+    case 'Approved':
+      return 2
+    default:
+      return 1
+  }
+}
+
+const ACTIVITY_TYPE_META = {
+  assigned: { type: 'assigned', title: 'Technician Assigned' },
+  resolved: { type: 'resolved', title: 'Complaint Resolved' },
+  updated: { type: 'updated', title: 'Status Updated' },
+  feedback: { type: 'feedback', title: 'Feedback Received' },
+  submitted: { type: 'updated', title: 'Complaint Submitted' },
+}
+
+// Build the activity feed from real notifications (and, when a complaint
+// has no notification yet, from the complaint record itself).
+function buildActivities(notifications, complaints) {
+  const activities = []
+  const seenComplaintIds = new Set()
+
+  for (const note of notifications || []) {
+    const relatedId = note.relatedComplaint?._id || note.relatedComplaint?.id || null
+    if (relatedId) seenComplaintIds.add(relatedId)
+    let kind = 'updated'
+    if (note.type === 'complaint_assigned') kind = 'assigned'
+    else if (note.type === 'feedback_received') kind = 'feedback'
+    else if (note.type === 'status_updated' && note.relatedComplaint?.status === 'resolved') kind = 'resolved'
+    else if (note.type === 'complaint_submitted') kind = 'submitted'
+    const meta = ACTIVITY_TYPE_META[kind]
+    activities.push({
+      id: `note-${note.id || note._id}`,
+      type: meta.type,
+      title: meta.title,
+      desc: note.message || note.title || '',
+      time: formatRelativeTime(note.createdAt),
+      sortKey: new Date(note.createdAt || 0).getTime(),
+    })
+  }
+
+  for (const complaint of complaints || []) {
+    if (seenComplaintIds.has(complaint.id)) continue
+    activities.push({
+      id: `complaint-${complaint.id}`,
+      type: 'updated',
+      title: 'Complaint Submitted',
+      desc: `${ticketLabel(complaint.id)} (${complaint.title}) was submitted and is ${complaint.status.toLowerCase()}.`,
+      time: formatRelativeTime(complaint.createdAt),
+      sortKey: new Date(complaint.createdAt || 0).getTime(),
+    })
+  }
+
+  return activities
+    .sort((a, b) => b.sortKey - a.sortKey)
+    .slice(0, 4)
+}
 
 function UserDashboard() {
   const { user } = useAuth()
@@ -192,16 +138,78 @@ function UserDashboard() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
-  const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS)
+  const [notifications, setNotifications] = useState([])
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
   const [showAllComplaints, setShowAllComplaints] = useState(false)
 
-  // Data state
-  const [complaints, setComplaints] = useState(INITIAL_COMPLAINTS)
+  // Real data from the backend (no hardcoded complaints or notifications)
+  const [complaints, setComplaints] = useState([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [loadError, setLoadError] = useState(null)
   const [selectedComplaint, setSelectedComplaint] = useState(null)
   const [submitModalOpen, setSubmitModalOpen] = useState(false)
   const [toastMessage, setToastMessage] = useState(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const fetchDashboardData = async () => {
+    const [complaintsData, notificationsData] = await Promise.all([
+      getMyComplaints(),
+      getMyNotifications({ limit: 20 }),
+    ])
+    const normalized = (complaintsData?.complaints || [])
+      .map(normalizeComplaintForUI)
+      .filter(Boolean)
+      .map((item) => ({
+        ...item,
+        ticketLabel: ticketLabel(item.id),
+        timelineStep: timelineStepFromStatus(item.status),
+        technician: item.technician
+          ? `${item.technician.name} (${item.technician.role})`
+          : 'Unassigned (Under Review)',
+      }))
+    return {
+      complaints: normalized,
+      notifications: notificationsData?.notifications || [],
+    }
+  }
+
+  const loadDashboardData = async () => {
+    setIsLoading(true)
+    setLoadError(null)
+    try {
+      const data = await fetchDashboardData()
+      setComplaints(data.complaints)
+      setNotifications(data.notifications)
+    } catch (error) {
+      setLoadError(
+        error?.message || 'Could not load your complaints. Please try again.'
+      )
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    let isMounted = true
+    fetchDashboardData()
+      .then((data) => {
+        if (!isMounted) return
+        setComplaints(data.complaints)
+        setNotifications(data.notifications)
+        setIsLoading(false)
+      })
+      .catch((error) => {
+        if (!isMounted) return
+        setLoadError(
+          error?.message || 'Could not load your complaints. Please try again.'
+        )
+        setIsLoading(false)
+      })
+    return () => {
+      isMounted = false
+    }
+  }, [])
 
   // Submit Modal Form State
   const [newComplaint, setNewComplaint] = useState({
@@ -212,13 +220,20 @@ function UserDashboard() {
     description: '',
   })
 
-  // Dynamic Statistics
+  // Statistics computed from the user's real complaints
   const stats = {
-    total: 24, // prompt specification: 24
-    pending: 8, // prompt specification: 8
-    inProgress: 6, // prompt specification: 6
-    resolved: 10, // prompt specification: 10
+    total: complaints.length,
+    pending: complaints.filter((item) => item.status === 'Pending').length,
+    inProgress: complaints.filter((item) =>
+      ['Approved', 'Assigned', 'In Progress'].includes(item.status)
+    ).length,
+    resolved: complaints.filter((item) => item.status === 'Resolved').length,
   }
+
+  const activities = buildActivities(notifications, complaints)
+  const unreadNotifications = notifications.filter((item) => !item.isRead)
+  const firstActiveComplaint =
+    complaints.find((item) => item.status !== 'Resolved' && item.status !== 'Rejected') || null
 
   // Filter complaints list
   const filteredComplaints = complaints.filter((item) => {
@@ -229,6 +244,7 @@ function UserDashboard() {
     const matchesQuery =
       !q ||
       item.id.toLowerCase().includes(q) ||
+      item.ticketLabel.toLowerCase().includes(q) ||
       item.title.toLowerCase().includes(q) ||
       item.department.toLowerCase().includes(q) ||
       item.location.toLowerCase().includes(q)
@@ -245,42 +261,67 @@ function UserDashboard() {
     setSidebarOpen(false)
   }
 
-  const handleCreateComplaint = (e) => {
+  const handleCreateComplaint = async (e) => {
     e.preventDefault()
-    if (!newComplaint.title.trim()) return
+    if (!newComplaint.title.trim() || isSubmitting) return
 
-    const randomId = `CMP-${Math.floor(1050 + Math.random() * 900)}`
-    const created = {
-      id: randomId,
-      title: newComplaint.title.trim(),
-      department: newComplaint.department,
-      location: newComplaint.location.trim() || 'Main Campus Facility',
-      date: 'Today',
-      priority: newComplaint.priority,
-      status: 'Pending',
-      technician: 'Queued for Review',
-      description:
-        newComplaint.description.trim() ||
-        'Standard student maintenance report submitted via User Dashboard.',
-      timelineStep: 1,
+    setIsSubmitting(true)
+    try {
+      const data = await createComplaint({
+        title: newComplaint.title.trim(),
+        description:
+          newComplaint.description.trim() ||
+          'Standard student maintenance report submitted via User Dashboard.',
+        category: newComplaint.department,
+        location: newComplaint.location.trim() || 'Main Campus Facility',
+        priority: newComplaint.priority.toLowerCase(),
+      })
+      const created = normalizeComplaintForUI(data?.complaint)
+      if (created) {
+        setComplaints((prev) => [
+          {
+            ...created,
+            ticketLabel: ticketLabel(created.id),
+            timelineStep: timelineStepFromStatus(created.status),
+            technician: created.technician
+              ? `${created.technician.name} (${created.technician.role})`
+              : 'Unassigned (Under Review)',
+          },
+          ...prev,
+        ])
+      }
+      setSubmitModalOpen(false)
+      setNewComplaint({
+        title: '',
+        department: 'Computer Science',
+        location: '',
+        priority: 'Medium',
+        description: '',
+      })
+      setToastMessage(
+        `Complaint ${ticketLabel(created?.id)} submitted successfully! A technician will be assigned shortly.`
+      )
+      setTimeout(() => setToastMessage(null), 6000)
+    } catch (error) {
+      setToastMessage(
+        error?.message || 'Could not submit the complaint. Please try again.'
+      )
+      setTimeout(() => setToastMessage(null), 6000)
+    } finally {
+      setIsSubmitting(false)
     }
-
-    setComplaints([created, ...complaints])
-    setSubmitModalOpen(false)
-    setNewComplaint({
-      title: '',
-      department: 'Computer Science',
-      location: '',
-      priority: 'Medium',
-      description: '',
-    })
-
-    setToastMessage(`Complaint ${randomId} submitted successfully! A technician will be assigned shortly.`)
-    setTimeout(() => setToastMessage(null), 6000)
   }
 
-  const handleClearNotifications = () => {
-    setNotifications([])
+  const handleClearNotifications = async () => {
+    try {
+      await markAllNotificationsAsRead()
+      setNotifications((prev) => prev.map((item) => ({ ...item, isRead: true })))
+    } catch (error) {
+      setToastMessage(
+        error?.message || 'Could not mark notifications as read. Please try again.'
+      )
+      setTimeout(() => setToastMessage(null), 6000)
+    }
   }
 
   return (
@@ -353,8 +394,8 @@ function UserDashboard() {
           >
             <Bell size={18} />
             <span>Notifications</span>
-            {notifications.length > 0 && (
-              <span className="sidebar-badge">{notifications.length}</span>
+            {unreadNotifications.length > 0 && (
+              <span className="sidebar-badge">{unreadNotifications.length}</span>
             )}
           </Link>
 
@@ -449,7 +490,7 @@ function UserDashboard() {
                   aria-expanded={notificationsOpen}
                 >
                   <Bell size={18} />
-                  {notifications.length > 0 && (
+                  {unreadNotifications.length > 0 && (
                     <span className="header-notification-dot" aria-hidden="true" />
                   )}
                 </button>
@@ -458,14 +499,14 @@ function UserDashboard() {
                 {notificationsOpen && (
                   <div className="notifications-popover" role="dialog" aria-label="Notifications">
                     <div className="notifications-header">
-                      <h4>Notifications ({notifications.length})</h4>
-                      {notifications.length > 0 && (
+                      <h4>Notifications ({unreadNotifications.length} unread)</h4>
+                      {unreadNotifications.length > 0 && (
                         <button
                           type="button"
                           className="notifications-clear"
                           onClick={handleClearNotifications}
                         >
-                          Clear all
+                          Mark all as read
                         </button>
                       )}
                     </div>
@@ -480,8 +521,11 @@ function UserDashboard() {
                             <Sparkles size={14} />
                           </div>
                           <div className="notification-item__content">
-                            <p>{item.message}</p>
-                            <span>{item.time}</span>
+                            <p>
+                              <strong>{item.title}</strong>
+                              {item.message ? ` — ${item.message}` : ''}
+                            </p>
+                            <span>{formatRelativeTime(item.createdAt)}</span>
                           </div>
                         </div>
                       ))
@@ -577,8 +621,37 @@ function UserDashboard() {
             </div>
           )}
 
+          {/* Loading / Error States */}
+          {isLoading && (
+            <div className="section-card" role="status" aria-live="polite">
+              <p style={{ padding: '1rem', color: '#64748b' }}>
+                Loading your complaints and notifications…
+              </p>
+            </div>
+          )}
+
+          {!isLoading && loadError && (
+            <div
+              className="section-card"
+              role="alert"
+              style={{ borderColor: '#fecaca', background: '#fef2f2' }}
+            >
+              <p style={{ padding: '0.25rem 1rem', color: '#b91c1c' }}>{loadError}</p>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                style={{ margin: '0 1rem 1rem' }}
+                onClick={loadDashboardData}
+              >
+                Try Again
+              </button>
+            </div>
+          )}
+
+          {!isLoading && !loadError && (
+            <>
           {/* ================================================================
-              Four Statistics Cards (Total: 24, Pending: 8, In Progress: 6, Resolved: 10)
+              Four Statistics Cards (computed from your real complaints)
               ================================================================ */}
           <section className="stats-grid" aria-label="Complaint Statistics">
             <div className="stat-card stat-card--total">
@@ -693,17 +766,19 @@ function UserDashboard() {
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                className="action-view-btn"
-                style={{ width: 'fit-content' }}
-                onClick={() => {
-                  setSelectedComplaint(complaints[0])
-                }}
-              >
-                <span>Inspect Active #CMP-1048</span>
-                <ArrowRight size={14} />
-              </button>
+              {firstActiveComplaint && (
+                <button
+                  type="button"
+                  className="action-view-btn"
+                  style={{ width: 'fit-content' }}
+                  onClick={() => {
+                    setSelectedComplaint(firstActiveComplaint)
+                  }}
+                >
+                  <span>Inspect Active {firstActiveComplaint.ticketLabel}</span>
+                  <ArrowRight size={14} />
+                </button>
+              )}
             </div>
 
             <div className="quick-card">
@@ -789,14 +864,18 @@ function UserDashboard() {
                       <tr>
                         <td colSpan={7} className="table-empty-state">
                           <Filter size={28} />
-                          <p>No complaints match the filter or search criteria.</p>
+                          <p>
+                            {complaints.length === 0
+                              ? 'You have not submitted any complaints yet.'
+                              : 'No complaints match the filter or search criteria.'}
+                          </p>
                         </td>
                       </tr>
                     ) : (
                       displayedComplaints.map((item) => (
                         <tr key={item.id}>
                           <td>
-                            <span className="ticket-id">{item.id}</span>
+                            <span className="ticket-id">{item.ticketLabel}</span>
                           </td>
                           <td className="ticket-title-cell">
                             <strong className="ticket-title" title={item.title}>
@@ -811,7 +890,7 @@ function UserDashboard() {
                             <span className="ticket-dept">{item.department}</span>
                           </td>
                           <td>
-                            <span className="ticket-date">{item.date}</span>
+                            <span className="ticket-date">{item.displayDate}</span>
                           </td>
                           <td>
                             <span
@@ -840,7 +919,7 @@ function UserDashboard() {
                               type="button"
                               className="action-view-btn"
                               onClick={() => setSelectedComplaint(item)}
-                              aria-label={`View details for ${item.id}`}
+                              aria-label={`View details for ${item.ticketLabel}`}
                             >
                               <Eye size={14} />
                               <span>View</span>
@@ -866,27 +945,35 @@ function UserDashboard() {
               </div>
 
               <div className="activity-timeline">
-                {INITIAL_ACTIVITIES.map((act) => (
-                  <div key={act.id} className="activity-item">
-                    <div
-                      className={`activity-icon-wrap activity-icon-wrap--${act.type}`}
-                      aria-hidden="true"
-                    >
-                      {act.type === 'assigned' && <Wrench size={16} />}
-                      {act.type === 'resolved' && <CheckCircle2 size={16} />}
-                      {act.type === 'updated' && <Activity size={16} />}
-                      {act.type === 'feedback' && <MessageSquare size={16} />}
+                {activities.length === 0 ? (
+                  <p style={{ fontSize: '0.85rem', color: '#64748b' }}>
+                    No recent activity yet. Activity from your complaints and notifications will appear here.
+                  </p>
+                ) : (
+                  activities.map((act) => (
+                    <div key={act.id} className="activity-item">
+                      <div
+                        className={`activity-icon-wrap activity-icon-wrap--${act.type}`}
+                        aria-hidden="true"
+                      >
+                        {act.type === 'assigned' && <Wrench size={16} />}
+                        {act.type === 'resolved' && <CheckCircle2 size={16} />}
+                        {act.type === 'updated' && <Activity size={16} />}
+                        {act.type === 'feedback' && <MessageSquare size={16} />}
+                      </div>
+                      <div className="activity-content">
+                        <p className="activity-title">{act.title}</p>
+                        <p className="activity-desc">{act.desc}</p>
+                        <time className="activity-time">{act.time}</time>
+                      </div>
                     </div>
-                    <div className="activity-content">
-                      <p className="activity-title">{act.title}</p>
-                      <p className="activity-desc">{act.desc}</p>
-                      <time className="activity-time">{act.time}</time>
-                    </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </div>
           </div>
+            </>
+          )}
         </main>
       </div>
 
@@ -904,7 +991,7 @@ function UserDashboard() {
             <div className="modal-header">
               <div>
                 <span className="ticket-id" style={{ fontSize: '0.92rem' }}>
-                  {selectedComplaint.id}
+                  {selectedComplaint.ticketLabel}
                 </span>
                 <h3 style={{ marginTop: '0.2rem' }}>Ticket Inspection</h3>
               </div>
@@ -966,7 +1053,7 @@ function UserDashboard() {
                 </div>
                 <div className="modal-detail-item">
                   <span>Submitted Date</span>
-                  <strong>{selectedComplaint.date}</strong>
+                  <strong>{selectedComplaint.displayDate}</strong>
                 </div>
                 <div className="modal-detail-item">
                   <span>Assigned Technician</span>
@@ -1102,8 +1189,8 @@ function UserDashboard() {
                 >
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-primary">
-                  Submit Complaint
+                <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
+                  {isSubmitting ? 'Submitting…' : 'Submit Complaint'}
                 </button>
               </div>
             </form>

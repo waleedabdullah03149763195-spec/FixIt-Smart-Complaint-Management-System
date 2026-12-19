@@ -560,6 +560,65 @@ export async function deleteComplaint(req, res, next) {
 }
 
 /**
+ * PATCH /api/complaints/:id/reopen
+ * Reopens a resolved or rejected complaint (owner only). The complaint
+ * goes back to `pending` with no technician assigned so an admin can
+ * dispatch it again. Admins are notified.
+ */
+export async function reopenComplaint(req, res, next) {
+  try {
+    const { id } = req.params
+
+    if (!isUuid(id)) {
+      return next(createHttpError(400, 'Invalid complaint ID.'))
+    }
+
+    const payload =
+      req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {}
+    const reason = typeof payload.reason === 'string' ? payload.reason.trim() : ''
+
+    const existing = await findComplaintById(id)
+    if (!existing) {
+      return next(createHttpError(404, 'Complaint not found.'))
+    }
+
+    const ownerId = getOwnerId(existing)
+    if (!ownerId || ownerId.toString() !== req.user._id.toString()) {
+      return next(createHttpError(403, 'You can only reopen your own complaints.'))
+    }
+
+    if (existing.status !== 'resolved' && existing.status !== 'rejected') {
+      return next(
+        createHttpError(
+          400,
+          `Only resolved or rejected complaints can be reopened (current status: ${existing.status}).`
+        )
+      )
+    }
+
+    const complaint = await updateComplaintById(id, {
+      status: 'pending',
+      assignedTechnician: null,
+    })
+
+    await notifyAdminsSafe({
+      type: 'status_updated',
+      title: 'Complaint Reopened',
+      message: `${req.user.fullName || 'A student'} reopened complaint "${complaint.title}"${reason ? `: ${reason}` : '.'}`.slice(0, 500),
+      relatedComplaint: complaint._id,
+    })
+
+    return res.status(200).json({
+      success: true,
+      message: 'Complaint reopened successfully. It is pending review again.',
+      complaint,
+    })
+  } catch (error) {
+    return next(error)
+  }
+}
+
+/**
  * GET /api/complaints/technicians
  * Lists available technician accounts for admin assignment.
  */

@@ -7,6 +7,7 @@ import {
   getAvailableTechnicians,
   getComplaintById,
   getMyComplaints,
+  reopenComplaint,
   removeTechnicianAssignment,
   updateComplaint,
 } from '../controllers/complaintController.js'
@@ -27,6 +28,7 @@ router.get(
   getComplaintById
 )
 router.patch('/:id', protect, authorizeRoles('admin'), updateComplaint)
+router.patch('/:id/reopen', protect, authorizeRoles('user'), reopenComplaint)
 router.delete('/:id', protect, authorizeRoles('admin'), deleteComplaint)
 
 export default router

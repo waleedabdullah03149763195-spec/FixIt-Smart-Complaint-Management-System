@@ -187,6 +187,127 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
     assert.equal(me.data.user.email, 'me@campus.edu')
   })
 
+  it('lets a user update their own profile via PATCH /api/auth/me', async () => {
+    const noToken = await api('/api/auth/me', {
+      method: 'PATCH',
+      body: { fullName: 'Nobody' },
+    })
+    assert.equal(noToken.status, 401)
+
+    const { token } = await registerAndLogin({
+      fullName: 'Profile Owner',
+      email: 'profile-owner@campus.edu',
+      password: 'password123',
+    })
+
+    // Validation: fullName too short, phone too few digits
+    const badName = await api('/api/auth/me', {
+      method: 'PATCH',
+      token,
+      body: { fullName: 'A' },
+    })
+    assert.equal(badName.status, 400)
+    assert.ok(badName.data.errors.fullName)
+
+    const badPhone = await api('/api/auth/me', {
+      method: 'PATCH',
+      token,
+      body: { phone: '123' },
+    })
+    assert.equal(badPhone.status, 400)
+    assert.ok(badPhone.data.errors.phone)
+
+    // Empty update is rejected
+    const empty = await api('/api/auth/me', { method: 'PATCH', token, body: {} })
+    assert.equal(empty.status, 400)
+
+    // Success: fullName, phone and department update and persist
+    const updated = await api('/api/auth/me', {
+      method: 'PATCH',
+      token,
+      body: {
+        fullName: 'Profile Owner Renamed',
+        phone: '+1 555 123 4567',
+        department: 'Electrical Engineering',
+        // Privilege escalation attempts are ignored, never applied
+        role: 'admin',
+        email: 'hacked@campus.edu',
+      },
+    })
+    assert.equal(updated.status, 200, JSON.stringify(updated.data))
+    assert.equal(updated.data.user.fullName, 'Profile Owner Renamed')
+    assert.equal(updated.data.user.phone, '+1 555 123 4567')
+    assert.equal(updated.data.user.department, 'Electrical Engineering')
+    assert.equal(updated.data.user.role, 'user')
+    assert.equal(updated.data.user.email, 'profile-owner@campus.edu')
+    assert.ok(!('passwordHash' in updated.data.user))
+
+    const me = await api('/api/auth/me', { token })
+    assert.equal(me.data.user.fullName, 'Profile Owner Renamed')
+    assert.equal(me.data.user.department, 'Electrical Engineering')
+  })
+
+  it('changes a password only with the correct current password', async () => {
+    const noToken = await api('/api/auth/change-password', {
+      method: 'POST',
+      body: { currentPassword: 'password123', newPassword: 'newpassword456' },
+    })
+    assert.equal(noToken.status, 401)
+
+    const { token } = await registerAndLogin({
+      fullName: 'Password Owner',
+      email: 'password-owner@campus.edu',
+      password: 'password123',
+    })
+
+    // Wrong current password
+    const wrongCurrent = await api('/api/auth/change-password', {
+      method: 'POST',
+      token,
+      body: { currentPassword: 'not-my-password', newPassword: 'newpassword456' },
+    })
+    assert.equal(wrongCurrent.status, 401)
+
+    // Validation: new password too short, and same as current
+    const tooShort = await api('/api/auth/change-password', {
+      method: 'POST',
+      token,
+      body: { currentPassword: 'password123', newPassword: 'short' },
+    })
+    assert.equal(tooShort.status, 400)
+    assert.ok(tooShort.data.errors.newPassword)
+
+    const sameAsCurrent = await api('/api/auth/change-password', {
+      method: 'POST',
+      token,
+      body: { currentPassword: 'password123', newPassword: 'password123' },
+    })
+    assert.equal(sameAsCurrent.status, 400)
+    assert.ok(sameAsCurrent.data.errors.newPassword)
+
+    // Success: old password stops working, new one works
+    const changed = await api('/api/auth/change-password', {
+      method: 'POST',
+      token,
+      body: { currentPassword: 'password123', newPassword: 'newpassword456' },
+    })
+    assert.equal(changed.status, 200, JSON.stringify(changed.data))
+    assert.equal(changed.data.success, true)
+
+    const oldLogin = await api('/api/auth/login', {
+      method: 'POST',
+      body: { email: 'password-owner@campus.edu', password: 'password123' },
+    })
+    assert.equal(oldLogin.status, 401)
+
+    const newLogin = await api('/api/auth/login', {
+      method: 'POST',
+      body: { email: 'password-owner@campus.edu', password: 'newpassword456' },
+    })
+    assert.equal(newLogin.status, 200)
+    assert.ok(newLogin.data.token)
+  })
+
   it('runs the full complaint lifecycle: submit -> assign -> resolve -> feedback', async () => {
     const user = await registerAndLogin({
       fullName: 'Complaint Owner',
@@ -308,6 +429,103 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
     })
     assert.equal(readAll.status, 200)
     assert.ok(readAll.data.modifiedCount >= 1)
+  })
+
+  it('lets only the owner reopen a resolved complaint', async () => {
+    const owner = await registerAndLogin({
+      fullName: 'Reopen Owner',
+      email: 'reopen-owner@campus.edu',
+      password: 'password123',
+    })
+    const other = await registerAndLogin({
+      fullName: 'Other Student',
+      email: 'reopen-other@campus.edu',
+      password: 'password123',
+    })
+    const admin = await registerAndLogin({
+      fullName: 'Reopen Admin',
+      email: 'reopen-admin@campus.edu',
+      password: 'password123',
+      role: 'admin',
+    })
+    const tech = await registerAndLogin({
+      fullName: 'Reopen Tech',
+      email: 'reopen-tech@campus.edu',
+      password: 'password123',
+      role: 'technician',
+    })
+
+    const created = await api('/api/complaints', {
+      method: 'POST',
+      token: owner.token,
+      body: {
+        title: 'Door lock jammed in Lab 101',
+        description: 'The door lock is jammed and the lab cannot be locked.',
+        category: 'Carpentry & Locksmith',
+        location: 'Block A, Room 101',
+        priority: 'medium',
+      },
+    })
+    assert.equal(created.status, 201, JSON.stringify(created.data))
+    const complaintId = created.data.complaint._id
+
+    // A pending complaint cannot be reopened
+    const tooEarly = await api(`/api/complaints/${complaintId}/reopen`, {
+      method: 'PATCH',
+      token: owner.token,
+      body: { reason: 'Not fixed yet' },
+    })
+    assert.equal(tooEarly.status, 400)
+
+    // Admin assigns, technician resolves
+    const assigned = await api(`/api/complaints/${complaintId}/assign`, {
+      method: 'PATCH',
+      token: admin.token,
+      body: { technicianId: tech.user._id },
+    })
+    assert.equal(assigned.status, 200)
+    await api(`/api/tasks/${complaintId}/status`, {
+      method: 'PATCH',
+      token: tech.token,
+      body: { status: 'in-progress' },
+    })
+    const resolved = await api(`/api/tasks/${complaintId}/status`, {
+      method: 'PATCH',
+      token: tech.token,
+      body: { status: 'resolved' },
+    })
+    assert.equal(resolved.status, 200)
+
+    // Unauthenticated and non-owner reopen attempts fail
+    const noAuth = await api(`/api/complaints/${complaintId}/reopen`, {
+      method: 'PATCH',
+      body: { reason: 'Still broken' },
+    })
+    assert.equal(noAuth.status, 401)
+    const notOwner = await api(`/api/complaints/${complaintId}/reopen`, {
+      method: 'PATCH',
+      token: other.token,
+      body: { reason: 'Still broken' },
+    })
+    assert.equal(notOwner.status, 403)
+
+    // Owner reopens: back to pending, technician unassigned
+    const reopened = await api(`/api/complaints/${complaintId}/reopen`, {
+      method: 'PATCH',
+      token: owner.token,
+      body: { reason: 'The lock jammed again the same day.' },
+    })
+    assert.equal(reopened.status, 200, JSON.stringify(reopened.data))
+    assert.equal(reopened.data.complaint.status, 'pending')
+    assert.equal(reopened.data.complaint.assignedTechnician, null)
+
+    // Admin was notified about the reopen
+    const adminNotes = await api('/api/notifications/my', { token: admin.token })
+    assert.ok(
+      adminNotes.data.notifications.some(
+        (n) => n.type === 'status_updated' && n.title === 'Complaint Reopened'
+      )
+    )
   })
 
   it('returns reports and enforces RBAC', async () => {

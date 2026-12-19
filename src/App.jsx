@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import ProtectedRoute from './components/ProtectedRoute'
 import Home from './pages/Home'
 import About from './pages/About'
@@ -30,6 +30,7 @@ import CompletedTasks from './pages/CompletedTasks'
 import TaskHistory from './pages/TaskHistory'
 import DepartmentPerformance from './pages/DepartmentPerformance'
 import TechnicianPerformance from './pages/TechnicianPerformance'
+import NotFound from './pages/NotFound'
 
 function App() {
   return (
@@ -71,8 +72,12 @@ function App() {
       <Route path="/technician/history" element={<ProtectedRoute allowedRoles={['technician']}><TaskHistory /></ProtectedRoute>} />
 
       {/* Manager Routes */}
+      <Route path="/manager/dashboard" element={<ProtectedRoute allowedRoles={['manager']}><Navigate to="/manager/department-performance" replace /></ProtectedRoute>} />
       <Route path="/manager/department-performance" element={<ProtectedRoute allowedRoles={['manager']}><DepartmentPerformance /></ProtectedRoute>} />
       <Route path="/manager/technician-performance" element={<ProtectedRoute allowedRoles={['manager']}><TechnicianPerformance /></ProtectedRoute>} />
+
+      {/* Unknown URLs show a friendly 404 instead of a blank page */}
+      <Route path="*" element={<NotFound />} />
     </Routes>
   )
 }

@@ -11,13 +11,10 @@ import {
   ClipboardList,
   Clock,
   ExternalLink,
-  FileText,
   History,
   LayoutDashboard,
   LogOut,
   Menu,
-  MessageSquare,
-  PlayCircle,
   RefreshCw,
   RotateCcw,
   Search,
@@ -31,174 +28,132 @@ import './TaskHistory.css'
 import { useAuth } from '../context/AuthContext'
 
 // ============================================================================
-// Mock Chronological Technician Task History Dataset
+// Real task-history helpers
+//
+// GET /api/tasks/my returns the technician's assigned complaints. History
+// events are derived from those real tasks using only the timestamps the API
+// returns (createdAt / updatedAt) — no event time is invented. A task with
+// no usable timestamps is still shown, with the data that exists.
+// updated_at is refreshed on every UPDATE, so for a resolved task the last
+// update is the time it was resolved.
 // ============================================================================
 
-const INITIAL_HISTORY_EVENTS = [
-  {
-    id: 'HIST-012',
-    taskId: 'CMP-1046',
-    title: 'Emergency Exit Corridor Signage Unlit',
-    department: 'Electrical & Power Systems',
-    date: '2026-12-01',
-    displayDate: 'Dec 01, 2026',
-    time: '10:40 AM',
-    actionType: 'Task Assigned',
-    status: 'Pending',
-    description:
-      'Work order assigned by Admin Eleanor Vance for Hostel Block A 2nd Floor emergency exit lighting fixtures.',
-  },
-  {
-    id: 'HIST-011',
-    taskId: 'CMP-1052',
-    title: 'Main Distribution Panel Tripping in Science Lab',
-    department: 'Electrical & Power Systems',
-    date: '2026-12-01',
-    displayDate: 'Dec 01, 2026',
-    time: '09:15 AM',
-    actionType: 'Task Assigned',
-    status: 'Pending',
-    description:
-      'Urgent safety dispatch assigned with lock-out / tag-out instructions for Basement Panel 2.',
-  },
-  {
-    id: 'HIST-010',
-    taskId: 'CMP-1048',
-    title: 'Faulty AC Cooling Compressor in Computer Lab 3',
-    department: 'Electrical & Power Systems',
-    date: '2026-12-01',
-    displayDate: 'Dec 01, 2026',
-    time: '09:05 AM',
-    actionType: 'Notes Added',
-    status: 'In Progress',
-    description:
-      'Logged field diagnostic note: Confirmed failing 45/5 µF dual-run capacitor on rooftop condenser unit #3B.',
-  },
-  {
-    id: 'HIST-009',
-    taskId: 'CMP-1048',
-    title: 'Faulty AC Cooling Compressor in Computer Lab 3',
-    department: 'Electrical & Power Systems',
-    date: '2026-12-01',
-    displayDate: 'Dec 01, 2026',
-    time: '08:45 AM',
-    actionType: 'Task Started',
-    status: 'In Progress',
-    description:
-      'Commenced on-site inspection in Academic Complex Room 302 and rooftop condenser bay.',
-  },
-  {
-    id: 'HIST-008',
-    taskId: 'CMP-1043',
-    title: 'Projector Ceiling Power Outlet Loose',
-    department: 'IT Support',
-    date: '2026-11-30',
-    displayDate: 'Nov 30, 2026',
-    time: '03:40 PM',
-    actionType: 'Status Updated',
-    status: 'In Progress',
-    description:
-      'Updated task status from Pending to In Progress after coordinating ceiling lift access with AV team.',
-  },
-  {
-    id: 'HIST-007',
-    taskId: 'CMP-1044',
-    title: 'HVAC Thermostat Calibration Error in Seminar 201',
-    department: 'General Maintenance',
-    date: '2026-11-30',
-    displayDate: 'Nov 30, 2026',
-    time: '01:10 PM',
-    actionType: 'Task Assigned',
-    status: 'Pending',
-    description:
-      'Assigned preventive zone controller calibration request for Humanities Wing Room 201.',
-  },
-  {
-    id: 'HIST-006',
-    taskId: 'CMP-1039',
-    title: 'Flickering LED Tubes in Central Study Hall',
-    department: 'Electrical & Power Systems',
-    date: '2026-11-28',
-    displayDate: 'Nov 28, 2026',
-    time: '01:30 PM',
-    actionType: 'Task Completed',
-    status: 'Completed',
-    description:
-      'Marked repair completed after replacing 3 LED ballast drivers and verifying flicker-free lighting.',
-  },
-  {
-    id: 'HIST-005',
-    taskId: 'CMP-1039',
-    title: 'Flickering LED Tubes in Central Study Hall',
-    department: 'Electrical & Power Systems',
-    date: '2026-11-28',
-    displayDate: 'Nov 28, 2026',
-    time: '11:25 AM',
-    actionType: 'Task Started',
-    status: 'In Progress',
-    description:
-      'Started branch circuit inspection in Central Library 1st Floor Reading Bay C.',
-  },
-  {
-    id: 'HIST-004',
-    taskId: 'CMP-1032',
-    title: 'Power Socket Sparking in Organic Chemistry Lab',
-    department: 'Electrical & Power Systems',
-    date: '2026-11-26',
-    displayDate: 'Nov 26, 2026',
-    time: '05:10 PM',
-    actionType: 'Task Completed',
-    status: 'Completed',
-    description:
-      'Completed GFCI duplex replacement and passed thermal load and ground impedance checks.',
-  },
-  {
-    id: 'HIST-003',
-    taskId: 'CMP-1032',
-    title: 'Power Socket Sparking in Organic Chemistry Lab',
-    department: 'Electrical & Power Systems',
-    date: '2026-11-26',
-    displayDate: 'Nov 26, 2026',
-    time: '04:15 PM',
-    actionType: 'Notes Added',
-    status: 'In Progress',
-    description:
-      'Recorded safety advisory for lab TA regarding maximum branch circuit load on bench #4.',
-  },
-  {
-    id: 'HIST-002',
-    taskId: 'CMP-1025',
-    title: 'Backup Generator Transfer Switch Routine Test',
-    department: 'Electrical & Power Systems',
-    date: '2026-11-22',
-    displayDate: 'Nov 22, 2026',
-    time: '10:15 AM',
-    actionType: 'Task Completed',
-    status: 'Completed',
-    description:
-      'Closed scheduled ATS test with 4.2-second switchover latency verified nominal.',
-  },
-  {
-    id: 'HIST-001',
-    taskId: 'CMP-1007',
-    title: 'Parking Lot South Light Pole Photocell Failure',
-    department: 'Electrical & Power Systems',
-    date: '2026-10-29',
-    displayDate: 'Oct 29, 2026',
-    time: '04:50 PM',
-    actionType: 'Status Updated',
-    status: 'Completed',
-    description:
-      'Final status transitioned to Completed following bucket-truck photocell replacement on mast #7.',
-  },
-]
+const capitalize = (value) =>
+  typeof value === 'string' && value.length > 0
+    ? value.charAt(0).toUpperCase() + value.slice(1)
+    : ''
+
+const formatStatusLabel = (status) => {
+  if (typeof status !== 'string' || !status) return 'Unknown'
+  if (status === 'in-progress') return 'In Progress'
+  return capitalize(status)
+}
+
+const formatDisplayDate = (iso) => {
+  if (!iso) return 'Date not recorded'
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return 'Date not recorded'
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
+}
+
+const formatTime = (iso) => {
+  if (!iso) return ''
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+}
+
+const toDateKey = (iso) => {
+  if (!iso) return ''
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toISOString().split('T')[0]
+}
+
+const daysAgoKey = (days) => {
+  const date = new Date()
+  date.setDate(date.getDate() - days)
+  return date.toISOString().split('T')[0]
+}
+
+const deriveHistoryEvents = (tasks) => {
+  const events = []
+
+  tasks.forEach((task) => {
+    const id = task._id || task.id || ''
+    const title = task.title || 'Untitled Task'
+    const department = task.category || 'General'
+    const status = formatStatusLabel(task.status)
+    const reporter =
+      task.createdBy && typeof task.createdBy === 'object'
+        ? task.createdBy.fullName || 'Unknown reporter'
+        : 'Unknown reporter'
+    const location = task.location || 'an unknown location'
+
+    if (task.createdAt) {
+      events.push({
+        id: `HIST-${id}-created`,
+        taskId: id,
+        title,
+        department,
+        date: toDateKey(task.createdAt),
+        displayDate: formatDisplayDate(task.createdAt),
+        time: formatTime(task.createdAt),
+        sortKey: task.createdAt,
+        actionType: 'Complaint Submitted',
+        status,
+        description: `Complaint submitted by ${reporter} at ${location}.`,
+      })
+    }
+
+    if (task.updatedAt && task.updatedAt !== task.createdAt) {
+      const isResolved =
+        typeof task.status === 'string' && task.status.toLowerCase() === 'resolved'
+      events.push({
+        id: `HIST-${id}-updated`,
+        taskId: id,
+        title,
+        department,
+        date: toDateKey(task.updatedAt),
+        displayDate: formatDisplayDate(task.updatedAt),
+        time: formatTime(task.updatedAt),
+        sortKey: task.updatedAt,
+        actionType: isResolved ? 'Task Completed' : 'Status Updated',
+        status,
+        description: isResolved
+          ? 'Task marked as resolved.'
+          : `Latest recorded update; status is now ${status}.`,
+      })
+    }
+
+    if (!task.createdAt && !task.updatedAt) {
+      events.push({
+        id: `HIST-${id}-notimestamp`,
+        taskId: id,
+        title,
+        department,
+        date: '',
+        displayDate: 'Date not recorded',
+        time: '',
+        sortKey: '',
+        actionType: 'Status Updated',
+        status,
+        description: `Current status: ${status}. No timestamps recorded for this task.`,
+      })
+    }
+  })
+
+  return events.sort((a, b) => (b.sortKey || '').localeCompare(a.sortKey || ''))
+}
 
 const ACTIVITY_TYPES = [
   'All',
-  'Task Assigned',
-  'Task Started',
+  'Complaint Submitted',
   'Status Updated',
-  'Notes Added',
   'Task Completed',
 ]
 
@@ -219,7 +174,9 @@ function TaskHistory() {
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false)
   const [toastMessage, setToastMessage] = useState(null)
 
-  const [historyEvents] = useState(INITIAL_HISTORY_EVENTS)
+  const [tasks, setTasks] = useState([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [activityFilter, setActivityFilter] = useState('All')
   const [dateFilter, setDateFilter] = useState('All')
@@ -229,26 +186,55 @@ function TaskHistory() {
     setTimeout(() => setToastMessage(null), 3500)
   }
 
+  // Fetch the technician's real tasks and derive the history from them.
+  useEffect(() => {
+    let cancelled = false
+
+    const fetchTasks = async () => {
+      setIsLoading(true)
+      setError('')
+      try {
+        const result = await getMyTasks()
+        const tasksList = Array.isArray(result?.tasks) ? result.tasks : []
+        if (!cancelled) setTasks(tasksList)
+      } catch (err) {
+        if (!cancelled) {
+          setError(err?.message || 'Failed to load task history.')
+          setTasks([])
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false)
+      }
+    }
+
+    fetchTasks()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const historyEvents = useMemo(() => deriveHistoryEvents(tasks), [tasks])
+
   // Summary Metrics
   const stats = useMemo(() => {
     const totalActivities = historyEvents.length
     const completedEventsCount = historyEvents.filter(
       (e) => e.actionType === 'Task Completed'
     ).length
-    const notesLoggedCount = historyEvents.filter(
-      (e) => e.actionType === 'Notes Added'
-    ).length
     const statusUpdatesCount = historyEvents.filter(
-      (e) => e.actionType === 'Status Updated' || e.actionType === 'Task Started'
+      (e) => e.actionType === 'Status Updated'
+    ).length
+    const openTasksCount = tasks.filter(
+      (t) => typeof t?.status === 'string' && t.status.toLowerCase() !== 'resolved'
     ).length
 
     return {
       totalActivities,
       completedEventsCount,
-      notesLoggedCount,
       statusUpdatesCount,
+      openTasksCount,
     }
-  }, [historyEvents])
+  }, [historyEvents, tasks])
 
   // Filtered Chronological Events
   const filteredEvents = useMemo(() => {
@@ -266,13 +252,11 @@ function TaskHistory() {
 
       let matchesDate = true
       if (dateFilter === 'today') {
-        matchesDate = item.date === '2026-12-01'
+        matchesDate = item.date !== '' && item.date === daysAgoKey(0)
       } else if (dateFilter === '7d') {
-        matchesDate = item.date >= '2026-11-24'
-      } else if (dateFilter === 'nov') {
-        matchesDate = item.date.startsWith('2026-11')
-      } else if (dateFilter === 'oct') {
-        matchesDate = item.date.startsWith('2026-10')
+        matchesDate = item.date !== '' && item.date >= daysAgoKey(7)
+      } else if (dateFilter === '30d') {
+        matchesDate = item.date !== '' && item.date >= daysAgoKey(30)
       }
 
       return matchesQuery && matchesActivity && matchesDate
@@ -290,29 +274,17 @@ function TaskHistory() {
 
   const getEventStyleMeta = (actionType) => {
     switch (actionType) {
-      case 'Task Assigned':
+      case 'Complaint Submitted':
         return {
           nodeClass: 'node--assigned',
           badgeClass: 'action-type-badge action-badge--assigned',
           icon: <Bell size={15} />,
-        }
-      case 'Task Started':
-        return {
-          nodeClass: 'node--started',
-          badgeClass: 'action-type-badge action-badge--started',
-          icon: <PlayCircle size={15} />,
         }
       case 'Status Updated':
         return {
           nodeClass: 'node--status',
           badgeClass: 'action-type-badge action-badge--status',
           icon: <RefreshCw size={15} />,
-        }
-      case 'Notes Added':
-        return {
-          nodeClass: 'node--notes',
-          badgeClass: 'action-type-badge action-badge--notes',
-          icon: <MessageSquare size={15} />,
         }
       default:
         return {
@@ -329,7 +301,7 @@ function TaskHistory() {
         return 'badge-status badge-status--pending'
       case 'In Progress':
         return 'badge-status badge-status--progress'
-      case 'Completed':
+      case 'Resolved':
         return 'badge-status badge-status--resolved'
       default:
         return 'badge-status'
@@ -390,15 +362,6 @@ function TaskHistory() {
           >
             <ClipboardList size={18} />
             <span>Assigned Tasks</span>
-          </Link>
-
-          <Link
-            to="/technician/tasks/CMP-1052"
-            className="sidebar-nav__item"
-            onClick={() => setSidebarOpen(false)}
-          >
-            <FileText size={18} />
-            <span>Task Details</span>
           </Link>
 
           <Link
@@ -464,7 +427,7 @@ function TaskHistory() {
                 <span className="tech-portal-badge">{stats.totalActivities} Events</span>
               </h1>
               <p>
-                Chronological audit log of task dispatches, starts, status changes, notes, and
+                Chronological log of complaint submissions, status changes, and
                 completions.
               </p>
             </div>
@@ -604,7 +567,7 @@ function TaskHistory() {
             <div className="history-stat-card">
               <div className="history-stat-top">
                 <div>
-                  <span className="history-stat-label">Starts & Status Changes</span>
+                  <span className="history-stat-label">Status Updates</span>
                   <div className="history-stat-val" style={{ color: '#7c3aed' }}>
                     {stats.statusUpdatesCount}
                   </div>
@@ -613,22 +576,22 @@ function TaskHistory() {
                   <RefreshCw size={21} />
                 </div>
               </div>
-              <div className="history-stat-foot">Active workflow transitions</div>
+              <div className="history-stat-foot">Recorded status changes</div>
             </div>
 
             <div className="history-stat-card">
               <div className="history-stat-top">
                 <div>
-                  <span className="history-stat-label">Diagnostic Notes</span>
+                  <span className="history-stat-label">Open Tasks</span>
                   <div className="history-stat-val" style={{ color: '#d97706' }}>
-                    {stats.notesLoggedCount}
+                    {stats.openTasksCount}
                   </div>
                 </div>
                 <div className="history-stat-icon metric-icon--amber">
-                  <MessageSquare size={21} />
+                  <ClipboardList size={21} />
                 </div>
               </div>
-              <div className="history-stat-foot">Field inspection remarks logged</div>
+              <div className="history-stat-foot">Assigned tasks not yet resolved</div>
             </div>
           </section>
 
@@ -670,10 +633,9 @@ function TaskHistory() {
                 aria-label="Filter by activity date"
               >
                 <option value="All">All Dates</option>
-                <option value="today">Today (Dec 01)</option>
+                <option value="today">Today</option>
                 <option value="7d">Last 7 Days</option>
-                <option value="nov">November 2026</option>
-                <option value="oct">October 2026</option>
+                <option value="30d">Last 30 Days</option>
               </select>
 
               {hasActiveFilters && (
@@ -703,24 +665,55 @@ function TaskHistory() {
               </span>
             </div>
 
-            {filteredEvents.length === 0 ? (
+            {isLoading ? (
+              <div className="feedback-empty-state" role="status" aria-live="polite">
+                <div className="feedback-empty-icon">
+                  <Loader2 size={26} className="loading-spinner-icon" />
+                </div>
+                <h3>Loading Task History</h3>
+                <p>Fetching your assigned tasks from the server…</p>
+              </div>
+            ) : error ? (
+              <div className="feedback-empty-state" role="alert">
+                <div className="feedback-empty-icon">
+                  <AlertCircle size={26} />
+                </div>
+                <h3>Could Not Load Task History</h3>
+                <p>{error}</p>
+                <button
+                  type="button"
+                  className="btn-tech-primary"
+                  onClick={() => window.location.reload()}
+                >
+                  <RotateCcw size={15} />
+                  <span>Retry</span>
+                </button>
+              </div>
+            ) : filteredEvents.length === 0 ? (
               <div className="feedback-empty-state">
                 <div className="feedback-empty-icon">
                   <History size={26} />
                 </div>
-                <h3>No Activity History Found</h3>
+                <h3>
+                  {historyEvents.length === 0
+                    ? 'No Activity History Yet'
+                    : 'No Activity History Found'}
+                </h3>
                 <p>
-                  No technician activity records matched your current search or activity/date
-                  filters. Clear active filters to inspect your full timeline.
+                  {historyEvents.length === 0
+                    ? 'No tasks have been assigned to you yet. Activity will appear here once you receive work orders.'
+                    : 'No technician activity records matched your current search or activity/date filters. Clear active filters to inspect your full timeline.'}
                 </p>
-                <button
-                  type="button"
-                  className="btn-tech-primary"
-                  onClick={handleResetFilters}
-                >
-                  <RotateCcw size={15} />
-                  <span>Clear Filters</span>
-                </button>
+                {historyEvents.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn-tech-primary"
+                    onClick={handleResetFilters}
+                  >
+                    <RotateCcw size={15} />
+                    <span>Clear Filters</span>
+                  </button>
+                )}
               </div>
             ) : (
               <div className="history-timeline-body">
@@ -752,10 +745,12 @@ function TaskHistory() {
                                 <Calendar size={13} />
                                 {event.displayDate}
                               </span>
-                              <span>
-                                <Clock size={13} />
-                                {event.time}
-                              </span>
+                              {event.time && (
+                                <span>
+                                  <Clock size={13} />
+                                  {event.time}
+                                </span>
+                              )}
                               <span>
                                 <Building2 size={13} />
                                 {event.department}

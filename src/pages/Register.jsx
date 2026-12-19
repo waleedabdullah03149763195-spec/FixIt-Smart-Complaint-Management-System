@@ -571,8 +571,7 @@ function Register() {
                       aria-describedby={errors.agreeTerms ? 'agreeTerms-error' : undefined}
                     />
                     <span>
-                      I agree to the <a href="#terms" onClick={(e) => e.preventDefault()}>Terms of Service</a> and{' '}
-                      <a href="#privacy" onClick={(e) => e.preventDefault()}>Privacy Policy</a>.
+                      I agree to the Terms of Service and Privacy Policy.
                     </span>
                   </label>
                   {errors.agreeTerms && (

@@ -12,7 +12,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  ExternalLink,
   FileText,
   HardHat,
   LayoutDashboard,
@@ -28,21 +27,25 @@ import {
   Wrench,
   X,
 } from 'lucide-react'
-import { getAllComplaints, normalizeComplaintForUI } from '../services/complaintService'
+import {
+  assignTechnician,
+  getAllComplaints,
+  getAvailableTechnicians,
+  normalizeComplaintForUI,
+  updateComplaint,
+} from '../services/complaintService'
 import './AdminComplaints.css'
 import { useAuth } from '../context/AuthContext'
 
 
 
-// Available Campus Technicians for Assignment
-const AVAILABLE_TECHNICIANS = [
-  { id: 'tech-1', name: 'Mike Vance', trade: 'HVAC & Climate Systems', activeJobs: 3 },
-  { id: 'tech-2', name: 'David Cole', trade: 'Audio-Visual & Smart Labs', activeJobs: 1 },
-  { id: 'tech-3', name: 'Sarah Jenkins', trade: 'Electrical Systems', activeJobs: 2 },
-  { id: 'tech-4', name: 'Arthur Pendelton', trade: 'Carpentry & Locksmith', activeJobs: 0 },
-  { id: 'tech-5', name: 'Robert Chen', trade: 'Senior Electrician', activeJobs: 1 },
-  { id: 'tech-6', name: 'Paul Gomez', trade: 'Plumbing & Pipe Infrastructure', activeJobs: 2 },
-]
+// Display status label -> API status value (backend enum)
+const STATUS_API_MAP = {
+  Pending: 'pending',
+  'In Progress': 'in-progress',
+  Resolved: 'resolved',
+  Rejected: 'rejected',
+}
 
 const DEPARTMENTS_LIST = [
   'All Departments',
@@ -78,8 +81,8 @@ function AdminComplaints() {
 
   // Dataset & Feedback
   const [complaints, setComplaints] = useState([])
-  const [_isLoading, setIsLoading] = useState(true)
-  const [_error, setError] = useState(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState(null)
   const [toastMessage, setToastMessage] = useState(null)
 
   // Filter, search & sorting state
@@ -94,17 +97,20 @@ function AdminComplaints() {
   const [assignModalOpen, setAssignModalOpen] = useState(false)
   const [selectedTicket, setSelectedTicket] = useState(null)
   const [chosenTechId, setChosenTechId] = useState('')
+  const [availableTechnicians, setAvailableTechnicians] = useState([])
+  const [reloadKey, setReloadKey] = useState(0)
 
   // Remarks Modal State
   const [remarksModalOpen, setRemarksModalOpen] = useState(false)
   const [remarkTicket, setRemarkTicket] = useState(null)
-  const [newRemarkText, setNewRemarkText] = useState('')
 
   // Status Change Confirmation Modal State
   const [statusConfirmModalOpen, setStatusConfirmModalOpen] = useState(false)
   const [pendingStatusChange, setPendingStatusChange] = useState(null) // { ticket, targetStatus }
 
-  // Fetch complaints data
+  // Fetch complaints + technicians from the real API. The normalized
+  // complaint does not carry display-ready requester/technician fields,
+  // so derive them here from the joined creator/technician records.
   useEffect(() => {
     const fetchComplaints = async () => {
       setIsLoading(true)
@@ -112,7 +118,19 @@ function AdminComplaints() {
       try {
         const response = await getAllComplaints()
         const complaintsList = Array.isArray(response?.complaints) ? response.complaints : []
-        const normalizedComplaints = complaintsList.map(normalizeComplaintForUI).filter(Boolean)
+        const normalizedComplaints = complaintsList
+          .map(normalizeComplaintForUI)
+          .filter(Boolean)
+          .map((c) => ({
+            ...c,
+            studentName: c.createdBy?.fullName || 'Unknown',
+            studentId: c.createdBy?.studentStaffId || '—',
+            assignedTech: c.technician?.name || null,
+            assignedTechId:
+              c.assignedTechnician?._id ||
+              c.assignedTechnician?.id ||
+              (typeof c.assignedTechnician === 'string' ? c.assignedTechnician : null),
+          }))
         setComplaints(normalizedComplaints)
       } catch (err) {
         setError(err.message || 'Failed to load complaints. Please try again.')
@@ -122,8 +140,19 @@ function AdminComplaints() {
       }
     }
 
+    const fetchTechnicians = async () => {
+      try {
+        const response = await getAvailableTechnicians()
+        setAvailableTechnicians(Array.isArray(response?.technicians) ? response.technicians : [])
+      } catch (err) {
+        console.error('Failed to load technicians:', err)
+        setAvailableTechnicians([])
+      }
+    }
+
     fetchComplaints()
-  }, [])
+    fetchTechnicians()
+  }, [reloadKey])
 
   // Quick stats calculations
   const statsCounts = useMemo(() => {
@@ -218,28 +247,26 @@ function AdminComplaints() {
   // 1. Open Assign Modal
   const handleOpenAssignModal = (ticket) => {
     setSelectedTicket(ticket)
-    setChosenTechId(ticket.assignedTechId || AVAILABLE_TECHNICIANS[0].id)
+    setChosenTechId(ticket.assignedTechId || availableTechnicians[0]?._id || availableTechnicians[0]?.id || '')
     setAssignModalOpen(true)
   }
 
-  // Confirm Assign Technician
+  // Confirm Assign Technician — real API call (PATCH /api/complaints/:id/assign)
   const handleConfirmAssignment = async () => {
     if (!selectedTicket || !chosenTechId) return
 
+    const chosenTech = availableTechnicians.find(
+      (t) => (t._id || t.id) === chosenTechId
+    )
     try {
-      // For real API integration, we need to use assignTechnician service
-      // Since we don't have the actual technician IDs from backend yet,
-      // we'll use a placeholder for now
+      await assignTechnician(selectedTicket.id, chosenTechId)
       setAssignModalOpen(false)
       setToastMessage({
         type: 'success',
-        text: `Technician assignment feature requires backend integration.`,
+        text: `Technician ${chosenTech?.fullName || ''} dispatched to ticket ${selectedTicket.id}.`.trim(),
       })
       setTimeout(() => setToastMessage(null), 3500)
-      
-      // In real implementation:
-      // await assignTechnician(selectedTicket.id, chosenTechId)
-      // Then refetch complaints to update UI
+      setReloadKey((k) => k + 1)
     } catch (err) {
       setToastMessage({
         type: 'error',
@@ -252,42 +279,10 @@ function AdminComplaints() {
   // 2. Open Remarks Modal
   const handleOpenRemarksModal = (ticket) => {
     setRemarkTicket(ticket)
-    setNewRemarkText('')
     setRemarksModalOpen(true)
   }
 
-  // Append new remark
-  const handleAddRemark = (e) => {
-    e.preventDefault()
-    if (!newRemarkText.trim() || !remarkTicket) return
 
-    const newRemarkObj = {
-      id: Date.now(),
-      author: 'Dr. Eleanor Vance (Super Admin)',
-      text: newRemarkText.trim(),
-      time: 'Just now',
-    }
-
-    setComplaints((prev) =>
-      prev.map((c) =>
-        c.id === remarkTicket.id
-          ? { ...c, remarks: [...(c.remarks || []), newRemarkObj] }
-          : c
-      )
-    )
-
-    setRemarkTicket((prev) => ({
-      ...prev,
-      remarks: [...(prev.remarks || []), newRemarkObj],
-    }))
-
-    setNewRemarkText('')
-    setToastMessage({
-      type: 'success',
-      text: `Admin remark recorded for ticket ${remarkTicket.id}.`,
-    })
-    setTimeout(() => setToastMessage(null), 3000)
-  }
 
   // 3. Initiate Status Change
   const handleRequestStatusChange = (ticket, targetStatus) => {
@@ -311,15 +306,24 @@ function AdminComplaints() {
     setPendingStatusChange(null)
   }
 
-  const applyStatusChange = (ticketId, targetStatus) => {
-    setComplaints((prev) =>
-      prev.map((c) => (c.id === ticketId ? { ...c, status: targetStatus } : c))
-    )
-
-    setToastMessage({
-      type: 'success',
-      text: `Ticket ${ticketId} status updated to "${targetStatus}".`,
-    })
+  const applyStatusChange = async (ticketId, targetStatus) => {
+    const apiStatus = STATUS_API_MAP[targetStatus]
+    if (!apiStatus) return
+    try {
+      await updateComplaint(ticketId, { status: apiStatus })
+      setComplaints((prev) =>
+        prev.map((c) => (c.id === ticketId ? { ...c, status: targetStatus } : c))
+      )
+      setToastMessage({
+        type: 'success',
+        text: `Ticket ${ticketId} status updated to "${targetStatus}".`,
+      })
+    } catch (err) {
+      setToastMessage({
+        type: 'error',
+        text: err.message || 'Failed to update status. Please try again.',
+      })
+    }
     setTimeout(() => setToastMessage(null), 3500)
   }
 
@@ -589,6 +593,12 @@ function AdminComplaints() {
 
         {/* Content Body */}
         <main className="complaints-content">
+          {isLoading && (
+            <p role="status" aria-live="polite">Loading complaints…</p>
+          )}
+          {error && (
+            <p role="alert" className="admin-error-banner">{error}</p>
+          )}
           {/* Toast Notification Alert */}
           {toastMessage && (
             <div
@@ -971,15 +981,6 @@ function AdminComplaints() {
                             >
                               <MessageSquare size={15} />
                             </button>
-
-                            {/* View Complaint Details */}
-                            <Link
-                              to={`/user/complaints/${item.id}`}
-                              className="btn-action-icon"
-                              title="Open full complaint details"
-                            >
-                              <ExternalLink size={15} />
-                            </Link>
                           </div>
                         </td>
                       </tr>
@@ -1110,38 +1111,48 @@ function AdminComplaints() {
                   Select Available Campus Technician
                 </label>
                 <div className="tech-select-list">
-                  {AVAILABLE_TECHNICIANS.map((tech) => (
-                    <div
-                      key={tech.id}
-                      className={`tech-select-option ${
-                        chosenTechId === tech.id ? 'tech-select-option--active' : ''
-                      }`}
-                      onClick={() => setChosenTechId(tech.id)}
-                      role="button"
-                      tabIndex={0}
-                    >
-                      <div>
-                        <div style={{ fontWeight: 700, color: 'var(--navy)', fontSize: '0.9rem' }}>
-                          {tech.name}
+                  {availableTechnicians.length === 0 ? (
+                    <p style={{ fontSize: '0.84rem', color: 'var(--muted)' }}>
+                      No technician accounts yet — an admin can create one from
+                      Manage Technicians.
+                    </p>
+                  ) : (
+                    availableTechnicians.map((tech) => {
+                      const techId = tech._id || tech.id
+                      return (
+                        <div
+                          key={techId}
+                          className={`tech-select-option ${
+                            chosenTechId === techId ? 'tech-select-option--active' : ''
+                          }`}
+                          onClick={() => setChosenTechId(techId)}
+                          role="button"
+                          tabIndex={0}
+                        >
+                          <div>
+                            <div style={{ fontWeight: 700, color: 'var(--navy)', fontSize: '0.9rem' }}>
+                              {tech.fullName}
+                            </div>
+                            <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
+                              {tech.department || 'Campus Technician'}
+                            </div>
+                          </div>
+                          <span
+                            style={{
+                              fontSize: '0.75rem',
+                              background: '#f1f5f9',
+                              color: '#475569',
+                              fontWeight: 700,
+                              padding: '0.2rem 0.5rem',
+                              borderRadius: '6px',
+                            }}
+                          >
+                            {tech.staffId || 'Technician'}
+                          </span>
                         </div>
-                        <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
-                          {tech.trade}
-                        </div>
-                      </div>
-                      <span
-                        style={{
-                          fontSize: '0.75rem',
-                          background: tech.activeJobs === 0 ? '#ecfdf5' : '#f1f5f9',
-                          color: tech.activeJobs === 0 ? '#059669' : '#475569',
-                          fontWeight: 700,
-                          padding: '0.2rem 0.5rem',
-                          borderRadius: '6px',
-                        }}
-                      >
-                        {tech.activeJobs === 0 ? 'Free Now' : `${tech.activeJobs} Active`}
-                      </span>
-                    </div>
-                  ))}
+                      )
+                    })
+                  )}
                 </div>
               </div>
             </div>
@@ -1158,6 +1169,7 @@ function AdminComplaints() {
                 type="button"
                 className="btn-settings-save"
                 onClick={handleConfirmAssignment}
+                disabled={!chosenTechId}
               >
                 {selectedTicket.assignedTech ? 'Confirm Reassignment' : 'Dispatch Technician'}
               </button>
@@ -1233,37 +1245,20 @@ function AdminComplaints() {
                 )}
               </div>
 
-              {/* Add New Remark Form */}
-              <form onSubmit={handleAddRemark}>
-                <label
-                  htmlFor="new-remark"
-                  style={{
-                    display: 'block',
-                    fontSize: '0.82rem',
-                    fontWeight: 700,
-                    color: 'var(--navy)',
-                    marginBottom: '0.4rem',
-                  }}
-                >
-                  Append Official Remark
-                </label>
-                <textarea
-                  id="new-remark"
-                  className="remark-textarea"
-                  placeholder="Enter administrative directive, inspection notes, or parts status..."
-                  value={newRemarkText}
-                  onChange={(e) => setNewRemarkText(e.target.value)}
-                />
-                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.65rem' }}>
-                  <button
-                    type="submit"
-                    className="btn-settings-save"
-                    disabled={!newRemarkText.trim()}
-                  >
-                    Add Remark
-                  </button>
-                </div>
-              </form>
+              {/* No backend endpoint stores remarks yet — coming soon. */}
+              <p
+                style={{
+                  fontSize: '0.82rem',
+                  color: 'var(--muted)',
+                  background: '#f8fafc',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '8px',
+                  padding: '0.6rem 0.75rem',
+                }}
+              >
+                Admin remarks are coming soon — remarks are not saved to the
+                server yet, so nothing entered here would be kept.
+              </p>
             </div>
 
             <div className="modal-footer">

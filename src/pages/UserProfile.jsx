@@ -1,5 +1,5 @@
-import { logoutUser } from '../services/authService'
-import { useState, useRef } from 'react'
+import { logoutUser, updateProfile } from '../services/authService'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import {
@@ -45,52 +45,62 @@ const DEPARTMENTS = [
   'Hostel & Residential Services',
 ]
 
+function buildProfileFromUser(authUser) {
+  if (!authUser) return null
+  return {
+    fullName: authUser.fullName || '',
+    email: authUser.email || '',
+    studentId: authUser.studentStaffId || authUser.staffId || '',
+    department: authUser.department || '',
+    phoneNumber: authUser.phone || '',
+    accountCreatedDate: authUser.createdAt
+      ? new Date(authUser.createdAt).toLocaleDateString('en-US', {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+        })
+      : 'N/A',
+    role: authUser.role
+      ? authUser.role.charAt(0).toUpperCase() + authUser.role.slice(1)
+      : 'User',
+  }
+}
+
+function buildFormFromUser(authUser) {
+  if (!authUser) return {}
+  return {
+    fullName: authUser.fullName || '',
+    email: authUser.email || '',
+    studentId: authUser.studentStaffId || authUser.staffId || '',
+    department: authUser.department || '',
+    phoneNumber: authUser.phone || '',
+  }
+}
+
 function UserProfile() {
-  const { user } = useAuth()
-  
+  const { user, refreshUser } = useAuth()
+
   // Navigation & responsive state
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false)
 
   // Profile data & edit mode state
-  const [userProfile, _setUserProfile] = useState(() => {
-    if (!user) return null
-    
-    // Convert backend user data to frontend profile structure
-    return {
-      fullName: user.fullName || '',
-      email: user.email || '',
-      studentId: user.studentStaffId || '',
-      department: user.department || '',
-      phoneNumber: user.phone || '',
-      accountCreatedDate: user.createdAt ? new Date(user.createdAt).toLocaleDateString('en-US', { 
-        year: 'numeric', 
-        month: 'long', 
-        day: 'numeric' 
-      }) : 'N/A',
-      role: user.role ? user.role.charAt(0).toUpperCase() + user.role.slice(1) : 'User',
-      residence: 'Hostel Block A, Room 204', // Note: This field doesn't exist in backend model
-      emergencyContact: '+1 (555) 309-8812 (Guardian)', // Note: This field doesn't exist in backend model
-    }
-  })
+  const [userProfile, setUserProfile] = useState(() => buildProfileFromUser(user))
   const [editMode, setEditMode] = useState(false)
-  const [formData, setFormData] = useState(() => {
-    if (!user) return {}
-    
-    return {
-      fullName: user.fullName || '',
-      email: user.email || '',
-      studentId: user.studentStaffId || '',
-      department: user.department || '',
-      phoneNumber: user.phone || '',
-      residence: 'Hostel Block A, Room 204',
-      emergencyContact: '+1 (555) 309-8812 (Guardian)',
-    }
-  })
+  const [formData, setFormData] = useState(() => buildFormFromUser(user))
   const [errors, setErrors] = useState({})
   const [isSaving, setIsSaving] = useState(false)
   const [toastMessage, setToastMessage] = useState(null)
   const [copiedId, setCopiedId] = useState(false)
+
+  // The auth user can arrive after first render (session restore); pick
+  // it up once it is available instead of staying stuck on "loading".
+  // (Adjusting state during render — the documented pattern for syncing
+  // state when a prop changes — so no effect is needed here.)
+  if (user && !userProfile) {
+    setUserProfile(buildProfileFromUser(user))
+    setFormData(buildFormFromUser(user))
+  }
 
   // Profile avatar state
   const [avatarImage, setAvatarImage] = useState(null)
@@ -139,36 +149,32 @@ function UserProfile() {
     }
   }
 
-  // Field validation
+  // Field validation (mirrors the backend PATCH /api/auth/me rules)
   const validateForm = () => {
     const newErrors = {}
 
     // Full name validation
     if (!formData.fullName.trim()) {
       newErrors.fullName = 'Full Name is required.'
-    } else if (formData.fullName.trim().length < 3) {
-      newErrors.fullName = 'Full Name must be at least 3 characters long.'
+    } else if (formData.fullName.trim().length < 2) {
+      newErrors.fullName = 'Full Name must be at least 2 characters long.'
+    } else if (formData.fullName.trim().length > 100) {
+      newErrors.fullName = 'Full Name cannot exceed 100 characters.'
     }
 
-    // Email validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!formData.email.trim()) {
-      newErrors.email = 'Email address is required.'
-    } else if (!emailRegex.test(formData.email.trim())) {
-      newErrors.email = 'Please provide a valid campus email address (e.g. name@campus.edu).'
-    }
-
-    // Phone validation
-    const phoneRegex = /^[+]?[(]?[0-9]{1,4}[)]?[-\s./0-9]{6,15}$/
+    // Phone validation (7–15 digits)
+    const digits = (formData.phoneNumber || '').replace(/\D/g, '')
     if (!formData.phoneNumber.trim()) {
       newErrors.phoneNumber = 'Phone number is required.'
-    } else if (!phoneRegex.test(formData.phoneNumber.trim())) {
-      newErrors.phoneNumber = 'Please enter a valid contact phone number.'
+    } else if (digits.length < 7 || digits.length > 15) {
+      newErrors.phoneNumber = 'Please enter a valid phone number (7 to 15 digits).'
     }
 
     // Department validation
     if (!formData.department) {
       newErrors.department = 'Please select your academic or administrative department.'
+    } else if (formData.department.length > 120) {
+      newErrors.department = 'Department name cannot exceed 120 characters.'
     }
 
     return newErrors
@@ -188,8 +194,8 @@ function UserProfile() {
     setEditMode(false)
   }
 
-  // Save changes handler - shows API required message
-  const handleSaveChanges = (e) => {
+  // Save changes handler — PATCH /api/auth/me (real backend save)
+  const handleSaveChanges = async (e) => {
     e.preventDefault()
     const validationErrors = validateForm()
 
@@ -202,15 +208,40 @@ function UserProfile() {
     }
 
     setIsSaving(true)
-
-    // Show API required message instead of fake save
-    setTimeout(() => {
-      setIsSaving(false)
-      setToastMessage({
-        type: 'info',
-        text: 'Profile update API not available. Real user profile updates require backend implementation.',
+    try {
+      const data = await updateProfile({
+        fullName: formData.fullName.trim(),
+        phone: formData.phoneNumber.trim(),
+        department: formData.department,
       })
-    }, 600)
+      await refreshUser()
+      const updated = buildProfileFromUser(data?.user)
+      if (updated) {
+        setUserProfile(updated)
+        setFormData(buildFormFromUser(data.user))
+      }
+      setEditMode(false)
+      setToastMessage({
+        type: 'success',
+        text: 'Profile updated successfully.',
+      })
+    } catch (error) {
+      // Surface per-field errors from the API (backend uses `phone`)
+      const apiErrors = error?.errors || {}
+      const mapped = {}
+      if (apiErrors.fullName) mapped.fullName = apiErrors.fullName
+      if (apiErrors.phone) mapped.phoneNumber = apiErrors.phone
+      if (apiErrors.department) mapped.department = apiErrors.department
+      setErrors(mapped)
+      setToastMessage({
+        type: 'error',
+        text:
+          error?.message ||
+          'Could not save your profile. Please try again.',
+      })
+    } finally {
+      setIsSaving(false)
+    }
   }
 
   // Handle avatar image selection
@@ -684,8 +715,8 @@ function UserProfile() {
                   <span>Personal & Academic Information</span>
                 </h3>
                 {editMode ? (
-                  <span style={{ fontSize: '0.8rem', color: '#dc2626', fontWeight: 600 }}>
-                    Edit Mode (Demo - No Backend API)
+                  <span style={{ fontSize: '0.8rem', color: '#2563eb', fontWeight: 600 }}>
+                    Edit Mode — changes save to your account
                   </span>
                 ) : (
                   <span style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>
@@ -759,49 +790,12 @@ function UserProfile() {
                         <span className="badge-role">{userProfile.role}</span>
                       </span>
                     </div>
-
-                    <div className="profile-detail-item">
-                      <span className="detail-label">
-                        <Building2 size={13} />
-                        Campus Residence
-                      </span>
-                      <span className="detail-val detail-val--sub">{userProfile.residence}</span>
-                    </div>
-
-                    <div className="profile-detail-item profile-detail-item--full">
-                      <span className="detail-label">
-                        <Phone size={13} />
-                        Emergency Guardian Contact
-                      </span>
-                      <span className="detail-val detail-val--sub">
-                        {userProfile.emergencyContact}
-                      </span>
-                    </div>
                   </div>
                 ) : (
                   /* ==========================================================
-                     Interactive Editable Form Mode with API Requirement Notice
+                     Interactive Editable Form Mode
                      ========================================================== */
                   <>
-                    <div className="api-notice-card">
-                      <div className="api-notice-icon">
-                        <AlertCircle size={20} />
-                      </div>
-                      <div className="api-notice-content">
-                        <h4>Backend API Required</h4>
-                        <p>
-                          Profile editing is currently in demo mode. Real profile updates require a 
-                          backend API endpoint that would send PUT/PATCH requests to update user data.
-                        </p>
-                        <p style={{ fontSize: '0.85rem', marginTop: '0.5rem' }}>
-                          <strong>Fields that could be updated:</strong> Full Name, Phone Number, Department
-                        </p>
-                        <p style={{ fontSize: '0.85rem', marginTop: '0.5rem', color: '#dc2626' }}>
-                          Note: Campus Residence and Emergency Contact fields are not available in the backend User model.
-                        </p>
-                      </div>
-                    </div>
-
                     <form onSubmit={handleSaveChanges} className="profile-edit-form" noValidate>
                     <div className="form-row">
                       <div className="form-group">
@@ -832,7 +826,7 @@ function UserProfile() {
                       <div className="form-group">
                         <label htmlFor="email" className="form-label">
                           <span>
-                            Campus Email <span className="required-star">*</span>
+                            Campus Email
                           </span>
                         </label>
                         <div className="form-input-wrap">
@@ -840,18 +834,15 @@ function UserProfile() {
                           <input
                             id="email"
                             type="email"
-                            className={`form-input ${errors.email ? 'form-input--error' : ''}`}
+                            className="form-input"
                             value={formData.email}
-                            onChange={(e) => handleInputChange('email', e.target.value)}
-                            placeholder="name@campus.edu"
+                            disabled
+                            readOnly
                           />
                         </div>
-                        {errors.email && (
-                          <div className="field-error-msg" role="alert">
-                            <AlertCircle size={13} />
-                            <span>{errors.email}</span>
-                          </div>
-                        )}
+                        <span className="field-hint">
+                          Your email address identifies your account and cannot be changed here.
+                        </span>
                       </div>
                     </div>
 
@@ -932,40 +923,6 @@ function UserProfile() {
                           Official university student registration code cannot be self-modified.
                         </span>
                       </div>
-
-                      <div className="form-group">
-                        <label htmlFor="residence" className="form-label">
-                          <span>Campus Residence / Room</span>
-                        </label>
-                        <div className="form-input-wrap">
-                          <Building2 size={16} className="input-icon-lead" />
-                          <input
-                            id="residence"
-                            type="text"
-                            className="form-input"
-                            value={formData.residence}
-                            onChange={(e) => handleInputChange('residence', e.target.value)}
-                            placeholder="e.g. Hostel Block A, Room 204"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="form-group">
-                      <label htmlFor="emergencyContact" className="form-label">
-                        <span>Emergency Guardian Contact</span>
-                      </label>
-                      <div className="form-input-wrap">
-                        <Phone size={16} className="input-icon-lead" />
-                        <input
-                          id="emergencyContact"
-                          type="text"
-                          className="form-input"
-                          value={formData.emergencyContact}
-                          onChange={(e) => handleInputChange('emergencyContact', e.target.value)}
-                          placeholder="e.g. +1 (555) 309-8812 (Guardian)"
-                        />
-                      </div>
                     </div>
 
                     <div className="form-actions-bar">
@@ -985,12 +942,12 @@ function UserProfile() {
                         {isSaving ? (
                           <>
                             <Loader2 size={16} className="animate-spin" />
-                            <span>Demo Saving...</span>
+                            <span>Saving...</span>
                           </>
                         ) : (
                           <>
                             <Save size={16} />
-                            <span>Demo Save (API Required)</span>
+                            <span>Save Changes</span>
                           </>
                         )}
                       </button>
@@ -1029,45 +986,6 @@ function UserProfile() {
                       ENROLLED
                     </span>
                     <span>{userProfile.accountCreatedDate.split(',')[1] || '2024'}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Maintenance Activity Mini Stats (Demo Data) */}
-              <div className="profile-card">
-                <div className="profile-card__header">
-                  <h4 className="profile-card__title">
-                    <Sparkles size={16} style={{ color: '#0284c7' }} />
-                    <span>Maintenance Activity (Demo)</span>
-                  </h4>
-                  <span style={{ fontSize: '0.7rem', color: '#64748b', fontStyle: 'italic' }}>
-                    Sample data - requires backend API
-                  </span>
-                </div>
-                <div className="profile-card__body">
-                  <div className="stats-mini-grid">
-                    <div className="stat-mini-box">
-                      <span className="stat-mini-num">24</span>
-                      <span className="stat-mini-label">Total Logged</span>
-                    </div>
-                    <div className="stat-mini-box">
-                      <span className="stat-mini-num" style={{ color: '#059669' }}>
-                        10
-                      </span>
-                      <span className="stat-mini-label">Resolved</span>
-                    </div>
-                    <div className="stat-mini-box">
-                      <span className="stat-mini-num" style={{ color: '#2563eb' }}>
-                        6
-                      </span>
-                      <span className="stat-mini-label">In Progress</span>
-                    </div>
-                    <div className="stat-mini-box">
-                      <span className="stat-mini-num" style={{ color: '#eab308' }}>
-                        3
-                      </span>
-                      <span className="stat-mini-label">Reviews Sent</span>
-                    </div>
                   </div>
                 </div>
               </div>

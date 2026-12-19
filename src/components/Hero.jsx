@@ -60,7 +60,7 @@ function Hero() {
           <div className="dashboard-card">
             <div className="dashboard-card__header">
               <div>
-                <p className="dashboard-card__label">Live Dashboard</p>
+                <p className="dashboard-card__label">Dashboard Preview</p>
                 <h3>Campus Maintenance Overview</h3>
               </div>
               <span className="dashboard-card__status">

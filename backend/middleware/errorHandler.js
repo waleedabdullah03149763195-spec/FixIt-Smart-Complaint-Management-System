@@ -24,6 +24,7 @@ const PG_UNIQUE_MESSAGES = {
   users_email_key: 'An account with this email address already exists.',
   users_student_staff_id_key:
     'An account with this Student / Staff ID already exists.',
+  users_staff_id_key: 'An account with this Staff ID already exists.',
   feedback_complaint_id_user_id_key:
     'Feedback has already been submitted for this complaint.',
 }
@@ -38,6 +39,7 @@ function formatPostgresError(err) {
     if (constraint === 'users_email_key') errors = { email: message }
     else if (constraint === 'users_student_staff_id_key')
       errors = { studentStaffId: message }
+    else if (constraint === 'users_staff_id_key') errors = { staffId: message }
     else if (constraint === 'feedback_complaint_id_user_id_key')
       errors = { complaint: message }
     return { statusCode: 409, message, errors }
@@ -80,6 +82,8 @@ function formatPostgresError(err) {
  * Global Express error-handling middleware.
  */
 export function errorHandler(err, req, res, _next) {
+  // _next is required by Express to recognise this as an error handler.
+  void _next
   let statusCode =
     err.statusCode || (res.statusCode && res.statusCode !== 200 ? res.statusCode : 500)
   let message = err.message || 'Internal server error'

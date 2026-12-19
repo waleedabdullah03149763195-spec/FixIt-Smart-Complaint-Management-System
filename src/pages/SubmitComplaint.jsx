@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AlertCircle,
@@ -6,14 +6,11 @@ import {
   Check,
   CheckCircle2,
   Copy,
-  File,
   FileText,
   Loader2,
   PlusCircle,
   Send,
-  UploadCloud,
   Wrench,
-  X,
 } from 'lucide-react'
 import { createComplaint } from '../services/complaintService'
 import './SubmitComplaint.css'
@@ -66,15 +63,11 @@ const MAX_DESC_CHARS = 600
 
 function SubmitComplaint() {
   const [formData, setFormData] = useState(INITIAL_FORM)
-  const [selectedFiles, setSelectedFiles] = useState([])
   const [errors, setErrors] = useState({})
   const [submitError, setSubmitError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [isDragOver, setIsDragOver] = useState(false)
   const [submittedData, setSubmittedData] = useState(null)
   const [copiedId, setCopiedId] = useState(false)
-
-  const fileInputRef = useRef(null)
 
   const handleChange = (e) => {
     const { name, value } = e.target
@@ -86,53 +79,6 @@ function SubmitComplaint() {
 
   const handlePrioritySelect = (level) => {
     setFormData((prev) => ({ ...prev, priority: level }))
-  }
-
-  // File selection and preview handler
-  const handleFiles = (fileList) => {
-    const newFiles = Array.from(fileList).map((file) => ({
-      id: Math.random().toString(36).substring(2, 9),
-      name: file.name,
-      size: (file.size / (1024 * 1024)).toFixed(2) + ' MB',
-      isImage: file.type.startsWith('image/'),
-      previewUrl: file.type.startsWith('image/') ? URL.createObjectURL(file) : null,
-      rawFile: file,
-    }))
-
-    setSelectedFiles((prev) => [...prev, ...newFiles])
-  }
-
-  const handleFileInputChange = (e) => {
-    if (e.target.files && e.target.files.length > 0) {
-      handleFiles(e.target.files)
-    }
-  }
-
-  const handleRemoveFile = (id) => {
-    setSelectedFiles((prev) => {
-      const target = prev.find((f) => f.id === id)
-      if (target && target.previewUrl) {
-        URL.revokeObjectURL(target.previewUrl)
-      }
-      return prev.filter((f) => f.id !== id)
-    })
-  }
-
-  const handleDragOver = (e) => {
-    e.preventDefault()
-    setIsDragOver(true)
-  }
-
-  const handleDragLeave = () => {
-    setIsDragOver(false)
-  }
-
-  const handleDrop = (e) => {
-    e.preventDefault()
-    setIsDragOver(false)
-    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      handleFiles(e.dataTransfer.files)
-    }
   }
 
   const validate = () => {
@@ -201,7 +147,6 @@ function SubmitComplaint() {
         ...formData,
         id: created?._id || created?.id || '',
         location: created?.location || location,
-        filesCount: selectedFiles.length,
         submittedAt: createdDate.toLocaleDateString('en-US', {
           month: 'short',
           day: 'numeric',
@@ -212,7 +157,6 @@ function SubmitComplaint() {
       })
 
       setFormData(INITIAL_FORM)
-      setSelectedFiles([])
     } catch (err) {
       if (err?.errors && typeof err.errors === 'object') {
         setErrors(err.errors)
@@ -233,7 +177,6 @@ function SubmitComplaint() {
   const handleResetForm = () => {
     setSubmittedData(null)
     setFormData(INITIAL_FORM)
-    setSelectedFiles([])
     setErrors({})
     setSubmitError('')
   }
@@ -320,10 +263,6 @@ function SubmitComplaint() {
                 <div className="summary-item">
                   <span>Priority Level</span>
                   <strong>{submittedData.priority} Priority</strong>
-                </div>
-                <div className="summary-item">
-                  <span>Attachments</span>
-                  <strong>{submittedData.filesCount} file(s) attached</strong>
                 </div>
                 <div className="summary-item">
                   <span>Submission Time</span>
@@ -570,86 +509,6 @@ function SubmitComplaint() {
                       </div>
                     </div>
                   </div>
-
-                  {/* Section 5: File Attachments */}
-                  <div className="submit-form-section">
-                    <h2 className="submit-section-title">
-                      <UploadCloud size={18} style={{ color: 'var(--primary)' }} />
-                      <span>5. Upload Photos or Supporting Files</span>
-                    </h2>
-
-                    {/* Drag and Drop Zone */}
-                    <div
-                      className={`file-upload-dropzone ${
-                        isDragOver ? 'file-upload-dropzone--dragover' : ''
-                      }`}
-                      onDragOver={handleDragOver}
-                      onDragLeave={handleDragLeave}
-                      onDrop={handleDrop}
-                      onClick={() => fileInputRef.current?.click()}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          fileInputRef.current?.click()
-                        }
-                      }}
-                      aria-label="Upload files dropzone"
-                    >
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        multiple
-                        accept="image/png,image/jpeg,image/webp,application/pdf"
-                        className="file-upload-input"
-                        onChange={handleFileInputChange}
-                      />
-                      <div className="file-upload-icon-wrap" aria-hidden="true">
-                        <UploadCloud size={24} />
-                      </div>
-                      <div className="file-upload-text">
-                        <strong>Click to upload or drag and drop files</strong>
-                        <span>Supports PNG, JPG, JPEG, WEBP or PDF documents up to 10MB</span>
-                      </div>
-                    </div>
-
-                    {/* Uploaded Files Preview Cards */}
-                    {selectedFiles.length > 0 && (
-                      <div className="uploaded-files-list">
-                        {selectedFiles.map((f) => (
-                          <div key={f.id} className="uploaded-file-card">
-                            {f.isImage && f.previewUrl ? (
-                              <img
-                                src={f.previewUrl}
-                                alt={f.name}
-                                className="uploaded-file-preview"
-                              />
-                            ) : (
-                              <div className="uploaded-file-icon">
-                                <File size={20} />
-                              </div>
-                            )}
-                            <div className="uploaded-file-info">
-                              <span className="uploaded-file-name" title={f.name}>
-                                {f.name}
-                              </span>
-                              <span className="uploaded-file-size">{f.size}</span>
-                            </div>
-                            <button
-                              type="button"
-                              className="uploaded-file-remove"
-                              onClick={() => handleRemoveFile(f.id)}
-                              aria-label={`Remove file ${f.name}`}
-                            >
-                              <X size={16} />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-
 
                   {/* Submit Actions */}
                   <div className="submit-form-actions">

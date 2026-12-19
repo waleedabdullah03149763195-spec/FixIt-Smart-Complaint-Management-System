@@ -66,8 +66,9 @@ function ContactForm() {
           <p className="section-eyebrow">Send a Message</p>
           <h2 className="section-title">Tell us how we can help</h2>
           <p className="section-subtitle">
-            Fill out the form below. This is a frontend demo only—your message
-            will not be emailed or stored on a server.
+            Fill out the form below. This form is not connected to email
+            yet—your message will not be sent or stored. To reach us, use
+            the contact details on this page.
           </p>
         </div>
 
@@ -79,7 +80,7 @@ function ContactForm() {
                 <strong>Message ready</strong>
                 <p>
                   Your form was validated successfully. No message was sent or
-                  saved—this is a demo submission only.
+                  saved—the contact form is not connected to email yet.
                 </p>
               </div>
             </div>

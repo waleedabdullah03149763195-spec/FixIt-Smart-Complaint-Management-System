@@ -174,12 +174,13 @@ function ForgotPassword() {
               </div>
             )}
 
-            {/* Demo Notice */}
+            {/* Reset email notice */}
             <div className="forgot-demo-note">
               <AlertCircle size={16} />
               <span>
-                <strong>Frontend Demo:</strong> In a production environment, you would receive an
-                email with an encrypted token valid for 60 minutes.
+                If email sending is configured on the server, you will receive
+                a reset link valid for 15 minutes. Check your inbox (and spam
+                folder) after submitting.
               </span>
             </div>
 

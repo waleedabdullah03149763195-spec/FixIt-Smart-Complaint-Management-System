@@ -284,6 +284,35 @@ export async function updateUserPassword(userId, plainPassword) {
   )
 }
 
+/**
+ * Update a user's own editable profile fields (fullName, phone,
+ * department). Role, email, password and IDs can never change here.
+ * Returns the updated safe user, or null when the user does not exist.
+ */
+export async function updateUserProfile(userId, { fullName, phone, department }) {
+  const sets = []
+  const params = []
+  if (fullName !== undefined) {
+    params.push(fullName.trim())
+    sets.push(`full_name = $${params.length}`)
+  }
+  if (phone !== undefined) {
+    params.push(phone === null ? null : phone.trim())
+    sets.push(`phone = $${params.length}`)
+  }
+  if (department !== undefined) {
+    params.push(department.trim())
+    sets.push(`department = $${params.length}`)
+  }
+  if (sets.length === 0) return findUserById(userId)
+  params.push(userId)
+  const result = await query(
+    `UPDATE users SET ${sets.join(', ')} WHERE id = $${params.length} RETURNING *`,
+    params
+  )
+  return toSafeUser(result.rows[0])
+}
+
 export default {
   USER_ROLES,
   STAFF_ID_PREFIXES,
@@ -304,4 +333,5 @@ export default {
   setResetToken,
   clearResetToken,
   updateUserPassword,
+  updateUserProfile,
 }
