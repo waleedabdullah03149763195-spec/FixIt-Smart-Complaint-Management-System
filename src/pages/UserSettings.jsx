@@ -316,7 +316,7 @@ function UserSettings() {
       })
       setToastMessage({
         type: 'success',
-        text: 'Password changed successfully.',
+        text: 'New password saved successfully. Use it next time you sign in.',
       })
     } catch (error) {
       const apiErrors = error?.errors || {}
@@ -1228,7 +1228,8 @@ function UserSettings() {
                             onChange={(e) =>
                               setPasswordForm({ ...passwordForm, currentPassword: e.target.value })
                             }
-                            placeholder="••••••••••••"
+                            placeholder="Enter your current password"
+                            autoComplete="current-password"
                           />
                           <button
                             type="button"
@@ -1358,7 +1359,7 @@ function UserSettings() {
                         ) : (
                           <>
                             <KeyRound size={15} />
-                            <span>Update Password</span>
+                            <span>Save New Password</span>
                           </>
                         )}
                       </button>
