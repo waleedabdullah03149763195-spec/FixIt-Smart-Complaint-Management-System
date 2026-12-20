@@ -36,6 +36,16 @@ import './ManageTechnicians.css'
 import { defaultStaffPassword } from '../utils/defaultPassword'
 import { useAuth } from '../context/AuthContext'
 
+const SPECIALIZATIONS = [
+  'Plumbing',
+  'HVAC / Air Conditioning',
+  'Electrical',
+  'Carpentry & Furniture',
+  'IT & Networking',
+  'Civil & Building Maintenance',
+  'General Maintenance',
+]
+
 const DEPARTMENTS = [
   'All Departments',
   'Computer Science & IT',
@@ -94,7 +104,7 @@ function ManageTechnicians() {
     email: '',
     password: '',
     phone: '',
-    department: 'Computer Science & IT',
+    department: 'Plumbing',
     // Role for the account being created in the Add form: the same form
     // creates technicians (TECH-...) and managers (MGR-...).
     staffRole: 'technician',
@@ -1065,7 +1075,9 @@ function ManageTechnicians() {
                     <input
                       type="email"
                       className={`modal-input ${formErrors.email ? 'modal-input--error' : ''}`}
-                      placeholder="s.rodriguez@campus-facilities.edu"
+                      placeholder="Technician ki apni email likhein"
+                      autoComplete="off"
+                      name="staff-email"
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                     />
@@ -1081,7 +1093,7 @@ function ManageTechnicians() {
                     <select
                       className="modal-input"
                       value={formData.staffRole}
-                      onChange={(e) => setFormData({ ...formData, staffRole: e.target.value })}
+                      onChange={(e) => setFormData({ ...formData, staffRole: e.target.value, department: e.target.value === 'manager' ? 'Computer Science & IT' : 'Plumbing' })}
                     >
                       <option value="technician">Technician</option>
                       <option value="manager">Manager</option>
@@ -1143,14 +1155,17 @@ function ManageTechnicians() {
 
                   <div className="modal-form-group">
                     <label className="modal-label">
-                      <span>Department</span>
+                      <span>{formData.staffRole === 'manager' ? 'Department' : 'Specialization (kis cheez ka technician hai)'}</span>
                     </label>
                     <select
                       className="modal-input"
                       value={formData.department}
                       onChange={(e) => setFormData({ ...formData, department: e.target.value })}
                     >
-                      {DEPARTMENTS.filter((d) => d !== 'All Departments').map((dept) => (
+                      {(formData.staffRole === 'manager'
+                        ? DEPARTMENTS.filter((d) => d !== 'All Departments')
+                        : SPECIALIZATIONS
+                      ).map((dept) => (
                         <option key={dept} value={dept}>
                           {dept}
                         </option>
