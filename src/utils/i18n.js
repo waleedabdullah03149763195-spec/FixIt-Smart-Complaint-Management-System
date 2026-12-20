@@ -55,20 +55,24 @@ const URDU = {
 let observer = null
 let active = false
 
-function translateNode(node) {
+const ENGLISH = Object.fromEntries(
+  Object.entries(URDU).map(([en, ur]) => [ur, en]),
+)
+
+function translateNode(node, dictionary = URDU) {
   if (node.nodeType === Node.TEXT_NODE) {
     const trimmed = node.nodeValue.trim()
-    if (URDU[trimmed]) {
-      node.nodeValue = node.nodeValue.replace(trimmed, URDU[trimmed])
+    if (dictionary[trimmed]) {
+      node.nodeValue = node.nodeValue.replace(trimmed, dictionary[trimmed])
     }
     return
   }
   if (node.nodeType !== Node.ELEMENT_NODE) return
   if (['SCRIPT', 'STYLE', 'TEXTAREA'].includes(node.tagName)) return
-  if (node.placeholder && URDU[node.placeholder]) {
-    node.placeholder = URDU[node.placeholder]
+  if (node.placeholder && dictionary[node.placeholder]) {
+    node.placeholder = dictionary[node.placeholder]
   }
-  node.childNodes.forEach(translateNode)
+  node.childNodes.forEach((child) => translateNode(child, dictionary))
 }
 
 export function setUrduTranslation(enabled) {
@@ -84,7 +88,7 @@ export function setUrduTranslation(enabled) {
     active = false
     observer?.disconnect()
     observer = null
-    // Reload restores the original English text cleanly.
-    window.location.reload()
+    // Translate back in place so unsaved Settings choices are not lost.
+    translateNode(document.body, ENGLISH)
   }
 }
