@@ -97,6 +97,7 @@ function ManageUsers() {
   const [searchQuery, setSearchQuery] = useState('')
   const [departmentFilter, setDepartmentFilter] = useState('All Departments')
   const [statusFilter, setStatusFilter] = useState('All Statuses')
+  const [roleFilter, setRoleFilter] = useState('all')
   const [sortBy, setSortBy] = useState('name-asc') // 'name-asc' | 'name-desc' | 'date-desc' | 'id-asc'
   const [currentPage, setCurrentPage] = useState(1)
 
@@ -206,8 +207,9 @@ function ManageUsers() {
         departmentFilter === 'All Departments' || row.department === departmentFilter
       const matchesStatus =
         statusFilter === 'All Statuses' || row.status === statusFilter
+      const matchesRole = roleFilter === 'all' || row.role === roleFilter
 
-      return matchesSearch && matchesDept && matchesStatus
+      return matchesSearch && matchesDept && matchesStatus && matchesRole
     })
 
     // Sort
@@ -220,7 +222,7 @@ function ManageUsers() {
     })
 
     return result
-  }, [users, searchQuery, departmentFilter, statusFilter, sortBy])
+  }, [users, searchQuery, departmentFilter, statusFilter, roleFilter, sortBy])
 
   // Pagination calculation
   const totalPages = Math.max(1, Math.ceil(processedUsers.length / ITEMS_PER_PAGE))
@@ -240,6 +242,7 @@ function ManageUsers() {
     setSearchQuery('')
     setDepartmentFilter('All Departments')
     setStatusFilter('All Statuses')
+    setRoleFilter('all')
     setSortBy('name-asc')
     setCurrentPage(1)
   }
@@ -713,6 +716,33 @@ function ManageUsers() {
           {/* ================================================================
               2. Search, Filter & Sort Toolbar
               ================================================================ */}
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+            {[
+              ['all', 'All Users'],
+              ['user', 'Students'],
+              ['technician', 'Technicians'],
+              ['manager', 'Managers'],
+              ['admin', 'Admins'],
+            ].map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => handleFilterChange(setRoleFilter, value)}
+                style={{
+                  padding: '0.55rem 1.1rem',
+                  borderRadius: '999px',
+                  border: '1px solid #cbd5e1',
+                  cursor: 'pointer',
+                  fontWeight: 600,
+                  background: roleFilter === value ? '#2563eb' : '#ffffff',
+                  color: roleFilter === value ? '#ffffff' : '#334155',
+                }}
+              >
+                {label} ({value === 'all' ? users.length : users.filter((u) => u.role === value).length})
+              </button>
+            ))}
+          </div>
+
           <div className="users-toolbar-card">
             <div className="users-toolbar-left">
               <div className="users-search-wrap">
