@@ -15,7 +15,7 @@ import {
   findUserByStaffId,
   findUserByStudentStaffId,
   approveStaffAccount,
-  deletePendingStaffAccount,
+  deleteUserCascade,
   findUserById,
   findUsersByRole,
   generateStaffId,
@@ -670,43 +670,37 @@ export async function approveStaffRegistration(req, res, next) {
 
 /**
  * DELETE /api/rbac/users/:id  (admin only)
- * Rejects a pending technician/manager registration request.
+ * Delete any non-admin account (student/technician/manager) with cascade.
+ * The admin account itself can never be deleted here.
  */
-export async function rejectStaffRegistration(req, res, next) {
+export async function deleteUserAccount(req, res, next) {
   try {
     const target = await findUserById(req.params.id)
-    if (!target) {
-      return next(createHttpError(404, 'Account not found.'))
+    if (!target) return next(createHttpError(404, 'Account not found.'))
+    if (target.role === 'admin' || target.id === req.user.id) {
+      return next(createHttpError(403, 'The admin account cannot be deleted.'))
     }
-    if (target.role !== 'technician' && target.role !== 'manager') {
-      return next(
-        createHttpError(400, 'Only pending technician and manager requests can be rejected here.')
-      )
-    }
-    if (target.isVerified) {
-      return next(createHttpError(400, 'This account is already approved and cannot be rejected.'))
-    }
-    await deletePendingStaffAccount(target.id)
+    await deleteUserCascade(target.id)
     return res.status(200).json({
       success: true,
-      message: `${target.fullName}'s ${target.role} request has been rejected.`,
+      message: `${target.fullName} (${target.role}) has been deleted.`,
     })
   } catch (error) {
     return next(error)
   }
 }
 
-
 /**
  * PATCH /api/rbac/users/:id  (admin only)
- * Edit a technician/manager account: name, email, phone, department.
+ * Edit any non-admin account: name, email, phone, department,
+ * student ID (students), and isActive (activate/deactivate).
  */
 export async function updateStaffAccount(req, res, next) {
   try {
     const target = await findUserById(req.params.id)
     if (!target) return next(createHttpError(404, 'Account not found.'))
-    if (target.role !== 'technician' && target.role !== 'manager') {
-      return next(createHttpError(400, 'Only technician and manager accounts can be edited here.'))
+    if (target.role === 'admin' || target.id === req.user.id) {
+      return next(createHttpError(403, 'The admin account cannot be edited or deactivated here.'))
     }
     const payload = req.body && typeof req.body === 'object' ? req.body : {}
     const errors = {}
@@ -722,14 +716,28 @@ export async function updateStaffAccount(req, res, next) {
       else updates.email = normalized
     }
     if (payload.phone !== undefined) {
-      const err = phoneError(payload.phone)
-      if (err) errors.phone = err
-      else updates.phone = String(payload.phone).trim()
+      if (payload.phone === null || payload.phone === '') updates.phone = null
+      else {
+        const err = phoneError(payload.phone)
+        if (err) errors.phone = err
+        else updates.phone = String(payload.phone).trim()
+      }
     }
     if (payload.department !== undefined) {
       if (typeof payload.department !== 'string' || !payload.department.trim()) {
         errors.department = 'Department is required.'
       } else updates.department = payload.department.trim()
+    }
+    if (payload.studentStaffId !== undefined) {
+      if (target.role !== 'user') {
+        errors.studentStaffId = 'Only students have a Student ID.'
+      } else if (!/^\d{4,10}$/.test(String(payload.studentStaffId).trim())) {
+        errors.studentStaffId = 'Student ID must be 4-10 digits.'
+      } else updates.studentStaffId = String(payload.studentStaffId).trim()
+    }
+    if (payload.isActive !== undefined) {
+      if (typeof payload.isActive !== 'boolean') errors.isActive = 'isActive must be true or false.'
+      else updates.isActive = payload.isActive
     }
     if (Object.keys(errors).length > 0) {
       return next(createHttpError(400, 'Validation failed.', errors))
@@ -739,6 +747,13 @@ export async function updateStaffAccount(req, res, next) {
       if (existing && existing.id !== target.id) {
         const message = 'An account with this email address already exists.'
         return next(createHttpError(409, message, { email: message }))
+      }
+    }
+    if (updates.studentStaffId && updates.studentStaffId !== target.studentStaffId) {
+      const existing = await findUserByStudentStaffId(updates.studentStaffId)
+      if (existing && existing.id !== target.id) {
+        const message = 'This Student ID is already in use.'
+        return next(createHttpError(409, message, { studentStaffId: message }))
       }
     }
     const updated = await updateUserProfile(target.id, updates)
@@ -769,6 +784,11 @@ export async function loginUser(req, res, next) {
       return next(createHttpError(401, 'Invalid email or password.'))
     }
 
+    if (user.isActive === false) {
+      return next(
+        createHttpError(403, 'Your account has been deactivated by the admin. Please contact the campus administration.')
+      )
+    }
     if (
       (user.role === 'technician' || user.role === 'manager') &&
       !user.isVerified

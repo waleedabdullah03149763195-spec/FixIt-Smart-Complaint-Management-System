@@ -38,6 +38,8 @@ import {
   listUsers,
   createStaffAccount,
   rejectStaffRegistration,
+  updateStaffAccount,
+  deleteUserAccount,
 } from '../services/adminService'
 
 const STATUSES = ['All Statuses', 'Active', 'Inactive', 'Pending Verification']
@@ -64,8 +66,10 @@ function mapUserToRow(raw) {
         ? created.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
         : '—',
     registrationTime: created && !Number.isNaN(created.getTime()) ? created.getTime() : 0,
-    status: raw.isVerified ? 'Active' : 'Pending Verification',
+    status: raw.isActive === false ? 'Inactive' : raw.isVerified ? 'Active' : 'Pending Verification',
     isVerified: Boolean(raw.isVerified),
+    isActive: raw.isActive !== false,
+    studentStaffId: raw.studentStaffId || '',
   }
 }
 
@@ -118,6 +122,10 @@ function ManageUsers() {
     phone: '',
   })
   const [managerErrors, setManagerErrors] = useState({})
+  const [editUser, setEditUser] = useState(null)
+  const [editForm, setEditForm] = useState({ name: '', email: '', phone: '', department: '', studentStaffId: '' })
+  const [editErrors, setEditErrors] = useState({})
+  const [busyId, setBusyId] = useState(null)
 
   useEffect(() => {
     const fetchUsers = async () => {
@@ -170,6 +178,57 @@ function ManageUsers() {
     } finally {
       setApprovingId(null)
     }
+  }
+
+
+  const handleOpenEdit = (row) => {
+    setEditUser(row)
+    setEditForm({ name: row.name, email: row.email, phone: row.phone === 'Not provided' ? '' : row.phone, department: row.department, studentStaffId: row.studentStaffId || '' })
+    setEditErrors({})
+  }
+  const handleSaveEdit = async () => {
+    const errors = {}
+    if (nameError(editForm.name)) errors.name = nameError(editForm.name)
+    if (emailError(editForm.email)) errors.email = emailError(editForm.email)
+    if (editForm.phone.trim() && phoneError(editForm.phone)) errors.phone = phoneError(editForm.phone)
+    if (!editForm.department.trim()) errors.department = 'Department is required.'
+    if (editUser.role === 'user' && !/^\d{4,10}$/.test(editForm.studentStaffId.trim())) errors.studentStaffId = 'Student ID must be 4-10 digits.'
+    setEditErrors(errors)
+    if (Object.keys(errors).length) return
+    setBusyId(editUser.id)
+    try {
+      const payload = { fullName: editForm.name.trim(), email: editForm.email.trim(), phone: editForm.phone.trim() || null, department: editForm.department.trim() }
+      if (editUser.role === 'user') payload.studentStaffId = editForm.studentStaffId.trim()
+      await updateStaffAccount(editUser.id, payload)
+      setToastMessage({ type: 'success', text: `${editForm.name.trim()} updated.` })
+      setEditUser(null)
+      setReloadKey((k) => k + 1)
+    } catch (err) {
+      setEditErrors({ submit: err?.errors?.email || err?.errors?.studentStaffId || err?.message || 'Could not update this account.' })
+    } finally { setBusyId(null) }
+  }
+  const handleToggleActive = async (row) => {
+    const action = row.isActive ? 'deactivate' : 'activate'
+    if (!window.confirm(`${action === 'deactivate' ? 'Deactivate' : 'Activate'} ${row.name} (${row.roleLabel})?${row.isActive ? ' They will not be able to sign in.' : ''}`)) return
+    setBusyId(row.id)
+    try {
+      await updateStaffAccount(row.id, { isActive: !row.isActive })
+      setToastMessage({ type: 'success', text: `${row.name} ${row.isActive ? 'deactivated' : 'activated'}.` })
+      setReloadKey((k) => k + 1)
+    } catch (err) {
+      setToastMessage({ type: 'error', text: err?.message || `Could not ${action} this account.` })
+    } finally { setBusyId(null) }
+  }
+  const handleDelete = async (row) => {
+    if (!window.confirm(`Delete ${row.name} (${row.roleLabel}, ${row.email}) permanently? Their complaints and feedback will also be deleted. This cannot be undone.`)) return
+    setBusyId(row.id)
+    try {
+      const data = await deleteUserAccount(row.id)
+      setToastMessage({ type: 'success', text: data.message })
+      setReloadKey((k) => k + 1)
+    } catch (err) {
+      setToastMessage({ type: 'error', text: err?.message || 'Could not delete this account.' })
+    } finally { setBusyId(null) }
   }
 
   // Department filter options derived from the real accounts.
@@ -325,10 +384,6 @@ function ManageUsers() {
     }
   }
 
-  // Editing, status changes and deletion have no backend endpoint yet, so
-  // those buttons are disabled with this note instead of pretending to work.
-  const comingSoonNote = 'Coming soon — user editing is not available yet'
-  const deleteSoonNote = 'Coming soon — user deletion is not available yet'
 
   return (
     <div className="manage-users-layout">
@@ -996,33 +1051,15 @@ function ManageUsers() {
                                 </>
                               )}
 
-                            <button
-                              type="button"
-                              className="btn-action-icon"
-                              disabled
-                              title={comingSoonNote}
-                              style={{ opacity: 0.45, cursor: 'not-allowed' }}
-                            >
+                            <button type="button" className="btn-action-icon" disabled={row.role === 'admin' || busyId === row.id} title={row.role === 'admin' ? 'Admin account is protected' : 'Edit user'} onClick={() => handleOpenEdit(row)}>
                               <Edit3 size={14} />
                             </button>
 
-                            <button
-                              type="button"
-                              className="btn-action-icon"
-                              disabled
-                              title={comingSoonNote}
-                              style={{ color: '#d97706', opacity: 0.45, cursor: 'not-allowed' }}
-                            >
+                            <button type="button" className="btn-action-icon" disabled={row.role === 'admin' || busyId === row.id} title={row.role === 'admin' ? 'Admin account is protected' : row.isActive ? 'Deactivate user' : 'Activate user'} style={{ color: row.isActive ? '#d97706' : '#16a34a' }} onClick={() => handleToggleActive(row)}>
                               <Power size={14} />
                             </button>
 
-                            <button
-                              type="button"
-                              className="btn-action-icon"
-                              disabled
-                              title={deleteSoonNote}
-                              style={{ color: '#ef4444', opacity: 0.45, cursor: 'not-allowed' }}
-                            >
+                            <button type="button" className="btn-action-icon" disabled={row.role === 'admin' || busyId === row.id} title={row.role === 'admin' ? 'Admin account is protected' : 'Delete user'} style={{ color: '#ef4444' }} onClick={() => handleDelete(row)}>
                               <Trash2 size={14} />
                             </button>
                           </div>
@@ -1078,24 +1115,14 @@ function ManageUsers() {
                       <Eye size={13} />
                       <span>Details</span>
                     </button>
-                    <button
-                      type="button"
-                      className="btn-tech-card-action"
-                      disabled
-                      title={comingSoonNote}
-                      style={{ opacity: 0.45, cursor: 'not-allowed' }}
-                    >
-                      <Edit3 size={13} />
-                      <span>Edit</span>
+                    <button type="button" className="btn-tech-card-action" disabled={row.role === 'admin' || busyId === row.id} onClick={() => handleOpenEdit(row)}>
+                      <Edit3 size={13} /><span>Edit</span>
                     </button>
-                    <button
-                      type="button"
-                      className="btn-tech-card-action"
-                      disabled
-                      title={deleteSoonNote}
-                      style={{ color: '#ef4444', opacity: 0.45, cursor: 'not-allowed' }}
-                    >
-                      <Trash2 size={13} />
+                    <button type="button" className="btn-tech-card-action" disabled={row.role === 'admin' || busyId === row.id} onClick={() => handleToggleActive(row)}>
+                      <Power size={13} /><span>{row.isActive ? 'Deactivate' : 'Activate'}</span>
+                    </button>
+                    <button type="button" className="btn-tech-card-action" disabled={row.role === 'admin' || busyId === row.id} style={{ color: '#ef4444' }} onClick={() => handleDelete(row)}>
+                      <Trash2 size={13} /><span>Delete</span>
                     </button>
                   </div>
                 </div>
@@ -1234,7 +1261,6 @@ function ManageUsers() {
               </div>
 
               <p style={{ fontSize: '0.8rem', color: 'var(--muted)', marginTop: '0.85rem' }}>
-                {comingSoonNote}.
               </p>
             </div>
 
@@ -1245,6 +1271,42 @@ function ManageUsers() {
                 onClick={() => setDetailsModalOpen(false)}
               >
                 Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+
+      {editUser && (
+        <div className="modal-backdrop" onClick={() => setEditUser(null)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 560 }}>
+            <div className="modal-header">
+              <h3>Edit {editUser.roleLabel}: {editUser.name}</h3>
+              <button type="button" className="modal-close" onClick={() => setEditUser(null)}><X size={18} /></button>
+            </div>
+            <div className="modal-body">
+              {[
+                ['name', 'Full Name *', 'text'],
+                ['email', 'Email *', 'email'],
+                ['phone', 'Phone Number', 'tel'],
+                ['department', editUser.role === 'technician' ? 'Specialization *' : 'Department *', 'text'],
+                ...(editUser.role === 'user' ? [['studentStaffId', 'Student ID *', 'text']] : []),
+              ].map(([key, label, type]) => (
+                <div className="modal-form-group" key={key} style={{ marginBottom: '0.9rem' }}>
+                  <label className="modal-label"><span>{label}</span></label>
+                  <input type={type} className="modal-input" value={editForm[key]} autoComplete="off" name={`edit-${key}`}
+                    readOnly={key === 'email'} onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
+                    onChange={(e) => setEditForm({ ...editForm, [key]: e.target.value })} />
+                  {editErrors[key] && <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>{editErrors[key]}</span>}
+                </div>
+              ))}
+              {editErrors.submit && <p style={{ color: '#dc2626', fontSize: '0.84rem' }}>{editErrors.submit}</p>}
+            </div>
+            <div className="modal-footer">
+              <button type="button" className="btn-settings-cancel" onClick={() => setEditUser(null)}>Cancel</button>
+              <button type="button" className="btn-settings-save" disabled={busyId === editUser.id} onClick={handleSaveEdit}>
+                {busyId === editUser.id ? 'Saving...' : 'Save Changes'}
               </button>
             </div>
           </div>

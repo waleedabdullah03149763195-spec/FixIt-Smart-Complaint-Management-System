@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs'
 import crypto from 'crypto'
-import { query } from '../config/db.js'
+import { pool, query } from '../config/db.js'
 import { toIso } from './helpers.js'
 import { emailError, nameError, passwordError, phoneError } from '../utils/validation.js'
 
@@ -123,6 +123,7 @@ export function toSafeUser(row) {
     studentStaffId: row.student_staff_id ?? null,
     staffId: row.staff_id ?? null,
     isVerified: row.is_verified ?? false,
+    isActive: row.is_active ?? true,
     createdByAdmin: row.created_by_admin ?? false,
     department: row.department ?? '',
     phone: row.phone ?? null,
@@ -230,7 +231,7 @@ export async function findUsersByRole(role, fields = null) {
   const columns =
     fields === 'id-only'
       ? 'id'
-      : 'id, full_name, email, role, department, student_staff_id, staff_id, is_verified, created_by_admin, phone, created_at, updated_at'
+      : 'id, full_name, email, role, department, student_staff_id, staff_id, is_verified, is_active, created_by_admin, phone, created_at, updated_at'
   const result = await query(
     `SELECT ${columns} FROM users WHERE role = $1 ORDER BY full_name ASC`,
     [role]
@@ -278,7 +279,7 @@ export async function updateUserPassword(userId, plainPassword) {
  * department). Role, email, password and IDs can never change here.
  * Returns the updated safe user, or null when the user does not exist.
  */
-export async function updateUserProfile(userId, { fullName, email, phone, department, avatar, settings }) {
+export async function updateUserProfile(userId, { fullName, email, phone, department, avatar, settings, studentStaffId, isActive }) {
   const sets = []
   const params = []
   if (fullName !== undefined) {
@@ -304,6 +305,14 @@ export async function updateUserProfile(userId, { fullName, email, phone, depart
   if (settings !== undefined) {
     params.push(JSON.stringify(settings))
     sets.push(`settings = $${params.length}::jsonb`)
+  }
+  if (studentStaffId !== undefined) {
+    params.push(studentStaffId)
+    sets.push(`student_staff_id = $${params.length}`)
+  }
+  if (isActive !== undefined) {
+    params.push(Boolean(isActive))
+    sets.push(`is_active = $${params.length}`)
   }
   if (sets.length === 0) return findUserById(userId)
   params.push(userId)
@@ -335,6 +344,37 @@ export async function deletePendingStaffAccount(userId) {
   return result.rows[0] || null
 }
 
+/** Delete a user and everything that would block it, in one transaction.
+ *  Complaints assigned to them are unassigned and returned to pending. */
+export async function deleteUserCascade(userId) {
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    await client.query(
+      `UPDATE complaints
+          SET assigned_technician = NULL,
+              status = CASE WHEN status IN ('assigned', 'in-progress') THEN 'pending'::complaint_status ELSE status END
+        WHERE assigned_technician = $1`,
+      [userId]
+    )
+    await client.query('DELETE FROM feedback WHERE user_id = $1', [userId])
+    await client.query(
+      'DELETE FROM feedback WHERE complaint_id IN (SELECT id FROM complaints WHERE created_by = $1)',
+      [userId]
+    )
+    await client.query('DELETE FROM notifications WHERE recipient_id = $1', [userId])
+    await client.query('DELETE FROM complaints WHERE created_by = $1', [userId])
+    const result = await client.query('DELETE FROM users WHERE id = $1 RETURNING id', [userId])
+    await client.query('COMMIT')
+    return result.rows[0] || null
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {})
+    throw error
+  } finally {
+    client.release()
+  }
+}
+
 export default {
   USER_ROLES,
   STAFF_ID_PREFIXES,
@@ -358,4 +398,5 @@ export default {
   updateUserProfile,
   approveStaffAccount,
   deletePendingStaffAccount,
+  deleteUserCascade,
 }

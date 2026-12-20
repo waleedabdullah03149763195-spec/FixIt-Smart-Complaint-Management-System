@@ -3,7 +3,7 @@ import {
   approveStaffRegistration,
   createStaffAccount,
   listAllUsers,
-  rejectStaffRegistration,
+  deleteUserAccount,
   updateStaffAccount,
 } from '../controllers/authController.js'
 import { removeDemoData, seedDemoData } from '../controllers/demoSeedController.js'
@@ -35,7 +35,7 @@ router.get('/users', protect, authorizeRoles('admin'), listAllUsers)
 // Staff ID is allotted by the system at approval, never typed by anyone.
 router.patch('/users/:id/approve', protect, authorizeRoles('admin'), approveStaffRegistration)
 router.patch('/users/:id', protect, authorizeRoles('admin'), updateStaffAccount)
-router.delete('/users/:id', protect, authorizeRoles('admin'), rejectStaffRegistration)
+router.delete('/users/:id', protect, authorizeRoles('admin'), deleteUserAccount)
 
 export default router
 

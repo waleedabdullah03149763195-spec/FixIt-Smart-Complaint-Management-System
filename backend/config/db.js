@@ -92,6 +92,11 @@ export async function connectDB() {
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS settings JSONB NOT NULL DEFAULT '{}'::jsonb"
       )
       .catch(() => {})
+    await pool
+      .query(
+        'ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE'
+      )
+      .catch(() => {})
     const row = result.rows[0] || {}
     return {
       connected: true,

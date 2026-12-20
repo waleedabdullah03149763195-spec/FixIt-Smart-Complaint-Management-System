@@ -58,3 +58,8 @@ export async function seedDemoData() {
 export async function removeDemoData() {
   return apiRequest('/rbac/seed-demo', { method: 'DELETE' })
 }
+
+/** Delete any non-admin account (admin only). */
+export async function deleteUserAccount(userId) {
+  return apiRequest(`/rbac/users/${encodeURIComponent(userId)}`, { method: 'DELETE' })
+}

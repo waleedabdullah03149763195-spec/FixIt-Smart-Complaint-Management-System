@@ -50,6 +50,9 @@ export async function protect(req, res, next) {
       return next(createHttpError(401, 'Authentication failed. User account no longer exists.'))
     }
 
+    if (currentUser.isActive === false) {
+      return next(createHttpError(403, 'Your account has been deactivated by the admin.'))
+    }
     req.user = currentUser
     return next()
   } catch (error) {

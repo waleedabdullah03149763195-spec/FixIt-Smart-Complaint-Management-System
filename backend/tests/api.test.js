@@ -936,4 +936,49 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
     assert.equal(unknown.status, 404)
     assert.equal(unknown.data.success, false)
   })
+
+  it('admin can edit, deactivate, reactivate and delete non-admin users', async () => {
+    const admin = await registerAndLogin({
+      fullName: 'Manage Admin', email: 'manage-admin@campus.edu', password: 'password123', role: 'admin',
+    })
+    const student = await registerAndLogin({
+      fullName: 'Manage Student', email: 'manage-student@campus.edu', password: 'password123',
+    })
+    const edited = await api(`/api/rbac/users/${student.user.id}`, {
+      method: 'PATCH', token: admin.token,
+      body: { fullName: 'Managed Student', phone: '03001234567', department: 'Science Laboratories', studentStaffId: '240999' },
+    })
+    assert.equal(edited.status, 200, JSON.stringify(edited.data))
+    assert.equal(edited.data.user.fullName, 'Managed Student')
+    assert.equal(edited.data.user.studentStaffId, '240999')
+
+    const off = await api(`/api/rbac/users/${student.user.id}`, {
+      method: 'PATCH', token: admin.token, body: { isActive: false },
+    })
+    assert.equal(off.status, 200)
+    assert.equal(off.data.user.isActive, false)
+    const blocked = await api('/api/auth/login', {
+      method: 'POST', body: { email: 'manage-student@campus.edu', password: 'password123' },
+    })
+    assert.equal(blocked.status, 403)
+
+    const on = await api(`/api/rbac/users/${student.user.id}`, {
+      method: 'PATCH', token: admin.token, body: { isActive: true },
+    })
+    assert.equal(on.status, 200)
+
+    const protectedAdmin = await api(`/api/rbac/users/${admin.user.id}`, {
+      method: 'DELETE', token: admin.token,
+    })
+    assert.equal(protectedAdmin.status, 403)
+
+    const deleted = await api(`/api/rbac/users/${student.user.id}`, {
+      method: 'DELETE', token: admin.token,
+    })
+    assert.equal(deleted.status, 200, JSON.stringify(deleted.data))
+    const gone = await api('/api/auth/login', {
+      method: 'POST', body: { email: 'manage-student@campus.edu', password: 'password123' },
+    })
+    assert.equal(gone.status, 401)
+  })
 })
