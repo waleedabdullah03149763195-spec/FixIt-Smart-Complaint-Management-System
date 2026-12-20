@@ -72,31 +72,30 @@ export async function isDbConnected() {
  * Returns { connected, host, database, error } — same shape as before,
  * so server.js and the health endpoint keep working unchanged.
  */
+let migrationsPromise = null
+/** Add columns newer code needs; safe to call repeatedly (once per instance). */
+export function ensureMigrations() {
+  if (!migrationsPromise) {
+    migrationsPromise = (async () => {
+      for (const sql of [
+        "ALTER TABLE complaints ADD COLUMN IF NOT EXISTS attachments JSONB NOT NULL DEFAULT '[]'::jsonb",
+        'ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT',
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS settings JSONB NOT NULL DEFAULT '{}'::jsonb",
+        'ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE',
+      ]) {
+        await pool.query(sql).catch(() => {})
+      }
+    })()
+  }
+  return migrationsPromise
+}
+
 export async function connectDB() {
   try {
     const result = await pool.query(
       'SELECT current_database() AS database, inet_server_addr() AS host'
     )
-    // Migration-safe: databases created before complaint photos existed
-    // get the attachments column automatically on backend start.
-    await pool
-      .query(
-        "ALTER TABLE complaints ADD COLUMN IF NOT EXISTS attachments JSONB NOT NULL DEFAULT '[]'::jsonb"
-      )
-      .catch(() => {})
-    await pool
-      .query('ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT')
-      .catch(() => {})
-    await pool
-      .query(
-        "ALTER TABLE users ADD COLUMN IF NOT EXISTS settings JSONB NOT NULL DEFAULT '{}'::jsonb"
-      )
-      .catch(() => {})
-    await pool
-      .query(
-        'ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE'
-      )
-      .catch(() => {})
+    await ensureMigrations()
     const row = result.rows[0] || {}
     return {
       connected: true,
