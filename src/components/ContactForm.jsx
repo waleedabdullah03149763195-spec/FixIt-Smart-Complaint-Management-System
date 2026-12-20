@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { CheckCircle2, Send } from 'lucide-react'
+import { emailError, nameError } from '../utils/validation'
 
 const initialValues = {
   fullName: '',
@@ -23,22 +24,16 @@ function ContactForm() {
   const validate = () => {
     const nextErrors = {}
 
-    if (!values.fullName.trim()) {
-      nextErrors.fullName = 'Full name is required.'
+    if (nameError(values.fullName)) nextErrors.fullName = nameError(values.fullName)
+
+    if (emailError(values.email)) nextErrors.email = emailError(values.email)
+
+    if (values.subject.trim().length < 3) {
+      nextErrors.subject = 'Enter a complete subject (at least 3 characters).'
     }
 
-    if (!values.email.trim()) {
-      nextErrors.email = 'Email address is required.'
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) {
-      nextErrors.email = 'Please enter a valid email address.'
-    }
-
-    if (!values.subject.trim()) {
-      nextErrors.subject = 'Subject is required.'
-    }
-
-    if (!values.message.trim()) {
-      nextErrors.message = 'Message is required.'
+    if (values.message.trim().length < 10) {
+      nextErrors.message = 'Message is too short — write at least 10 characters.'
     }
 
     return nextErrors

@@ -35,6 +35,7 @@ import {
 } from 'lucide-react'
 import './AdminSettings.css'
 import { useAuth } from '../context/AuthContext'
+import { emailError } from '../utils/validation'
 
 // Default system settings shown on this page until a server settings
 // API exists. Nothing here is read from or written to the server.
@@ -144,10 +145,10 @@ function AdminSettings() {
 
   const handleAddCategory = () => {
     const trimmed = newCategoryInput.trim()
-    if (!trimmed) {
+    if (trimmed.length < 3) {
       setErrors((prev) => ({
         ...prev,
-        newCategory: 'Enter a category name before adding.',
+        newCategory: 'Enter a complete category name (at least 3 characters).',
       }))
       return
     }
@@ -184,6 +185,10 @@ function AdminSettings() {
   // against Enter-key submits and says so.
   const handleSave = (event) => {
     event.preventDefault()
+    const nextErrors = {}
+    if (settings.appName.trim().length < 3) nextErrors.appName = 'App name must be at least 3 characters.'
+    if (emailError(settings.supportEmail)) nextErrors.supportEmail = emailError(settings.supportEmail)
+    if (Object.keys(nextErrors).length > 0) { setErrors(nextErrors); return }
     showToast(
       'info',
       'System settings are not yet connected to the server — changes here are not saved.'

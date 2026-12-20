@@ -34,6 +34,7 @@ import { createStaffAccount } from '../services/adminService'
 import { getTechniciansReport } from '../services/reportService'
 import './ManageTechnicians.css'
 import { defaultStaffPassword } from '../utils/defaultPassword'
+import { emailError, nameError, passwordError, phoneError } from '../utils/validation'
 import { useAuth } from '../context/AuthContext'
 
 const SPECIALIZATIONS = [
@@ -217,20 +218,14 @@ function ManageTechnicians() {
   // Form validation
   const validateTechForm = () => {
     const errors = {}
-    if (!formData.name.trim()) errors.name = 'Full name is required.'
+    if (nameError(formData.name)) errors.name = nameError(formData.name)
 
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!formData.email.trim()) {
-      errors.email = 'Email address is required.'
-    } else if (!emailRegex.test(formData.email.trim())) {
-      errors.email = 'Enter a valid email address.'
-    }
+    if (emailError(formData.email)) errors.email = emailError(formData.email)
 
-    if (!formData.phone.trim()) errors.phone = 'Phone number is required.'
+    if (phoneError(formData.phone)) errors.phone = phoneError(formData.phone)
     // Only the Add form sets a password (edit keeps the existing one).
     if (addModalOpen) {
-      if (!formData.password.trim()) errors.password = 'Set an initial password (at least 8 characters).'
-      else if (formData.password.length < 8) errors.password = 'Password must be at least 8 characters long.'
+      if (passwordError(formData.password)) errors.password = passwordError(formData.password)
     }
 
     return errors

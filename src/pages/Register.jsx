@@ -21,6 +21,8 @@ import { useAuth } from '../context/AuthContext'
 import './Register.css'
 
 import { normalizePortal } from '../utils/portal'
+import { emailError, nameError, passwordError, phoneError, studentIdError } from '../utils/validation'
+import PasswordStrengthMeter from '../components/PasswordStrengthMeter'
 
 const DEPARTMENTS = [
   'Computer Science & Engineering',
@@ -81,48 +83,20 @@ function Register() {
   const validate = () => {
     const nextErrors = {}
 
-    // Full Name
-    if (!values.fullName.trim()) {
-      nextErrors.fullName = 'Full Name is required.'
-    } else if (values.fullName.trim().length < 2) {
-      nextErrors.fullName = 'Full Name must be at least 2 characters.'
-    }
+    if (nameError(values.fullName)) nextErrors.fullName = nameError(values.fullName)
 
-    // Email
-    if (!values.email.trim()) {
-      nextErrors.email = 'Email address is required.'
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) {
-      nextErrors.email = 'Please enter a valid email address.'
-    }
+    if (emailError(values.email)) nextErrors.email = emailError(values.email)
 
-    // Student ID
-    if (!values.studentId.trim()) {
-      nextErrors.studentId = 'Student ID is required.'
-    } else if (values.studentId.trim().length < 3) {
-      nextErrors.studentId = 'Student ID must be at least 3 characters.'
-    }
+    if (studentIdError(values.studentId)) nextErrors.studentId = studentIdError(values.studentId)
 
     // Department
     if (!values.department) {
       nextErrors.department = 'Please select your department.'
     }
 
-    // Phone Number
-    if (!values.phone.trim()) {
-      nextErrors.phone = 'Phone number is required.'
-    } else {
-      const digitsOnly = values.phone.replace(/\D/g, '')
-      if (digitsOnly.length < 7 || digitsOnly.length > 15) {
-        nextErrors.phone = 'Please enter a valid phone number (at least 7 digits).'
-      }
-    }
+    if (phoneError(values.phone)) nextErrors.phone = phoneError(values.phone)
 
-    // Password
-    if (!values.password) {
-      nextErrors.password = 'Password is required.'
-    } else if (values.password.length < 8) {
-      nextErrors.password = 'Password must be at least 8 characters long.'
-    }
+    if (passwordError(values.password)) nextErrors.password = passwordError(values.password)
 
     // Confirm Password
     if (!values.confirmPassword) {
@@ -514,6 +488,7 @@ function Register() {
                         {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                       </button>
                     </div>
+                    <PasswordStrengthMeter password={values.password} />
                     {errors.password && (
                       <p id="password-error" className="register-error">
                         {errors.password}

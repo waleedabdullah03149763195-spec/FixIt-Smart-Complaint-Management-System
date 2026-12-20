@@ -16,6 +16,8 @@ import {
 import { resetPassword } from '../services/authService'
 import './ForgotPassword.css'
 import './ResetPassword.css'
+import { passwordError } from '../utils/validation'
+import PasswordStrengthMeter from '../components/PasswordStrengthMeter'
 
 function ResetPassword() {
   const [searchParams] = useSearchParams()
@@ -40,13 +42,7 @@ function ResetPassword() {
       nextErrors.token = 'Reset token is required.'
     }
 
-    if (!password) {
-      nextErrors.password = 'New password is required.'
-    } else if (password.length < 8) {
-      nextErrors.password = 'Password must be at least 8 characters long.'
-    } else if (password.length > 128) {
-      nextErrors.password = 'Password cannot exceed 128 characters.'
-    }
+    if (passwordError(password)) nextErrors.password = passwordError(password)
 
     if (!confirmPassword) {
       nextErrors.confirmPassword = 'Please confirm your new password.'
@@ -219,6 +215,7 @@ function ResetPassword() {
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
+                <PasswordStrengthMeter password={password} />
                 {errors.password && (
                   <p id="new-password-error" className="forgot-error" role="alert">
                     <AlertCircle size={15} />

@@ -33,6 +33,7 @@ import {
   X,
 } from 'lucide-react'
 import './UserProfile.css'
+import { nameError, phoneError } from '../utils/validation'
 
 const DEPARTMENTS = [
   'Computer Science & IT',
@@ -155,22 +156,9 @@ function UserProfile() {
   const validateForm = () => {
     const newErrors = {}
 
-    // Full name validation
-    if (!formData.fullName.trim()) {
-      newErrors.fullName = 'Full Name is required.'
-    } else if (formData.fullName.trim().length < 2) {
-      newErrors.fullName = 'Full Name must be at least 2 characters long.'
-    } else if (formData.fullName.trim().length > 100) {
-      newErrors.fullName = 'Full Name cannot exceed 100 characters.'
-    }
+    if (nameError(formData.fullName)) newErrors.fullName = nameError(formData.fullName)
 
-    // Phone validation (7–15 digits)
-    const digits = (formData.phoneNumber || '').replace(/\D/g, '')
-    if (!formData.phoneNumber.trim()) {
-      newErrors.phoneNumber = 'Phone number is required.'
-    } else if (digits.length < 7 || digits.length > 15) {
-      newErrors.phoneNumber = 'Please enter a valid phone number (7 to 15 digits).'
-    }
+    if (phoneError(formData.phoneNumber)) newErrors.phoneNumber = phoneError(formData.phoneNumber)
 
     // Department validation
     if (!formData.department) {

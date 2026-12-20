@@ -36,6 +36,8 @@ import {
   X,
 } from 'lucide-react'
 import { applySettings } from '../utils/applySettings'
+import { passwordError } from '../utils/validation'
+import PasswordStrengthMeter from '../components/PasswordStrengthMeter'
 import './UserSettings.css'
 
 // Default settings (used until the account's saved settings load)
@@ -273,12 +275,8 @@ function UserSettings() {
       errors.currentPassword = 'Enter your existing campus password.'
     }
 
-    if (!passwordForm.newPassword) {
-      errors.newPassword = 'New password is required.'
-    } else if (passwordForm.newPassword.length < 8) {
-      errors.newPassword = 'New password must contain at least 8 characters.'
-    } else if (passwordForm.newPassword.length > 128) {
-      errors.newPassword = 'New password cannot exceed 128 characters.'
+    if (passwordError(passwordForm.newPassword)) {
+      errors.newPassword = passwordError(passwordForm.newPassword)
     } else if (passwordForm.newPassword === passwordForm.currentPassword) {
       errors.newPassword = 'New password must be different from your current password.'
     }
@@ -336,18 +334,6 @@ function UserSettings() {
     }
   }
 
-  // Calculate password strength
-  const getPasswordStrength = (pwd) => {
-    if (!pwd) return 0
-    let score = 0
-    if (pwd.length >= 8) score += 1
-    if (pwd.length >= 12) score += 1
-    if (/[A-Z]/.test(pwd) && /[0-9]/.test(pwd)) score += 1
-    if (/[^A-Za-z0-9]/.test(pwd)) score += 1
-    return Math.min(score, 3)
-  }
-
-  const pwdStrength = getPasswordStrength(passwordForm.newPassword)
 
   return (
     <div className="settings-layout">
@@ -1299,26 +1285,7 @@ function UserSettings() {
                           </button>
                         </div>
 
-                        {/* Password strength bar */}
-                        {passwordForm.newPassword && (
-                          <div className="password-strength-bar">
-                            <div
-                              className={`strength-segment ${
-                                pwdStrength >= 1 ? 'strength-segment--active-weak' : ''
-                              }`}
-                            />
-                            <div
-                              className={`strength-segment ${
-                                pwdStrength >= 2 ? 'strength-segment--active-med' : ''
-                              }`}
-                            />
-                            <div
-                              className={`strength-segment ${
-                                pwdStrength >= 3 ? 'strength-segment--active-strong' : ''
-                              }`}
-                            />
-                          </div>
-                        )}
+                        <PasswordStrengthMeter password={passwordForm.newPassword} />
 
                         {passwordErrors.newPassword && (
                           <div className="field-error-msg">

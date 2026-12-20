@@ -25,9 +25,8 @@ import {
   validateUserData,
 } from '../models/User.js'
 import { createHttpError } from '../middleware/errorHandler.js'
+import { emailError, nameError, passwordError, phoneError } from '../utils/validation.js'
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const PHONE_FORMAT_REGEX = /^[+]?[\d\s().-]+$/
 
 function validateEmailValue(rawEmail) {
   if (rawEmail === undefined || rawEmail === null) {
@@ -44,9 +43,8 @@ function validateEmailValue(rawEmail) {
   if (normalized.length > 254) {
     return { error: 'Email address cannot exceed 254 characters.', normalized: '' }
   }
-  if (!EMAIL_REGEX.test(normalized)) {
-    return { error: 'Please provide a valid email address.', normalized: '' }
-  }
+  const err = emailError(normalized)
+  if (err) return { error: err, normalized: '' }
 
   return { error: null, normalized }
 }
@@ -61,13 +59,7 @@ function validateNewPasswordValue(rawPassword) {
   if (rawPassword.length === 0 || rawPassword.trim().length === 0) {
     return 'Password is required.'
   }
-  if (rawPassword.length < 8) {
-    return 'Password must be at least 8 characters long.'
-  }
-  if (rawPassword.length > 128) {
-    return 'Password cannot exceed 128 characters.'
-  }
-  return null
+  return passwordError(rawPassword) || null
 }
 
 function validateRegistrationInput(body) {
@@ -83,10 +75,8 @@ function validateRegistrationInput(body) {
     const trimmedFullName = payload.fullName.trim()
     if (!trimmedFullName) {
       errors.fullName = 'Full name is required.'
-    } else if (trimmedFullName.length < 2) {
-      errors.fullName = 'Full name must be at least 2 characters long.'
-    } else if (trimmedFullName.length > 100) {
-      errors.fullName = 'Full name cannot exceed 100 characters.'
+    } else if (nameError(trimmedFullName)) {
+      errors.fullName = nameError(trimmedFullName)
     }
   }
 
@@ -169,9 +159,8 @@ function validateRegistrationInput(body) {
     } else {
       const trimmedPhone = payload.phone.trim()
       if (trimmedPhone.length > 0) {
-        const digits = trimmedPhone.replace(/\D/g, '')
-        if (!PHONE_FORMAT_REGEX.test(trimmedPhone) || digits.length < 7 || digits.length > 15) {
-          errors.phone = 'Please provide a valid phone number (7 to 15 digits).'
+        if (phoneError(trimmedPhone)) {
+          errors.phone = phoneError(trimmedPhone)
         } else {
           normalizedPhone = trimmedPhone
         }
@@ -280,10 +269,8 @@ function validateUpdateProfileInput(body) {
       const trimmed = payload.fullName.trim()
       if (!trimmed) {
         errors.fullName = 'Full name is required.'
-      } else if (trimmed.length < 2) {
-        errors.fullName = 'Full name must be at least 2 characters long.'
-      } else if (trimmed.length > 100) {
-        errors.fullName = 'Full name cannot exceed 100 characters.'
+      } else if (nameError(trimmed)) {
+        errors.fullName = nameError(trimmed)
       } else {
         updates.fullName = trimmed
       }
@@ -297,9 +284,8 @@ function validateUpdateProfileInput(body) {
     } else {
       const trimmedPhone = payload.phone.trim()
       if (trimmedPhone.length > 0) {
-        const digits = trimmedPhone.replace(/\D/g, '')
-        if (!PHONE_FORMAT_REGEX.test(trimmedPhone) || digits.length < 7 || digits.length > 15) {
-          errors.phone = 'Please provide a valid phone number (7 to 15 digits).'
+        if (phoneError(trimmedPhone)) {
+          errors.phone = phoneError(trimmedPhone)
         } else {
           updates.phone = trimmedPhone
         }

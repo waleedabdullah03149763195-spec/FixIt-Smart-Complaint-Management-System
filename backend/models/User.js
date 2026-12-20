@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs'
 import crypto from 'crypto'
 import { query } from '../config/db.js'
 import { toIso } from './helpers.js'
+import { emailError, nameError, passwordError, phoneError } from '../utils/validation.js'
 
 export const USER_ROLES = ['user', 'admin', 'technician', 'manager']
 
@@ -53,24 +54,14 @@ export function validateUserData(data = {}) {
   const errors = {}
 
   const fullName = typeof data.fullName === 'string' ? data.fullName.trim() : ''
-  if (!fullName) errors.fullName = 'Full name is required.'
-  else if (fullName.length < 2)
-    errors.fullName = 'Full name must be at least 2 characters long.'
-  else if (fullName.length > 100)
-    errors.fullName = 'Full name cannot exceed 100 characters.'
+  if (nameError(fullName)) errors.fullName = nameError(fullName)
 
   const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : ''
-  if (!email) errors.email = 'Email address is required.'
-  else if (email.length > 254) errors.email = 'Email address cannot exceed 254 characters.'
-  else if (!EMAIL_REGEX.test(email)) errors.email = 'Please provide a valid email address.'
+  if (emailError(email)) errors.email = emailError(email)
 
   if (data.password !== undefined) {
-    if (typeof data.password !== 'string' || !data.password)
-      errors.password = 'Password is required.'
-    else if (data.password.length < 8)
-      errors.password = 'Password must be at least 8 characters long.'
-    else if (data.password.length > 128)
-      errors.password = 'Password cannot exceed 128 characters.'
+    if (typeof data.password !== 'string' || passwordError(data.password))
+      errors.password = passwordError(typeof data.password === 'string' ? data.password : '')
   }
 
   const role = data.role === undefined ? undefined : String(data.role).toLowerCase()
@@ -115,12 +106,7 @@ export function validateUserData(data = {}) {
   }
 
   const phone = normalizeOptionalString(data.phone)
-  if (phone) {
-    const digits = phone.replace(/\D/g, '')
-    if (!PHONE_FORMAT_REGEX.test(phone) || digits.length < 7 || digits.length > 15) {
-      errors.phone = 'Please provide a valid phone number (7 to 15 digits).'
-    }
-  }
+  if (phone && phoneError(phone)) errors.phone = phoneError(phone)
 
   return { errors }
 }

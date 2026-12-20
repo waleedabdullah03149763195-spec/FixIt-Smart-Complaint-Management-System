@@ -31,6 +31,7 @@ import {
 } from 'lucide-react'
 import './ManageUsers.css'
 import { defaultStaffPassword } from '../utils/defaultPassword'
+import { emailError, nameError, passwordError, phoneError } from '../utils/validation'
 import { useAuth } from '../context/AuthContext'
 import {
   approveStaffRegistration,
@@ -260,21 +261,13 @@ function ManageUsers() {
 
   const validateManagerForm = () => {
     const errors = {}
-    if (!managerForm.name.trim()) errors.name = 'Full name is required.'
+    if (nameError(managerForm.name)) errors.name = nameError(managerForm.name)
 
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!managerForm.email.trim()) {
-      errors.email = 'Email address is required.'
-    } else if (!emailRegex.test(managerForm.email.trim())) {
-      errors.email = 'Enter a valid email address.'
-    }
+    if (emailError(managerForm.email)) errors.email = emailError(managerForm.email)
 
-    if (!managerForm.password.trim()) {
-      errors.password = 'Set an initial password (at least 8 characters).'
-    } else if (managerForm.password.length < 8) {
-      errors.password = 'Password must be at least 8 characters long.'
-    }
+    if (passwordError(managerForm.password)) errors.password = passwordError(managerForm.password)
 
+    if (managerForm.phone?.trim() && phoneError(managerForm.phone)) errors.phone = phoneError(managerForm.phone)
     if (!managerForm.department.trim()) errors.department = 'Department is required.'
 
     return errors

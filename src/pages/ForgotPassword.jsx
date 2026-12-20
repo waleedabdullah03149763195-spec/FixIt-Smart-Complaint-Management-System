@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { forgotPassword } from '../services/authService'
 import './ForgotPassword.css'
+import { emailError } from '../utils/validation'
 
 const COOLDOWN_DURATION = 30 // seconds for resend cooldown
 
@@ -44,9 +45,7 @@ function ForgotPassword() {
     if (!trimmed) {
       return 'Email address is required.'
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
-      return 'Please enter a valid email address.'
-    }
+    if (emailError(trimmed)) return emailError(trimmed)
     return ''
   }
 

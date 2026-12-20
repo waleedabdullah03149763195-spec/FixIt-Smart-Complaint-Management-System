@@ -27,6 +27,7 @@ import {
   validateStaffIdForPortal,
 } from '../utils/portal'
 import './Login.css'
+import { emailError } from '../utils/validation'
 
 // Login is email + password only. There are no demo accounts: every account
 // must really exist in the database, and the dashboard a user lands on is
@@ -119,11 +120,7 @@ function Login() {
   const validate = () => {
     const nextErrors = {}
 
-    if (!values.email.trim()) {
-      nextErrors.email = 'Email address is required.'
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) {
-      nextErrors.email = 'Please enter a valid email address.'
-    }
+    if (emailError(values.email)) nextErrors.email = emailError(values.email)
 
     if (!values.password) {
       nextErrors.password = 'Password is required.'
