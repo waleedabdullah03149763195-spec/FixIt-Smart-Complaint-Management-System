@@ -243,7 +243,7 @@ function ManageTechnicians() {
       email: '',
       password: '',
       phone: '',
-      department: 'Computer Science & IT',
+      department: 'Plumbing',
       staffRole: 'technician',
     })
     setFormErrors({})
@@ -1078,6 +1078,8 @@ function ManageTechnicians() {
                       placeholder="Technician ki apni email likhein"
                       autoComplete="off"
                       name="staff-email"
+                      readOnly
+                      onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                     />
@@ -1123,11 +1125,13 @@ function ManageTechnicians() {
                       <span>Initial Password *</span>
                     </label>
                     <input
-                      type="password"
+                      type="text"
                       className={`modal-input ${formErrors.password ? 'modal-input--error' : ''}`}
                       placeholder="Auto: first name + 1234"
                       value={formData.password}
-                      onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                      readOnly
+                      autoComplete="off"
+                      name="staff-initial-password"
                     />
                     <span style={{ fontSize: '0.74rem', color: '#64748b' }}>
                       Default password: <strong>{formData.password || 'first name + 1234'}</strong> — they can change it in Settings after signing in.

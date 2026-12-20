@@ -1300,11 +1300,13 @@ function ManageUsers() {
                       <span>Initial Password *</span>
                     </label>
                     <input
-                      type="password"
+                      type="text"
                       className={`modal-input ${managerErrors.password ? 'modal-input--error' : ''}`}
                       placeholder="Auto: first name + 1234"
                       value={managerForm.password}
-                      onChange={(e) => setManagerForm({ ...managerForm, password: e.target.value })}
+                      readOnly
+                      autoComplete="off"
+                      name="staff-initial-password"
                     />
                     <span style={{ fontSize: '0.74rem', color: '#64748b' }}>
                       Default password: <strong>{managerForm.password || 'first name + 1234'}</strong> — they can change it in Settings after signing in.
