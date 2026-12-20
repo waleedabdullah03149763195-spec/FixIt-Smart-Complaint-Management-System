@@ -580,7 +580,7 @@ function ManageTechnicians() {
               onClick={handleOpenAddModal}
             >
               <Plus size={16} />
-              <span>Add Technician / Manager</span>
+              <span>Add Technician</span>
             </button>
 
             <button
@@ -1147,19 +1147,6 @@ function ManageTechnicians() {
                     )}
                   </div>
 
-                  <div className="modal-form-group">
-                    <label className="modal-label">
-                      <span>Role *</span>
-                    </label>
-                    <select
-                      className="modal-input"
-                      value={formData.staffRole}
-                      onChange={(e) => setFormData({ ...formData, staffRole: e.target.value, department: e.target.value === 'manager' ? 'Computer Science & IT' : 'Plumbing' })}
-                    >
-                      <option value="technician">Technician</option>
-                      <option value="manager">Manager</option>
-                    </select>
-                  </div>
 
                   <div className="modal-form-group modal-form-group--full">
                     <p
