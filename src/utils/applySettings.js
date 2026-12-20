@@ -19,5 +19,6 @@ export function applySettings(settings = {}) {
   root.classList.toggle('reduced-animations', Boolean(settings.reducedAnimations))
   if (settings.language) {
     root.lang = settings.language
+    root.dir = settings.language.startsWith('ur') ? 'rtl' : 'ltr'
   }
 }

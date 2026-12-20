@@ -27,6 +27,7 @@ import {
   X,
 } from 'lucide-react'
 import './UserDashboard.css'
+import { formatUserDate } from '../utils/formatDate'
 import { useAuth } from '../context/AuthContext'
 import {
   createComplaint,
@@ -53,7 +54,7 @@ function formatRelativeTime(isoDate) {
   if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`
   const days = Math.floor(hours / 24)
   if (days < 7) return `${days} day${days === 1 ? '' : 's'} ago`
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  return formatUserDate(date.toISOString())
 }
 
 // Map the 4-step detail modal (Submitted, Review, In Progress, Resolved)

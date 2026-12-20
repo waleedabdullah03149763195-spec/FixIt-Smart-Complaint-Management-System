@@ -42,8 +42,8 @@ import './UserSettings.css'
 const DEFAULT_SETTINGS = {
   // 1. Account Preferences
   language: 'en-US',
-  timeZone: 'UTC-05:00',
-  dateFormat: 'MM/DD/YYYY',
+  timeZone: 'UTC+05:00',
+  dateFormat: 'DD/MM/YYYY',
   defaultBuilding: 'Hostel Block A',
   autoRefreshComplaints: true,
 
@@ -763,6 +763,27 @@ function UserSettings() {
                   </div>
                 </div>
 
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1rem' }}>
+                  <button
+                    type="button"
+                    className="btn-settings-save"
+                    onClick={handleSaveAllSettings}
+                    disabled={isSaving}
+                  >
+                    {isSaving ? (
+                      <>
+                        <Loader2 size={16} className="animate-spin" />
+                        <span>Saving...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Save size={16} />
+                        <span>Save Preferences</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
                 <div className="toggle-items-list" style={{ marginTop: '0.5rem' }}>
                   <div className="toggle-item">
                     <div className="toggle-item-info">
@@ -1395,7 +1416,7 @@ function UserSettings() {
             <div className="settings-action-bar__left">
               <CheckCircle2 size={16} style={{ color: '#10b981' }} />
               <span>
-                <strong>Saved to your account:</strong> these preferences are stored
+                {JSON.stringify(settings) !== JSON.stringify(savedSettings) ? (<><strong>Unsaved changes:</strong> press Save Preferences to store them on your account.</>) : (<><strong>Saved to your account:</strong> these preferences are stored</>)}
                 on the server and load again whenever you sign in.
               </span>
             </div>

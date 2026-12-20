@@ -34,22 +34,12 @@ import { getComplaintById, normalizeComplaintForUI, reopenComplaint } from '../s
 import { submitFeedback } from '../services/feedbackService'
 import './ComplaintDetails.css'
 import { useAuth } from '../context/AuthContext'
+import { formatUserDate } from '../utils/formatDate'
 
 // Build the timeline only from fields the API returns (submitted /
 // assigned / resolved / rejected with real timestamps). Newest first.
 function buildTimeline(c) {
-  const fmt = (iso) => {
-    if (!iso) return ''
-    const d = new Date(iso)
-    if (Number.isNaN(d.getTime())) return ''
-    return d.toLocaleString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
-  }
+  const fmt = (iso) => (iso ? formatUserDate(iso, { withTime: true }) : '')
   const events = []
   if (c.createdAt) {
     events.push({
