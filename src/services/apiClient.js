@@ -73,7 +73,11 @@ export function clearAuthSession() {
 
 function buildRequestUrl(endpoint, params) {
   const normalizedPath = endpoint.startsWith('/') ? endpoint : `/${endpoint}`
-  const url = new URL(`${API_BASE_URL}${normalizedPath}`)
+  // API_BASE_URL may be relative ('/api' on the deployed site), so give
+  // the URL constructor the page origin as its base.
+  const base =
+    typeof window !== 'undefined' ? window.location.origin : 'http://localhost'
+  const url = new URL(`${API_BASE_URL}${normalizedPath}`, base)
 
   if (params && typeof params === 'object') {
     for (const [key, value] of Object.entries(params)) {
