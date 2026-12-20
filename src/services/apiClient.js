@@ -1,4 +1,10 @@
-const DEFAULT_API_BASE_URL = 'http://localhost:5000/api'
+// Local dev runs the API on its own port; deployed (e.g. Vercel) the API
+// is served from the same domain under /api, so no env var is needed there.
+const DEFAULT_API_BASE_URL =
+  typeof window !== 'undefined' &&
+  ['localhost', '127.0.0.1'].includes(window.location.hostname)
+    ? 'http://localhost:5000/api'
+    : '/api'
 
 export const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL

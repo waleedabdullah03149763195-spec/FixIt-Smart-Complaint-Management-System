@@ -31,21 +31,32 @@ export function createApp() {
     .filter(Boolean)
 
   app.use(
-    cors({
-      origin(origin, callback) {
-        // Allow requests with no Origin header (e.g. curl, server probes) or whitelisted frontends
-        if (!origin || allowedOrigins.includes(origin)) {
-          callback(null, true)
-          return
+    cors((req, callback) => {
+      const origin = req.headers.origin
+      // Allow requests with no Origin header (e.g. curl, server probes),
+      // whitelisted frontends, and same-origin calls — when the frontend
+      // and API share one domain (Vercel deployment) the browser still
+      // sends an Origin header, and it must not be blocked.
+      let sameOrigin = false
+      if (origin) {
+        try {
+          sameOrigin = new URL(origin).host === req.headers.host
+        } catch {
+          sameOrigin = false
         }
-        const corsError = new Error(`CORS policy blocked origin: ${origin}`)
-        corsError.statusCode = 403
-        corsError.isOperational = true
-        callback(corsError)
-      },
-      credentials: true,
-      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization'],
+      }
+      if (!origin || sameOrigin || allowedOrigins.includes(origin)) {
+        callback(null, {
+          credentials: true,
+          methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+          allowedHeaders: ['Content-Type', 'Authorization'],
+        })
+        return
+      }
+      const corsError = new Error(`CORS policy blocked origin: ${origin}`)
+      corsError.statusCode = 403
+      corsError.isOperational = true
+      callback(corsError)
     })
   )
 
