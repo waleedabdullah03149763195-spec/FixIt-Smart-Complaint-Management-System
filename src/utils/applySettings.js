@@ -3,6 +3,8 @@
  * theme (light / dark / system), density, reduced animations, language.
  * Called on login/session restore and live from the Settings page.
  */
+import { setUrduTranslation } from './i18n'
+
 export function applySettings(settings = {}) {
   if (typeof document === 'undefined') return
   const root = document.documentElement
@@ -19,6 +21,7 @@ export function applySettings(settings = {}) {
   root.classList.toggle('reduced-animations', Boolean(settings.reducedAnimations))
   if (settings.language) {
     root.lang = settings.language
-    root.dir = settings.language.startsWith('ur') ? 'rtl' : 'ltr'
+    root.dir = 'ltr'
+    setUrduTranslation(settings.language.startsWith('ur'))
   }
 }
