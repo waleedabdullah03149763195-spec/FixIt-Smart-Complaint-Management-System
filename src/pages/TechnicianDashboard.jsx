@@ -410,6 +410,14 @@ function TechnicianDashboard() {
             <span>Task History</span>
           </Link>
 
+          <Link
+            to="/technician/settings"
+            className="sidebar-nav__item"
+            onClick={() => setSidebarOpen(false)}
+          >
+            <span>Settings</span>
+          </Link>
+
           <div className="sidebar-divider" />
 
           <Link to="/login" className="sidebar-nav__item" onClick={() => { logoutUser(); setSidebarOpen(false) }}>

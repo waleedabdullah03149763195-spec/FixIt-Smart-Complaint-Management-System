@@ -1112,7 +1112,7 @@ function ManageTechnicians() {
                     <input
                       type="password"
                       className={`modal-input ${formErrors.password ? 'modal-input--error' : ''}`}
-                      placeholder="At least 8 characters"
+                      placeholder="At least 8 characters — note it down for the technician"
                       value={formData.password}
                       onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                     />

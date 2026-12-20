@@ -69,11 +69,13 @@ function App() {
       <Route path="/technician/tasks" element={<ProtectedRoute allowedRoles={['technician']}><AssignedTasks /></ProtectedRoute>} />
       <Route path="/technician/tasks/:id" element={<ProtectedRoute allowedRoles={['technician']}><TaskDetails /></ProtectedRoute>} />
       <Route path="/technician/completed-tasks" element={<ProtectedRoute allowedRoles={['technician']}><CompletedTasks /></ProtectedRoute>} />
+      <Route path="/technician/settings" element={<ProtectedRoute allowedRoles={['technician']}><UserSettings /></ProtectedRoute>} />
       <Route path="/technician/history" element={<ProtectedRoute allowedRoles={['technician']}><TaskHistory /></ProtectedRoute>} />
 
       {/* Manager Routes */}
       <Route path="/manager/dashboard" element={<ProtectedRoute allowedRoles={['manager']}><Navigate to="/manager/department-performance" replace /></ProtectedRoute>} />
       <Route path="/manager/department-performance" element={<ProtectedRoute allowedRoles={['manager']}><DepartmentPerformance /></ProtectedRoute>} />
+      <Route path="/manager/settings" element={<ProtectedRoute allowedRoles={['manager']}><UserSettings /></ProtectedRoute>} />
       <Route path="/manager/technician-performance" element={<ProtectedRoute allowedRoles={['manager']}><TechnicianPerformance /></ProtectedRoute>} />
 
       {/* Unknown URLs show a friendly 404 instead of a blank page */}

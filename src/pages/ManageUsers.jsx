@@ -1301,7 +1301,7 @@ function ManageUsers() {
                     <input
                       type="password"
                       className={`modal-input ${managerErrors.password ? 'modal-input--error' : ''}`}
-                      placeholder="At least 8 characters"
+                      placeholder="At least 8 characters — note it down for the technician"
                       value={managerForm.password}
                       onChange={(e) => setManagerForm({ ...managerForm, password: e.target.value })}
                     />
