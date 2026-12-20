@@ -348,7 +348,7 @@ function Login() {
                   onChange={handleChange}
                   aria-invalid={Boolean(errors.email)}
                   aria-describedby={errors.email ? 'email-error' : undefined}
-                  autoComplete="email"
+                  autoComplete="off" readOnly onFocus={(e) => e.currentTarget.removeAttribute("readonly")}
                 />
               </div>
               {errors.email && (
@@ -371,7 +371,7 @@ function Login() {
                   onChange={handleChange}
                   aria-invalid={Boolean(errors.password)}
                   aria-describedby={errors.password ? 'password-error' : undefined}
-                  autoComplete="current-password"
+                  autoComplete="off" readOnly onFocus={(e) => e.currentTarget.removeAttribute("readonly")}
                 />
                 <button
                   type="button"

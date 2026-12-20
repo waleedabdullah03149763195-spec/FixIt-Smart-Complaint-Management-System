@@ -342,7 +342,7 @@ function Register() {
                         onChange={handleChange}
                         aria-invalid={Boolean(errors.fullName)}
                         aria-describedby={errors.fullName ? 'fullName-error' : undefined}
-                        autoComplete="name"
+                        autoComplete="off"
                       />
                     </div>
                     {errors.fullName && (
@@ -394,7 +394,7 @@ function Register() {
                         onChange={handleChange}
                         aria-invalid={Boolean(errors.email)}
                         aria-describedby={errors.email ? 'email-error' : undefined}
-                        autoComplete="email"
+                        autoComplete="off" readOnly onFocus={(e) => e.currentTarget.removeAttribute("readonly")}
                       />
                     </div>
                     {errors.email && (
@@ -419,7 +419,7 @@ function Register() {
                         onChange={handleChange}
                         aria-invalid={Boolean(errors.phone)}
                         aria-describedby={errors.phone ? 'phone-error' : undefined}
-                        autoComplete="tel"
+                        autoComplete="off"
                       />
                     </div>
                     {errors.phone && (
@@ -477,7 +477,7 @@ function Register() {
                         onChange={handleChange}
                         aria-invalid={Boolean(errors.password)}
                         aria-describedby={errors.password ? 'password-error' : undefined}
-                        autoComplete="new-password"
+                        autoComplete="off" readOnly onFocus={(e) => e.currentTarget.removeAttribute("readonly")}
                       />
                       <button
                         type="button"
@@ -513,7 +513,7 @@ function Register() {
                         aria-describedby={
                           errors.confirmPassword ? 'confirmPassword-error' : undefined
                         }
-                        autoComplete="new-password"
+                        autoComplete="off" readOnly onFocus={(e) => e.currentTarget.removeAttribute("readonly")}
                       />
                       <button
                         type="button"
