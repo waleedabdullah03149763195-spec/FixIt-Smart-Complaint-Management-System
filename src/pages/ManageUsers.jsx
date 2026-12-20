@@ -30,6 +30,7 @@ import {
   X,
 } from 'lucide-react'
 import './ManageUsers.css'
+import { defaultStaffPassword } from '../utils/defaultPassword'
 import { useAuth } from '../context/AuthContext'
 import {
   approveStaffRegistration,
@@ -1253,7 +1254,7 @@ function ManageUsers() {
                       className={`modal-input ${managerErrors.name ? 'modal-input--error' : ''}`}
                       placeholder="e.g. Sarah Ahmed"
                       value={managerForm.name}
-                      onChange={(e) => setManagerForm({ ...managerForm, name: e.target.value })}
+                      onChange={(e) => setManagerForm({ ...managerForm, name: e.target.value, password: defaultStaffPassword(e.target.value) })}
                     />
                     {managerErrors.name && (
                       <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>{managerErrors.name}</span>
@@ -1301,10 +1302,13 @@ function ManageUsers() {
                     <input
                       type="password"
                       className={`modal-input ${managerErrors.password ? 'modal-input--error' : ''}`}
-                      placeholder="At least 8 characters — note it down for the technician"
+                      placeholder="Auto: first name + 1234"
                       value={managerForm.password}
                       onChange={(e) => setManagerForm({ ...managerForm, password: e.target.value })}
                     />
+                    <span style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                      Default password: <strong>{managerForm.password || 'first name + 1234'}</strong> — they can change it in Settings after signing in.
+                    </span>
                     {managerErrors.password && (
                       <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>{managerErrors.password}</span>
                     )}

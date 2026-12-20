@@ -33,6 +33,7 @@ import { getAvailableTechnicians, assignTechnician, getAllComplaints, normalizeC
 import { createStaffAccount } from '../services/adminService'
 import { getTechniciansReport } from '../services/reportService'
 import './ManageTechnicians.css'
+import { defaultStaffPassword } from '../utils/defaultPassword'
 import { useAuth } from '../context/AuthContext'
 
 const DEPARTMENTS = [
@@ -1050,7 +1051,7 @@ function ManageTechnicians() {
                       className={`modal-input ${formErrors.name ? 'modal-input--error' : ''}`}
                       placeholder="e.g. Samuel Rodriguez"
                       value={formData.name}
-                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                      onChange={(e) => setFormData({ ...formData, name: e.target.value, password: defaultStaffPassword(e.target.value) })}
                     />
                     {formErrors.name && (
                       <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>{formErrors.name}</span>
@@ -1112,10 +1113,13 @@ function ManageTechnicians() {
                     <input
                       type="password"
                       className={`modal-input ${formErrors.password ? 'modal-input--error' : ''}`}
-                      placeholder="At least 8 characters — note it down for the technician"
+                      placeholder="Auto: first name + 1234"
                       value={formData.password}
                       onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                     />
+                    <span style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                      Default password: <strong>{formData.password || 'first name + 1234'}</strong> — they can change it in Settings after signing in.
+                    </span>
                     {formErrors.password && (
                       <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>{formErrors.password}</span>
                     )}
