@@ -396,6 +396,15 @@ function ManageUsers() {
           </Link>
 
           <Link
+            to="/admin/managers"
+            className="sidebar-nav__item"
+            onClick={() => setSidebarOpen(false)}
+          >
+            <Users size={18} />
+            <span>Manage Managers</span>
+          </Link>
+
+          <Link
             to="/admin/users"
             className="sidebar-nav__item sidebar-nav__item--active"
             onClick={() => setSidebarOpen(false)}

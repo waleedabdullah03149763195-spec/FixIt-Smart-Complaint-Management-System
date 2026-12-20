@@ -40,3 +40,11 @@ export async function rejectStaffRegistration(userId) {
     method: 'DELETE',
   })
 }
+
+/** Edit a technician/manager account (admin only): name, email, phone, department. */
+export async function updateStaffAccount(userId, payload) {
+  return apiRequest(`/rbac/users/${encodeURIComponent(userId)}`, {
+    method: 'PATCH',
+    body: payload,
+  })
+}

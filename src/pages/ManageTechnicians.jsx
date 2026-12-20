@@ -18,6 +18,7 @@ import {
   Mail,
   Menu,
   MessageSquare,
+  Pencil,
   Phone,
   Plus,
   RotateCcw,
@@ -30,7 +31,7 @@ import {
   X,
 } from 'lucide-react'
 import { getAvailableTechnicians, assignTechnician, getAllComplaints, normalizeComplaintForUI } from '../services/complaintService'
-import { createStaffAccount } from '../services/adminService'
+import { createStaffAccount, updateStaffAccount } from '../services/adminService'
 import { getTechniciansReport } from '../services/reportService'
 import './ManageTechnicians.css'
 import { defaultStaffPassword } from '../utils/defaultPassword'
@@ -89,6 +90,9 @@ function ManageTechnicians() {
   // Modals state
   const [addModalOpen, setAddModalOpen] = useState(false)
   const [detailsModalOpen, setDetailsModalOpen] = useState(false)
+  const [editTarget, setEditTarget] = useState(null)
+  const [editForm, setEditForm] = useState({ name: '', email: '', phone: '', department: 'Plumbing' })
+  const [editErrors, setEditErrors] = useState({})
   const [assignModalOpen, setAssignModalOpen] = useState(false)
 
   // Selected technician for actions
@@ -306,6 +310,47 @@ function ManageTechnicians() {
     setDetailsModalOpen(true)
   }
 
+  const handleOpenEdit = (tech) => {
+    setEditTarget(tech)
+    setEditForm({
+      name: tech.name,
+      email: tech.email,
+      phone: tech.phone === 'Not provided' ? '' : tech.phone,
+      department: tech.department,
+    })
+    setEditErrors({})
+  }
+
+  const handleSaveEdit = async (e) => {
+    e.preventDefault()
+    const errors = {}
+    if (nameError(editForm.name)) errors.name = nameError(editForm.name)
+    if (emailError(editForm.email)) errors.email = emailError(editForm.email)
+    if (phoneError(editForm.phone)) errors.phone = phoneError(editForm.phone)
+    if (Object.keys(errors).length > 0) { setEditErrors(errors); return }
+    try {
+      const response = await updateStaffAccount(editTarget.id, {
+        fullName: editForm.name.trim(),
+        email: editForm.email.trim(),
+        phone: editForm.phone.trim(),
+        department: editForm.department,
+      })
+      const updated = response?.user || {}
+      setTechnicians((prev) => prev.map((row) => row.id === editTarget.id ? {
+        ...row,
+        name: updated.fullName || editForm.name,
+        email: updated.email || editForm.email,
+        phone: updated.phone || editForm.phone,
+        department: updated.department || editForm.department,
+      } : row))
+      setEditTarget(null)
+      setToastMessage({ type: 'success', text: 'Technician account updated.' })
+      setTimeout(() => setToastMessage(null), 8000)
+    } catch (error) {
+      setEditErrors({ submit: error?.message || 'Could not update technician. Please try again.' })
+    }
+  }
+
   // 5. Open Assign Complaint Modal
   const handleOpenAssignModal = (tech) => {
     setActiveTech(tech)
@@ -426,6 +471,15 @@ function ManageTechnicians() {
           >
             <HardHat size={18} />
             <span>Manage Technicians</span>
+          </Link>
+
+          <Link
+            to="/admin/managers"
+            className="sidebar-nav__item"
+            onClick={() => setSidebarOpen(false)}
+          >
+            <Users size={18} />
+            <span>Manage Managers</span>
           </Link>
 
           <Link
@@ -555,9 +609,9 @@ function ManageTechnicians() {
                   className="profile-avatar-thumb"
                   style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
                 >
-                  EV
+                  {userInitials}
                 </div>
-                <span className="profile-menu-name">Admin Eleanor</span>
+                <span className="profile-menu-name">{displayName}</span>
                 <ChevronDown size={14} color="#64748b" />
               </button>
 
@@ -906,6 +960,16 @@ function ManageTechnicians() {
                     >
                       <UserCheck size={14} />
                       <span>Assign</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="btn-tech-card-action"
+                      onClick={() => handleOpenEdit(tech)}
+                      title="Edit Technician"
+                    >
+                      <Pencil size={14} />
+                      <span>Edit</span>
                     </button>
 
                     <button
@@ -1382,6 +1446,55 @@ function ManageTechnicians() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {editTarget && (
+        <div className="modal-backdrop" onClick={() => setEditTarget(null)}>
+          <form className="assign-modal-card" onClick={(e) => e.stopPropagation()} onSubmit={handleSaveEdit} noValidate>
+            <div className="modal-header">
+              <h3>Edit Technician — {editTarget.staffId}</h3>
+              <button type="button" onClick={() => setEditTarget(null)} aria-label="Close"><X size={18} /></button>
+            </div>
+            <div className="modal-body">
+              <div className="modal-form-grid">
+                <div className="modal-form-group">
+                  <label className="modal-label"><span>Full Name *</span></label>
+                  <input type="text" className="modal-input" value={editForm.name} autoComplete="off"
+                    onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} />
+                  {editErrors.name && <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>{editErrors.name}</span>}
+                </div>
+                <div className="modal-form-group">
+                  <label className="modal-label"><span>Campus Email *</span></label>
+                  <input type="email" className="modal-input" value={editForm.email} autoComplete="off" name="staff-email"
+                    readOnly onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
+                    onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} />
+                  {editErrors.email && <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>{editErrors.email}</span>}
+                </div>
+                <div className="modal-form-group">
+                  <label className="modal-label"><span>Phone Number *</span></label>
+                  <input type="tel" className="modal-input" value={editForm.phone} autoComplete="off"
+                    placeholder="03XX-XXXXXXX (11 digits)"
+                    onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} />
+                  {editErrors.phone && <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>{editErrors.phone}</span>}
+                </div>
+                <div className="modal-form-group">
+                  <label className="modal-label"><span>Specialization</span></label>
+                  <select className="modal-input" value={editForm.department}
+                    onChange={(e) => setEditForm({ ...editForm, department: e.target.value })}>
+                    {[...new Set([editForm.department, ...SPECIALIZATIONS])].map((dept) => (
+                      <option key={dept} value={dept}>{dept}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              {editErrors.submit && <p style={{ fontSize: '0.84rem', color: '#dc2626' }} role="alert">{editErrors.submit}</p>}
+            </div>
+            <div className="modal-footer">
+              <button type="button" className="btn-settings-cancel" onClick={() => setEditTarget(null)}>Cancel</button>
+              <button type="submit" className="btn-settings-save">Save Changes</button>
+            </div>
+          </form>
         </div>
       )}
 

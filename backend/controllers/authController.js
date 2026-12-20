@@ -696,6 +696,58 @@ export async function rejectStaffRegistration(req, res, next) {
   }
 }
 
+
+/**
+ * PATCH /api/rbac/users/:id  (admin only)
+ * Edit a technician/manager account: name, email, phone, department.
+ */
+export async function updateStaffAccount(req, res, next) {
+  try {
+    const target = await findUserById(req.params.id)
+    if (!target) return next(createHttpError(404, 'Account not found.'))
+    if (target.role !== 'technician' && target.role !== 'manager') {
+      return next(createHttpError(400, 'Only technician and manager accounts can be edited here.'))
+    }
+    const payload = req.body && typeof req.body === 'object' ? req.body : {}
+    const errors = {}
+    const updates = {}
+    if (payload.fullName !== undefined) {
+      const err = nameError(payload.fullName)
+      if (err) errors.fullName = err
+      else updates.fullName = String(payload.fullName).trim()
+    }
+    if (payload.email !== undefined) {
+      const { error, normalized } = validateEmailValue(payload.email)
+      if (error) errors.email = error
+      else updates.email = normalized
+    }
+    if (payload.phone !== undefined) {
+      const err = phoneError(payload.phone)
+      if (err) errors.phone = err
+      else updates.phone = String(payload.phone).trim()
+    }
+    if (payload.department !== undefined) {
+      if (typeof payload.department !== 'string' || !payload.department.trim()) {
+        errors.department = 'Department is required.'
+      } else updates.department = payload.department.trim()
+    }
+    if (Object.keys(errors).length > 0) {
+      return next(createHttpError(400, 'Validation failed.', errors))
+    }
+    if (updates.email && updates.email !== target.email) {
+      const existing = await findUserByEmail(updates.email)
+      if (existing && existing.id !== target.id) {
+        const message = 'An account with this email address already exists.'
+        return next(createHttpError(409, message, { email: message }))
+      }
+    }
+    const updated = await updateUserProfile(target.id, updates)
+    return res.status(200).json({ success: true, message: 'Account updated.', user: updated })
+  } catch (error) {
+    return next(error)
+  }
+}
+
 /**
  * POST /api/auth/login
  * Authenticates a user by normalized email and password and issues a JWT.

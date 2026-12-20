@@ -4,6 +4,7 @@ import {
   createStaffAccount,
   listAllUsers,
   rejectStaffRegistration,
+  updateStaffAccount,
 } from '../controllers/authController.js'
 import { authorizeRoles, protect } from '../middleware/authMiddleware.js'
 import { USER_ROLES } from '../models/User.js'
@@ -32,6 +33,7 @@ router.get('/users', protect, authorizeRoles('admin'), listAllUsers)
 // Admin approval of self-registered technician/manager requests: the
 // Staff ID is allotted by the system at approval, never typed by anyone.
 router.patch('/users/:id/approve', protect, authorizeRoles('admin'), approveStaffRegistration)
+router.patch('/users/:id', protect, authorizeRoles('admin'), updateStaffAccount)
 router.delete('/users/:id', protect, authorizeRoles('admin'), rejectStaffRegistration)
 
 export default router

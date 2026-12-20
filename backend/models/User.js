@@ -278,12 +278,16 @@ export async function updateUserPassword(userId, plainPassword) {
  * department). Role, email, password and IDs can never change here.
  * Returns the updated safe user, or null when the user does not exist.
  */
-export async function updateUserProfile(userId, { fullName, phone, department, avatar, settings }) {
+export async function updateUserProfile(userId, { fullName, email, phone, department, avatar, settings }) {
   const sets = []
   const params = []
   if (fullName !== undefined) {
     params.push(fullName.trim())
     sets.push(`full_name = $${params.length}`)
+  }
+  if (email !== undefined) {
+    params.push(email.trim().toLowerCase())
+    sets.push(`email = $${params.length}`)
   }
   if (phone !== undefined) {
     params.push(phone === null ? null : phone.trim())

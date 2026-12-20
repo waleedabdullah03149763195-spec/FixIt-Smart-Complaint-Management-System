@@ -19,6 +19,7 @@ import AdminDashboard from './pages/AdminDashboard'
 import AdminComplaints from './pages/AdminComplaints'
 import ManageTechnicians from './pages/ManageTechnicians'
 import ManageUsers from './pages/ManageUsers'
+import ManageManagers from './pages/ManageManagers'
 import ManageDepartments from './pages/ManageDepartments'
 import AdminReports from './pages/AdminReports'
 import AdminFeedback from './pages/AdminFeedback'
@@ -58,6 +59,7 @@ function App() {
       <Route path="/admin/dashboard" element={<ProtectedRoute allowedRoles={['admin']}><AdminDashboard /></ProtectedRoute>} />
       <Route path="/admin/complaints" element={<ProtectedRoute allowedRoles={['admin']}><AdminComplaints /></ProtectedRoute>} />
       <Route path="/admin/technicians" element={<ProtectedRoute allowedRoles={['admin']}><ManageTechnicians /></ProtectedRoute>} />
+      <Route path="/admin/managers" element={<ProtectedRoute allowedRoles={['admin']}><ManageManagers /></ProtectedRoute>} />
       <Route path="/admin/users" element={<ProtectedRoute allowedRoles={['admin']}><ManageUsers /></ProtectedRoute>} />
       <Route path="/admin/departments" element={<ProtectedRoute allowedRoles={['admin']}><ManageDepartments /></ProtectedRoute>} />
       <Route path="/admin/reports" element={<ProtectedRoute allowedRoles={['admin']}><AdminReports /></ProtectedRoute>} />

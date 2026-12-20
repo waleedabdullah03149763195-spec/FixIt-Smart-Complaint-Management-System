@@ -342,6 +342,15 @@ function AdminFeedback() {
           </Link>
 
           <Link
+            to="/admin/managers"
+            className="sidebar-nav__item"
+            onClick={() => setSidebarOpen(false)}
+          >
+            <Users size={18} />
+            <span>Manage Managers</span>
+          </Link>
+
+          <Link
             to="/admin/users"
             className="sidebar-nav__item"
             onClick={() => setSidebarOpen(false)}
@@ -460,9 +469,9 @@ function AdminFeedback() {
                   className="profile-avatar-thumb"
                   style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
                 >
-                  EV
+                  {userInitials}
                 </div>
-                <span className="profile-menu-name">Admin Eleanor</span>
+                <span className="profile-menu-name">{displayName}</span>
                 <ChevronDown size={14} color="#64748b" />
               </button>
 
