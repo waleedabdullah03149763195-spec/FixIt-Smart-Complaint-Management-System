@@ -32,6 +32,7 @@ import {
 import './AdminDashboard.css'
 import { useAuth } from '../context/AuthContext'
 import { getOverviewReport } from '../services/reportService'
+import { removeDemoData, seedDemoData } from '../services/adminService'
 import {
   getAllComplaints,
   normalizeComplaintForUI,
@@ -563,6 +564,42 @@ function AdminDashboard() {
               <option value="Last 30 Days">Last 30 Days</option>
               <option value="All Academic Year">All Academic Year</option>
             </select>
+
+            <button
+              type="button"
+              className="admin-btn-action"
+              title="Load demo students, technicians, managers and complaints for testing"
+              onClick={async () => {
+                if (!window.confirm('Load demo data? 15 students, 12 technicians, 6 managers and 20 complaints will be added for testing.')) return
+                try {
+                  const r = await seedDemoData()
+                  setToastMessage({ type: 'success', text: r?.message || 'Demo data loaded.' })
+                  setTimeout(() => window.location.reload(), 1200)
+                } catch (e) {
+                  setToastMessage({ type: 'error', text: e?.message || 'Could not load demo data.' })
+                }
+              }}
+            >
+              <span>Load Demo Data</span>
+            </button>
+
+            <button
+              type="button"
+              className="admin-btn-action"
+              title="Remove only demo data; real accounts stay"
+              onClick={async () => {
+                if (!window.confirm('Remove demo data? Only demo accounts and their complaints will be deleted. Your admin and real accounts stay.')) return
+                try {
+                  const r = await removeDemoData()
+                  setToastMessage({ type: 'success', text: r?.message || 'Demo data removed.' })
+                  setTimeout(() => window.location.reload(), 1200)
+                } catch (e) {
+                  setToastMessage({ type: 'error', text: e?.message || 'Could not remove demo data.' })
+                }
+              }}
+            >
+              <span>Remove Demo Data</span>
+            </button>
 
             {/* Quick Export Button */}
             <button

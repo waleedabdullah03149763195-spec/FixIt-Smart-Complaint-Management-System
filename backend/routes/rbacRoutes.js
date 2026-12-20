@@ -6,6 +6,7 @@ import {
   rejectStaffRegistration,
   updateStaffAccount,
 } from '../controllers/authController.js'
+import { removeDemoData, seedDemoData } from '../controllers/demoSeedController.js'
 import { authorizeRoles, protect } from '../middleware/authMiddleware.js'
 import { USER_ROLES } from '../models/User.js'
 
@@ -37,3 +38,7 @@ router.patch('/users/:id', protect, authorizeRoles('admin'), updateStaffAccount)
 router.delete('/users/:id', protect, authorizeRoles('admin'), rejectStaffRegistration)
 
 export default router
+
+// Admin-only demo/testing data (never touches the admin or real accounts).
+router.post('/seed-demo', protect, authorizeRoles('admin'), seedDemoData)
+router.delete('/seed-demo', protect, authorizeRoles('admin'), removeDemoData)

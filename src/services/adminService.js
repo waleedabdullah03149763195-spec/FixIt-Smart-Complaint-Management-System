@@ -48,3 +48,13 @@ export async function updateStaffAccount(userId, payload) {
     body: payload,
   })
 }
+
+/** Load demo/testing data (admin only, idempotent). */
+export async function seedDemoData() {
+  return apiRequest('/rbac/seed-demo', { method: 'POST', body: {} })
+}
+
+/** Remove only demo data (admin only); real accounts untouched. */
+export async function removeDemoData() {
+  return apiRequest('/rbac/seed-demo', { method: 'DELETE' })
+}
