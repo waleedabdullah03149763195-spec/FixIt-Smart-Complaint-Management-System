@@ -153,10 +153,9 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
         staffId: 'TECH-999',
       },
     })
-    assert.equal(roleSmuggled.status, 201, JSON.stringify(roleSmuggled.data))
-    assert.equal(roleSmuggled.data.user.role, 'user')
-    assert.equal(roleSmuggled.data.user.staffId, null)
-    assert.equal(roleSmuggled.data.user.studentStaffId, 'STU-999')
+    // Admin can never be self-registered.
+    assert.equal(roleSmuggled.status, 400, JSON.stringify(roleSmuggled.data))
+    assert.ok(roleSmuggled.data.errors.role)
 
     const wrongPassword = await api('/api/auth/login', {
       method: 'POST',
@@ -431,6 +430,139 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
     assert.ok(readAll.data.modifiedCount >= 1)
   })
 
+  it('saves and clears the profile photo through PATCH /api/auth/me', async () => {
+    const user = await registerAndLogin({
+      fullName: 'Avatar User',
+      email: 'avatar@test.local',
+      password: 'Student123',
+    })
+    const photo =
+      'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwcJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AvwH/2Q=='
+    const saved = await api('/api/auth/me', {
+      method: 'PATCH',
+      token: user.token,
+      body: { avatar: photo },
+    })
+    assert.equal(saved.status, 200, JSON.stringify(saved.data))
+    assert.equal(saved.data.user.avatar, photo)
+
+    const me = await api('/api/auth/me', { token: user.token })
+    assert.equal(me.data.user.avatar, photo)
+
+    const cleared = await api('/api/auth/me', {
+      method: 'PATCH',
+      token: user.token,
+      body: { avatar: null },
+    })
+    assert.equal(cleared.status, 200)
+    assert.equal(cleared.data.user.avatar, null)
+  })
+
+  it('saves account settings (language, timezone, building) to the server', async () => {
+    const user = await registerAndLogin({
+      fullName: 'Settings User',
+      email: 'settings@test.local',
+      password: 'Student123',
+    })
+    const saved = await api('/api/auth/me', {
+      method: 'PATCH',
+      token: user.token,
+      body: {
+        settings: {
+          language: 'ur-PK',
+          timeZone: 'UTC+05:00',
+          dateFormat: 'DD/MM/YYYY',
+          defaultBuilding: 'Hostel Block B',
+          emailNotifications: false,
+          theme: 'dark',
+          evilKey: 'should be dropped',
+        },
+      },
+    })
+    assert.equal(saved.status, 200, JSON.stringify(saved.data))
+    assert.equal(saved.data.user.settings.language, 'ur-PK')
+    assert.equal(saved.data.user.settings.timeZone, 'UTC+05:00')
+    assert.equal(saved.data.user.settings.defaultBuilding, 'Hostel Block B')
+    assert.equal(saved.data.user.settings.emailNotifications, false)
+    assert.equal(saved.data.user.settings.evilKey, undefined)
+
+    const me = await api('/api/auth/me', { token: user.token })
+    assert.equal(me.data.user.settings.language, 'ur-PK')
+  })
+
+  it('public registration cannot create technician, manager or admin', async () => {
+    for (const role of ['technician', 'manager', 'admin']) {
+      const res = await api('/api/auth/register', {
+        method: 'POST',
+        body: {
+          fullName: `Sneaky ${role}`,
+          email: `sneaky-${role}@test.local`,
+          password: 'Sneaky12345',
+          role,
+          studentStaffId: `STU-${role.toUpperCase()}`,
+          department: 'Electrical & Electronics Engineering',
+          phone: '03001234567',
+        },
+      })
+      assert.equal(res.status, 400, `${role}: ${JSON.stringify(res.data)}`)
+      assert.ok(res.data.errors.role)
+      // And no account exists to log in with
+      const login = await api('/api/auth/login', {
+        method: 'POST',
+        body: { email: `sneaky-${role}@test.local`, password: 'Sneaky12345' },
+      })
+      assert.equal(login.status, 401)
+    }
+  })
+
+  it('stores complaint photos and returns them on the complaint', async () => {
+    const user = await registerAndLogin({
+      fullName: 'Photo User',
+      email: 'photo@test.local',
+      password: 'Student123',
+    })
+    // 1x1 JPEG
+    const photo =
+      'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwcJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AvwH/2Q=='
+    const created = await api('/api/complaints', {
+      method: 'POST',
+      token: user.token,
+      body: {
+        title: 'AC not cooling',
+        description: 'The AC in the lab is not cooling at all',
+        category: 'HVAC & Air Conditioning (Cooling, filters, thermostats)',
+        location: 'Block B, Lab 204',
+        priority: 'high',
+        attachments: [{ name: 'ac.jpg', size: '12 KB', url: photo }],
+      },
+    })
+    assert.equal(created.status, 201, JSON.stringify(created.data))
+    assert.equal(created.data.complaint.attachments.length, 1)
+    assert.equal(created.data.complaint.attachments[0].name, 'ac.jpg')
+
+    const fetched = await api(`/api/complaints/${created.data.complaint.id}`, {
+      token: user.token,
+    })
+    assert.equal(fetched.status, 200)
+    assert.equal(fetched.data.complaint.attachments.length, 1)
+    assert.ok(fetched.data.complaint.attachments[0].url.startsWith('data:image/jpeg'))
+
+    const bad = await api('/api/complaints', {
+      method: 'POST',
+      token: user.token,
+      body: {
+        title: 'Bad photo complaint',
+        description: 'This attachment is not an image at all',
+        category: 'Other Campus Facilities',
+        location: 'Block B, Lab 205',
+        priority: 'low',
+        attachments: [{ name: 'x.txt', size: '1 KB', url: 'data:text/plain;base64,aGk=' }],
+      },
+    })
+    assert.equal(bad.status, 400)
+    assert.ok(bad.data.errors.attachments)
+  })
+
   it('lets only the owner reopen a resolved complaint', async () => {
     const owner = await registerAndLogin({
       fullName: 'Reopen Owner',
@@ -623,7 +755,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
     })
     assert.equal(autoTech1.status, 201, JSON.stringify(autoTech1.data))
     assert.equal(autoTech1.data.user.role, 'technician')
-    assert.equal(autoTech1.data.user.staffId, 'TECH-1001')
+    assert.match(autoTech1.data.user.staffId, /^TECH-\d+$/)
     assert.equal(autoTech1.data.user.studentStaffId, null)
     assert.equal(autoTech1.data.user.isVerified, true)
 
@@ -639,7 +771,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
       },
     })
     assert.equal(autoTech2.status, 201, JSON.stringify(autoTech2.data))
-    assert.equal(autoTech2.data.user.staffId, 'TECH-1002')
+    assert.match(autoTech2.data.user.staffId, /^TECH-\d+$/)
     assert.notEqual(autoTech2.data.user.staffId, autoTech1.data.user.staffId)
 
     // A supplied Staff ID still works (e.g. migrating an existing roster)
@@ -747,6 +879,39 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
     assert.equal(student.user.role, 'user')
     assert.ok(student.user.studentStaffId)
     assert.equal(student.user.staffId, null)
+  })
+
+  it('technician/manager tokens only open their own role routes', async () => {
+    const tech = await api('/api/auth/login', {
+      method: 'POST',
+      body: { email: 'real-tech@campus.edu', password: 'password123' },
+    })
+    assert.equal(tech.status, 200)
+    assert.equal((await api('/api/rbac/technician', { token: tech.data.token })).status, 200)
+    assert.equal((await api('/api/rbac/manager', { token: tech.data.token })).status, 403)
+    assert.equal((await api('/api/rbac/admin', { token: tech.data.token })).status, 403)
+    // Technician cannot create privileged accounts
+    const techCreates = await api('/api/rbac/users', {
+      method: 'POST',
+      token: tech.data.token,
+      body: {
+        fullName: 'Tech Made',
+        email: 'tech-made@campus.edu',
+        password: 'password123',
+        role: 'technician',
+        department: 'Electrical',
+      },
+    })
+    assert.equal(techCreates.status, 403)
+
+    const mgr = await api('/api/auth/login', {
+      method: 'POST',
+      body: { email: 'real-manager@campus.edu', password: 'password123' },
+    })
+    assert.equal(mgr.status, 200)
+    assert.equal((await api('/api/rbac/manager', { token: mgr.data.token })).status, 200)
+    assert.equal((await api('/api/rbac/technician', { token: mgr.data.token })).status, 403)
+    assert.equal((await api('/api/rbac/admin', { token: mgr.data.token })).status, 403)
   })
 
   it('does not log in a manager/technician who does not exist', async () => {

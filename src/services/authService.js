@@ -11,6 +11,7 @@ export async function registerUser({
   fullName,
   email,
   password,
+  role,
   studentStaffId,
   department,
   phone,
@@ -22,6 +23,7 @@ export async function registerUser({
       fullName,
       email,
       password,
+      role,
       studentStaffId,
       department,
       phone,
@@ -54,10 +56,16 @@ export async function getCurrentUser() {
   return data
 }
 
-export async function updateProfile({ fullName, phone, department }) {
+export async function updateProfile({ fullName, phone, department, avatar, settings }) {
+  const body = {}
+  if (fullName !== undefined) body.fullName = fullName
+  if (phone !== undefined) body.phone = phone
+  if (department !== undefined) body.department = department
+  if (avatar !== undefined) body.avatar = avatar
+  if (settings !== undefined) body.settings = settings
   const data = await apiRequest('/auth/me', {
     method: 'PATCH',
-    body: { fullName, phone, department },
+    body,
   })
   if (data?.user) {
     setStoredUser(data.user)

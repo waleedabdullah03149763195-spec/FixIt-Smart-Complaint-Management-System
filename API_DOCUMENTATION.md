@@ -89,7 +89,7 @@ Paginated responses include:
 ## 2. Authentication & Password Recovery (`/api/auth`)
 
 ### `POST /api/auth/register`
-- **Access:** Public (always assigns `role: "user"`)
+- **Access:** Public (always assigns `role: "user"`). Sending `role: "technician"`, `"manager"` or `"admin"` is rejected with `400` — privileged accounts can never be self-registered. Technician/manager accounts are created by an admin (see Admin Account Management below); the admin account itself is created only with the `npm run seed:admin` script.
 - **Body:**
   ```json
   {
@@ -119,6 +119,24 @@ Paginated responses include:
     }
   }
   ```
+
+## 2b. Admin Account Management (`/api/rbac`, admin only)
+
+### `POST /api/rbac/users`
+- **Access:** Admin only (JWT + RBAC; non-admins get `403`)
+- Creates a **technician** or **manager** account. Creating `admin` or `user` here is rejected with `400`.
+- **Body:** `fullName`, `email`, `password` (initial password, bcrypt-hashed), `role` (`"technician"` | `"manager"`), `department` (required — for a technician their specialization/area, for a manager the department they manage), optional `phone`, optional `staffId`.
+- The Staff ID is **allotted by the system** when omitted (`TECH-1001`, `TECH-1002`, … / `MGR-1001`, …) and returned in the response so the admin can share the login credentials securely. A supplied `staffId` must be unique. Staff accounts never have a Student ID.
+- **Response (`201`):** `{ "success": true, "message": "Technician account created successfully. Allotted Technician ID: TECH-1001.", "user": { ... } }` — never includes the password hash.
+
+### `GET /api/rbac/users`
+- **Access:** Admin only. Lists all accounts (safe fields only); optional `?role=technician|manager|user|admin` filter.
+
+### `PATCH /api/rbac/users/:id/approve` and `DELETE /api/rbac/users/:id`
+- **Access:** Admin only. Approve/reject a legacy pending (unverified) technician/manager account; approval allots the Staff ID. New staff accounts created above are verified immediately.
+
+### Role check routes
+- `GET /api/rbac/user|admin|technician|manager` — returns `200` only when the JWT role matches, otherwise `403`.
 
 ### `POST /api/auth/login`
 - **Access:** Public

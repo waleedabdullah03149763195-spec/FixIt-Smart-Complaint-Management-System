@@ -50,13 +50,13 @@ const PORTALS = [
   {
     role: 'technician',
     label: 'Technician',
-    hint: 'Technician accounts are created by an admin — your Technician ID is allotted by the system.',
+    hint: 'Technician accounts are created by the admin — your Technician ID is allotted by the system.',
     icon: HardHat,
   },
   {
     role: 'manager',
     label: 'Manager',
-    hint: 'Manager accounts are created by an admin — your Manager ID is allotted by the system.',
+    hint: 'Manager accounts are created by the admin — your Manager ID is allotted by the system.',
     icon: BarChart3,
   },
 ]
@@ -217,9 +217,11 @@ function Login() {
       // the user dashboard.
       const portalLabel = PORTAL_LABELS[selectedRole] || 'User'
       const message =
-        selectedRole === 'user'
-          ? err?.message || 'Invalid email or password. Please try again.'
-          : `Sign-in failed for the ${portalLabel} portal. Check your email and password — ${portalLabel} accounts are created by an admin and cannot be registered here. If you do not have a ${portalLabel} account, ask an admin to create one for you.`
+        err?.status === 403
+          ? err.message
+          : selectedRole === 'user'
+            ? err?.message || 'Invalid email or password. Please try again.'
+            : `Sign-in failed for the ${portalLabel} portal. Check your email and password — ${portalLabel} accounts are created by an admin and cannot be registered here. If you do not have a ${portalLabel} account, ask an admin to create one for you.`
       setFeedback({
         type: 'error',
         title: 'Sign In Failed',

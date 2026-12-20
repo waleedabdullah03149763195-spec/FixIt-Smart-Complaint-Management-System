@@ -18,8 +18,16 @@ function buildPoolConfig() {
   const databaseUrl =
     process.env.DATABASE_URL?.trim() || process.env.TEST_DATABASE_URL?.trim()
   if (databaseUrl) {
+    // Cloud PostgreSQL (Supabase, Neon, ...) requires SSL. Enable it when
+    // the URL asks for it, DATABASE_SSL=true is set, or the host is a
+    // known cloud provider — local PostgreSQL stays plain.
+    const needsSsl =
+      process.env.DATABASE_SSL === 'true' ||
+      /sslmode=(require|verify-ca|verify-full)/i.test(databaseUrl) ||
+      /(supabase\.(co|com)|neon\.tech)/i.test(databaseUrl)
     return {
       connectionString: databaseUrl,
+      ...(needsSsl ? { ssl: { rejectUnauthorized: false } } : {}),
       max: Number(process.env.PGPOOL_MAX) || 10,
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 8_000,
@@ -69,6 +77,21 @@ export async function connectDB() {
     const result = await pool.query(
       'SELECT current_database() AS database, inet_server_addr() AS host'
     )
+    // Migration-safe: databases created before complaint photos existed
+    // get the attachments column automatically on backend start.
+    await pool
+      .query(
+        "ALTER TABLE complaints ADD COLUMN IF NOT EXISTS attachments JSONB NOT NULL DEFAULT '[]'::jsonb"
+      )
+      .catch(() => {})
+    await pool
+      .query('ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT')
+      .catch(() => {})
+    await pool
+      .query(
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS settings JSONB NOT NULL DEFAULT '{}'::jsonb"
+      )
+      .catch(() => {})
     const row = result.rows[0] || {}
     return {
       connected: true,

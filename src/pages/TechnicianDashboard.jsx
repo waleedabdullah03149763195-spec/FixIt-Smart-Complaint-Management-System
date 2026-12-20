@@ -31,7 +31,7 @@ import './TechnicianDashboard.css'
 import { useAuth } from '../context/AuthContext'
 
 // ============================================================================
-// Mock Technician Profile & Assigned Tasks Data
+// Technician dashboard — real assigned tasks from the backend API
 // ============================================================================
 
 // Backend task statuses are lowercase ('assigned', 'in-progress',

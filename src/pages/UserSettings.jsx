@@ -1,4 +1,4 @@
-import { changePassword, logoutUser } from '../services/authService'
+import { changePassword, logoutUser, updateProfile } from '../services/authService'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -35,9 +35,10 @@ import {
   Wrench,
   X,
 } from 'lucide-react'
+import { applySettings } from '../utils/applySettings'
 import './UserSettings.css'
 
-// Default mock settings configuration
+// Default settings (used until the account's saved settings load)
 const DEFAULT_SETTINGS = {
   // 1. Account Preferences
   language: 'en-US',
@@ -94,11 +95,16 @@ const CAMPUS_BUILDINGS = [
   'Sports Arena & Gymnasium',
 ]
 
-// Notification / appearance preferences have no backend yet, so they are
-// stored only in this browser (localStorage) and labelled as such.
+// Preferences are saved to the account (users.settings in PostgreSQL via
+// PATCH /api/auth/me) so they follow the user across devices and logins.
+// localStorage is only a cache / one-time migration source for settings
+// saved by the old browser-only version.
 const SETTINGS_STORAGE_KEY = 'fixit_user_settings'
 
-function loadStoredSettings() {
+function loadStoredSettings(accountSettings) {
+  if (accountSettings && Object.keys(accountSettings).length > 0) {
+    return { ...DEFAULT_SETTINGS, ...accountSettings }
+  }
   try {
     const raw = localStorage.getItem(SETTINGS_STORAGE_KEY)
     if (!raw) return DEFAULT_SETTINGS
@@ -111,7 +117,7 @@ function loadStoredSettings() {
 }
 
 function UserSettings() {
-  const { user } = useAuth()
+  const { user, refreshUser } = useAuth()
   
   // Navigation & UI state
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -120,9 +126,13 @@ function UserSettings() {
   const [toastMessage, setToastMessage] = useState(null)
   const [isSaving, setIsSaving] = useState(false)
 
-  // Settings state (Committed vs Working) — local to this browser only
-  const [savedSettings, setSavedSettings] = useState(loadStoredSettings)
-  const [settings, setSettings] = useState(loadStoredSettings)
+  // Settings state (Committed vs Working), loaded from the account
+  const [savedSettings, setSavedSettings] = useState(() =>
+    loadStoredSettings(user?.settings)
+  )
+  const [settings, setSettings] = useState(() =>
+    loadStoredSettings(user?.settings)
+  )
 
   // Password change form state
   const [passwordForm, setPasswordForm] = useState({
@@ -170,10 +180,14 @@ function UserSettings() {
 
   // Handle generic setting update
   const updateSetting = (key, value) => {
-    setSettings((prev) => ({
-      ...prev,
-      [key]: value,
-    }))
+    setSettings((prev) => {
+      const next = { ...prev, [key]: value }
+      // Appearance changes preview instantly; Save persists them.
+      if (['theme', 'density', 'reducedAnimations', 'language'].includes(key)) {
+        applySettings(next)
+      }
+      return next
+    })
   }
 
   // Toggle boolean setting
@@ -184,43 +198,66 @@ function UserSettings() {
     }))
   }
 
-  // Save preferences to this browser only (no backend for settings yet)
-  const handleSaveAllSettings = () => {
+  // Save preferences to the account on the server
+  const handleSaveAllSettings = async () => {
     setIsSaving(true)
     try {
-      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings))
-      setSavedSettings({ ...settings })
+      const data = await updateProfile({ settings })
+      const saved = { ...DEFAULT_SETTINGS, ...(data?.user?.settings || settings) }
+      setSettings(saved)
+      setSavedSettings(saved)
+      try {
+        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(saved))
+      } catch {
+        // Cache only; the server copy is the source of truth.
+      }
+      await refreshUser()
       setToastMessage({
         type: 'success',
-        text: 'Preferences saved on this device. They are not synced to the server.',
+        text: 'Preferences saved to your account.',
       })
-    } catch {
+    } catch (error) {
       setToastMessage({
         type: 'error',
-        text: 'Could not save preferences in this browser. Please try again.',
+        text: error?.message || 'Could not save preferences. Please try again.',
       })
     } finally {
       setIsSaving(false)
     }
   }
 
-  // Reset to defaults
-  const handleResetToDefaults = () => {
+  // Reset to defaults (saved to the account as well)
+  const handleResetToDefaults = async () => {
     setSettings({ ...DEFAULT_SETTINGS })
+    applySettings(DEFAULT_SETTINGS)
     try {
-      localStorage.removeItem(SETTINGS_STORAGE_KEY)
-    } catch {
-      // Ignore storage access errors
+      await updateProfile({ settings: { ...DEFAULT_SETTINGS } })
+      setSavedSettings({ ...DEFAULT_SETTINGS })
+      try {
+        localStorage.setItem(
+          SETTINGS_STORAGE_KEY,
+          JSON.stringify(DEFAULT_SETTINGS)
+        )
+      } catch {
+        // Cache only.
+      }
+      await refreshUser()
+      setToastMessage({
+        type: 'success',
+        text: 'Settings restored to campus defaults and saved to your account.',
+      })
+    } catch (error) {
+      setToastMessage({
+        type: 'error',
+        text: error?.message || 'Could not reset settings. Please try again.',
+      })
     }
-    setToastMessage({
-      type: 'success',
-      text: 'Settings restored to campus defaults on this device.',
-    })
   }
 
   // Cancel pending changes
   const handleCancelPending = () => {
     setSettings({ ...savedSettings })
+    applySettings(savedSettings)
     setToastMessage({
       type: 'success',
       text: 'Pending changes reverted to last saved preferences.',
@@ -1357,8 +1394,8 @@ function UserSettings() {
             <div className="settings-action-bar__left">
               <CheckCircle2 size={16} style={{ color: '#10b981' }} />
               <span>
-                <strong>Saved on this device only:</strong> these preferences are stored
-                in your browser and are not synced to the server yet.
+                <strong>Saved to your account:</strong> these preferences are stored
+                on the server and load again whenever you sign in.
               </span>
             </div>
 

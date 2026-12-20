@@ -35,6 +35,7 @@
 
 html {
   scroll-behavior: smooth;
+  overflow-x: clip;
 }
 
 body {
@@ -188,4 +189,133 @@ ul {
 .placeholder-page p {
   color: var(--muted);
   margin-bottom: 1.5rem;
+}
+
+/* ===== Dark theme (Settings > Appearance) ===== */
+html[data-theme='dark'] {
+  --bg: #0b1220;
+  --border: #22304a;
+  --muted: #94a3b8;
+  --slate: #cbd5e1;
+  --navy: #f1f5f9;
+  --primary-soft: #16233c;
+  --shadow-sm: none;
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.55);
+  color-scheme: dark;
+}
+html[data-theme='dark'] body {
+  background: #0b1220;
+  color: #cbd5e1;
+}
+html[data-theme='dark'] h1,
+html[data-theme='dark'] h2,
+html[data-theme='dark'] h3,
+html[data-theme='dark'] h4 {
+  color: #f8fafc;
+}
+html[data-theme='dark'] [class*='-layout'],
+html[data-theme='dark'] [class*='-main'],
+html[data-theme='dark'] .settings-content,
+html[data-theme='dark'] .profile-content {
+  background: #0b1220;
+}
+html[data-theme='dark'] [class*='-card'],
+html[data-theme='dark'] [class*='__card'],
+html[data-theme='dark'] .settings-action-bar,
+html[data-theme='dark'] .settings-header,
+html[data-theme='dark'] .profile-header,
+html[data-theme='dark'] .dashboard-header {
+  background: #111a2e;
+  border-color: #22304a;
+  color: #cbd5e1;
+}
+html[data-theme='dark'] input,
+html[data-theme='dark'] select,
+html[data-theme='dark'] textarea {
+  background: #0f172a;
+  color: #f1f5f9;
+  border-color: #2b3c5c;
+}
+html[data-theme='dark'] label {
+  color: #e2e8f0;
+}
+html[data-theme='dark'] .theme-card-preview--light {
+  background: #f8fafc;
+}
+html[data-density='compact'] body {
+  font-size: 14px;
+}
+html.reduced-animations *,
+html.reduced-animations *::before,
+html.reduced-animations *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+html[data-theme='dark'] .settings-header-bar,
+html[data-theme='dark'] .settings-tabs-bar,
+html[data-theme='dark'] .density-options-row > *,
+html[data-theme='dark'] .toggle-row,
+html[data-theme='dark'] .settings-toggle-row,
+html[data-theme='dark'] .profile-dropdown,
+html[data-theme='dark'] .header-icon-btn,
+html[data-theme='dark'] .profile-menu-trigger {
+  background: #111a2e;
+  border-color: #22304a;
+  color: #e2e8f0;
+}
+html[data-theme='dark'] .settings-tab-btn {
+  color: #94a3b8;
+}
+html[data-theme='dark'] .settings-tab-btn--active {
+  background: #1d2c47;
+  color: #f8fafc;
+}
+html[data-theme='dark'] .btn-settings-cancel,
+html[data-theme='dark'] .btn-settings-reset {
+  background: #1d2c47;
+  color: #e2e8f0;
+  border-color: #2b3c5c;
+}
+html[data-theme='dark'] p,
+html[data-theme='dark'] span {
+  border-color: #22304a;
+}
+html[data-theme='dark'] .toggle-item,
+html[data-theme='dark'] .density-option-label {
+  background: #0f172a;
+  border-color: #22304a;
+  color: #e2e8f0;
+}
+html[data-theme='dark'] .toggle-item-title,
+html[data-theme='dark'] .settings-card__title {
+  color: #f8fafc;
+}
+
+/* Header avatar must stay small even after UserProfile.css has loaded
+   (its .profile-avatar is the big 110px profile-page avatar). */
+.profile-menu-trigger .profile-avatar {
+  width: 32px;
+  height: 32px;
+  font-size: 0.82rem;
+  border: none;
+  box-shadow: none;
+  flex-shrink: 0;
+}
+html[data-theme='dark'] [class*='header-bar'],
+html[data-theme='dark'] .dashboard-topbar,
+html[data-theme='dark'] .topbar {
+  background: #0f172a;
+  border-color: #22304a;
+  color: #e2e8f0;
+}
+html[data-theme='dark'] .settings-tab-btn--active {
+  background: #2563eb !important;
+  color: #ffffff !important;
+}
+html[data-theme='dark'] .btn-secondary,
+html[data-theme='dark'] .btn-outline {
+  background: #1d2c47;
+  color: #e2e8f0;
+  border-color: #2b3c5c;
 }

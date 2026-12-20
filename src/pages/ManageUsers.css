@@ -432,3 +432,29 @@
     display: flex;
   }
 }
+
+.btn-approve-request,
+.btn-reject-request {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.42rem 0.7rem;
+  border-radius: 9px;
+  font-weight: 700;
+  font-size: 0.8rem;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+.btn-approve-request {
+  background: #059669;
+  color: #fff;
+}
+.btn-approve-request:hover { background: #047857; }
+.btn-reject-request {
+  background: #fff;
+  color: #dc2626;
+  border-color: #fecaca;
+}
+.btn-reject-request:hover { background: #fef2f2; }
+.btn-approve-request:disabled,
+.btn-reject-request:disabled { opacity: 0.55; cursor: wait; }

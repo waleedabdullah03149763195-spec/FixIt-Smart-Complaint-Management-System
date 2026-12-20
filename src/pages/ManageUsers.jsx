@@ -31,7 +31,12 @@ import {
 } from 'lucide-react'
 import './ManageUsers.css'
 import { useAuth } from '../context/AuthContext'
-import { listUsers, createStaffAccount } from '../services/adminService'
+import {
+  approveStaffRegistration,
+  listUsers,
+  createStaffAccount,
+  rejectStaffRegistration,
+} from '../services/adminService'
 
 const STATUSES = ['All Statuses', 'Active', 'Inactive', 'Pending Verification']
 
@@ -58,6 +63,7 @@ function mapUserToRow(raw) {
         : '—',
     registrationTime: created && !Number.isNaN(created.getTime()) ? created.getTime() : 0,
     status: raw.isVerified ? 'Active' : 'Pending Verification',
+    isVerified: Boolean(raw.isVerified),
   }
 }
 
@@ -128,6 +134,40 @@ function ManageUsers() {
 
     fetchUsers()
   }, [reloadKey])
+
+  const [approvingId, setApprovingId] = useState(null)
+
+  const handleApprove = async (row) => {
+    setApprovingId(row.id)
+    try {
+      const data = await approveStaffRegistration(row.id)
+      setToastMessage({ type: 'success', text: data.message })
+      setReloadKey((k) => k + 1)
+    } catch (err) {
+      setToastMessage({
+        type: 'error',
+        text: err?.message || 'Could not approve this account.',
+      })
+    } finally {
+      setApprovingId(null)
+    }
+  }
+
+  const handleReject = async (row) => {
+    setApprovingId(row.id)
+    try {
+      const data = await rejectStaffRegistration(row.id)
+      setToastMessage({ type: 'success', text: data.message })
+      setReloadKey((k) => k + 1)
+    } catch (err) {
+      setToastMessage({
+        type: 'error',
+        text: err?.message || 'Could not reject this request.',
+      })
+    } finally {
+      setApprovingId(null)
+    }
+  }
 
   // Department filter options derived from the real accounts.
   const departments = useMemo(() => {
@@ -896,6 +936,32 @@ function ManageUsers() {
                             >
                               <Eye size={14} />
                             </button>
+
+                            {!row.isVerified &&
+                              (row.role === 'technician' || row.role === 'manager') && (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="btn-approve-request"
+                                    disabled={approvingId === row.id}
+                                    onClick={() => handleApprove(row)}
+                                    title={`Approve and allot ${row.role === 'technician' ? 'Technician' : 'Manager'} ID`}
+                                  >
+                                    <UserCheck size={14} />
+                                    <span>Approve</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn-reject-request"
+                                    disabled={approvingId === row.id}
+                                    onClick={() => handleReject(row)}
+                                    title="Reject this request"
+                                  >
+                                    <X size={14} />
+                                    <span>Reject</span>
+                                  </button>
+                                </>
+                              )}
 
                             <button
                               type="button"

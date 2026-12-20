@@ -8,11 +8,14 @@ import {
   Copy,
   FileText,
   Loader2,
+  ImagePlus,
   PlusCircle,
   Send,
+  X,
   Wrench,
 } from 'lucide-react'
 import { createComplaint } from '../services/complaintService'
+import { getStoredUser } from '../services/apiClient'
 import './SubmitComplaint.css'
 
 const CATEGORIES = [
@@ -50,30 +53,89 @@ const PRIORITIES = [
   },
 ]
 
-const INITIAL_FORM = {
-  title: '',
-  category: '',
-  building: '',
-  room: '',
-  priority: 'Medium',
-  description: '',
+function initialForm() {
+  // Pre-fill the building from the account's saved default (Settings page).
+  const defaultBuilding = getStoredUser()?.settings?.defaultBuilding || ''
+  return {
+    title: '',
+    category: '',
+    building: defaultBuilding,
+    room: '',
+    priority: 'Medium',
+    description: '',
+  }
 }
 
 const MAX_DESC_CHARS = 600
+const MAX_PHOTOS = 3
+
+// Compress a chosen photo in the browser (max 1280px, JPEG) so it can be
+// stored with the complaint without a separate file-upload server.
+function compressPhoto(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = () => reject(new Error('read failed'))
+    reader.onload = () => {
+      const img = new Image()
+      img.onerror = () => reject(new Error('image failed'))
+      img.onload = () => {
+        const scale = Math.min(1, 1280 / Math.max(img.width, img.height))
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.round(img.width * scale)
+        canvas.height = Math.round(img.height * scale)
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
+        const url = canvas.toDataURL('image/jpeg', 0.82)
+        resolve({
+          name: file.name.replace(/\.[^.]+$/, '') + '.jpg',
+          size: `${Math.max(1, Math.round((url.length * 3) / 4096))} KB`,
+          url,
+        })
+      }
+      img.src = reader.result
+    }
+    reader.readAsDataURL(file)
+  })
+}
 
 function SubmitComplaint() {
-  const [formData, setFormData] = useState(INITIAL_FORM)
+  const [formData, setFormData] = useState(initialForm)
   const [errors, setErrors] = useState({})
   const [submitError, setSubmitError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submittedData, setSubmittedData] = useState(null)
   const [copiedId, setCopiedId] = useState(false)
+  const [photos, setPhotos] = useState([])
+  const [photoError, setPhotoError] = useState('')
 
   const handleChange = (e) => {
     const { name, value } = e.target
     setFormData((prev) => ({ ...prev, [name]: value }))
     if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: '' }))
+    }
+  }
+
+  const handlePhotoSelect = async (e) => {
+    const files = Array.from(e.target.files || [])
+    e.target.value = ''
+    if (!files.length) return
+    setPhotoError('')
+    if (photos.length + files.length > MAX_PHOTOS) {
+      setPhotoError(`You can attach up to ${MAX_PHOTOS} photos.`)
+      return
+    }
+    try {
+      const compressed = []
+      for (const file of files) {
+        if (!file.type.startsWith('image/')) {
+          setPhotoError('Only image files (JPG, PNG, WebP) can be attached.')
+          return
+        }
+        compressed.push(await compressPhoto(file))
+      }
+      setPhotos((prev) => [...prev, ...compressed])
+    } catch {
+      setPhotoError('That photo could not be read. Please try another image.')
     }
   }
 
@@ -138,6 +200,7 @@ function SubmitComplaint() {
         category: formData.category,
         location,
         priority,
+        attachments: photos,
       })
 
       const created = result?.complaint
@@ -156,7 +219,8 @@ function SubmitComplaint() {
         }),
       })
 
-      setFormData(INITIAL_FORM)
+      setFormData(initialForm())
+      setPhotos([])
     } catch (err) {
       if (err?.errors && typeof err.errors === 'object') {
         setErrors(err.errors)
@@ -176,7 +240,8 @@ function SubmitComplaint() {
 
   const handleResetForm = () => {
     setSubmittedData(null)
-    setFormData(INITIAL_FORM)
+    setPhotos([])
+    setFormData(initialForm())
     setErrors({})
     setSubmitError('')
   }
@@ -507,6 +572,56 @@ function SubmitComplaint() {
                           {formData.description.length} / {MAX_DESC_CHARS} characters
                         </span>
                       </div>
+                    </div>
+                  </div>
+
+                  {/* Section 5: Photos */}
+                  <div className="submit-form-section">
+                    <h2 className="submit-section-title">
+                      <span>5. Attach Photos (Optional)</span>
+                    </h2>
+                    <div className="submit-field">
+                      <label htmlFor="photos">
+                        Photos of the problem (up to {MAX_PHOTOS})
+                      </label>
+                      <label className="photo-upload-box" htmlFor="photos">
+                        <ImagePlus size={22} aria-hidden="true" />
+                        <span>Click to choose photos</span>
+                        <small>JPG, PNG or WebP. Photos are compressed automatically.</small>
+                      </label>
+                      <input
+                        id="photos"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        multiple
+                        hidden
+                        onChange={handlePhotoSelect}
+                      />
+                      {photoError ? (
+                        <p className="submit-field-error">
+                          <AlertCircle size={14} />
+                          <span>{photoError}</span>
+                        </p>
+                      ) : null}
+                      {photos.length > 0 ? (
+                        <div className="photo-preview-grid">
+                          {photos.map((photo, index) => (
+                            <div className="photo-preview-card" key={`${photo.name}-${index}`}>
+                              <img src={photo.url} alt={photo.name} />
+                              <span>{photo.name}</span>
+                              <button
+                                type="button"
+                                aria-label={`Remove ${photo.name}`}
+                                onClick={() =>
+                                  setPhotos((prev) => prev.filter((_, i) => i !== index))
+                                }
+                              >
+                                <X size={14} />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
                     </div>
                   </div>
 

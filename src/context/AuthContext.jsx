@@ -7,6 +7,7 @@ import {
   registerUser,
 } from '../services/authService'
 import { getDashboardPathForRole } from '../utils/roleDashboard'
+import { applySettings } from '../utils/applySettings'
 
 const AuthContext = createContext(null)
 
@@ -90,6 +91,11 @@ export function AuthProvider({ children }) {
       // Keep the current user on a transient failure.
     }
   }, [])
+
+  // Apply the account's saved appearance settings whenever the user loads
+  useEffect(() => {
+    applySettings(user?.settings || {})
+  }, [user])
 
   const value = {
     user,

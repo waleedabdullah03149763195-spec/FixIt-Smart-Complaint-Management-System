@@ -69,6 +69,8 @@ CREATE TABLE IF NOT EXISTS users (
 ALTER TABLE users ADD COLUMN IF NOT EXISTS staff_id VARCHAR(50) UNIQUE;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS created_by_admin BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS settings JSONB NOT NULL DEFAULT '{}'::jsonb;
 CREATE INDEX IF NOT EXISTS idx_users_role ON users (role);
 CREATE INDEX IF NOT EXISTS idx_users_staff_id ON users (staff_id);
 DROP TRIGGER IF EXISTS trg_users_updated_at ON users;
@@ -91,9 +93,11 @@ CREATE TABLE IF NOT EXISTS complaints (
   status              complaint_status NOT NULL DEFAULT 'pending',
   created_by          UUID NOT NULL REFERENCES users (id),
   assigned_technician UUID REFERENCES users (id),
+  attachments         JSONB NOT NULL DEFAULT '[]'::jsonb,
   created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE complaints ADD COLUMN IF NOT EXISTS attachments JSONB NOT NULL DEFAULT '[]'::jsonb;
 CREATE INDEX IF NOT EXISTS idx_complaints_created_by_created_at
   ON complaints (created_by, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_complaints_status_priority

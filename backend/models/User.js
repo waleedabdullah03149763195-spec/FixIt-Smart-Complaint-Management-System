@@ -140,6 +140,9 @@ export function toSafeUser(row) {
     createdByAdmin: row.created_by_admin ?? false,
     department: row.department ?? '',
     phone: row.phone ?? null,
+    avatar: row.avatar_url ?? null,
+    settings:
+      row.settings && typeof row.settings === 'object' ? row.settings : {},
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
     // Compatibility: old code sometimes called req.user.toJSON()
@@ -289,7 +292,7 @@ export async function updateUserPassword(userId, plainPassword) {
  * department). Role, email, password and IDs can never change here.
  * Returns the updated safe user, or null when the user does not exist.
  */
-export async function updateUserProfile(userId, { fullName, phone, department }) {
+export async function updateUserProfile(userId, { fullName, phone, department, avatar, settings }) {
   const sets = []
   const params = []
   if (fullName !== undefined) {
@@ -304,6 +307,14 @@ export async function updateUserProfile(userId, { fullName, phone, department })
     params.push(department.trim())
     sets.push(`department = $${params.length}`)
   }
+  if (avatar !== undefined) {
+    params.push(avatar)
+    sets.push(`avatar_url = $${params.length}`)
+  }
+  if (settings !== undefined) {
+    params.push(JSON.stringify(settings))
+    sets.push(`settings = $${params.length}::jsonb`)
+  }
   if (sets.length === 0) return findUserById(userId)
   params.push(userId)
   const result = await query(
@@ -311,6 +322,27 @@ export async function updateUserProfile(userId, { fullName, phone, department })
     params
   )
   return toSafeUser(result.rows[0])
+}
+
+export async function approveStaffAccount(userId, staffId) {
+  const result = await query(
+    `UPDATE users
+        SET staff_id = $1, is_verified = TRUE, created_by_admin = TRUE
+      WHERE id = $2 AND role IN ('technician', 'manager') AND is_verified = FALSE
+      RETURNING *`,
+    [staffId, userId]
+  )
+  return toSafeUser(result.rows[0])
+}
+
+export async function deletePendingStaffAccount(userId) {
+  const result = await query(
+    `DELETE FROM users
+      WHERE id = $1 AND role IN ('technician', 'manager') AND is_verified = FALSE
+      RETURNING id`,
+    [userId]
+  )
+  return result.rows[0] || null
 }
 
 export default {
@@ -334,4 +366,6 @@ export default {
   clearResetToken,
   updateUserPassword,
   updateUserProfile,
+  approveStaffAccount,
+  deletePendingStaffAccount,
 }

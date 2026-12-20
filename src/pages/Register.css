@@ -596,3 +596,29 @@
     padding: 1.75rem 1.25rem;
   }
 }
+
+.register-account-types {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.6rem;
+}
+.register-account-type {
+  padding: 0.7rem 0.5rem;
+  border: 1.5px solid var(--border, #e2e8f0);
+  border-radius: 12px;
+  background: #fff;
+  font-weight: 600;
+  color: var(--slate, #334155);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.register-account-type--active {
+  border-color: var(--primary, #2563eb);
+  background: var(--primary-soft, #eff6ff);
+  color: var(--primary, #2563eb);
+}
+.register-hint {
+  margin-top: 0.45rem;
+  font-size: 0.82rem;
+  color: var(--muted, #64748b);
+}

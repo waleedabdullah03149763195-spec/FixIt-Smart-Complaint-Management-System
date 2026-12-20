@@ -105,6 +105,34 @@ function validateCreateComplaintInput(body) {
   )
   if (priorityCheck.error) errors.priority = priorityCheck.error
 
+  // Optional complaint photos: the frontend sends compressed images as
+  // data URLs. Validate strictly so only real images are stored.
+  const attachments = []
+  if (payload.attachments !== undefined) {
+    if (!Array.isArray(payload.attachments) || payload.attachments.length > 3) {
+      errors.attachments = 'You can attach up to 3 photos.'
+    } else {
+      for (const [index, att] of payload.attachments.entries()) {
+        const url = att && typeof att.url === 'string' ? att.url : ''
+        const isImage = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(url)
+        if (!isImage || url.length > 1_500_000) {
+          errors.attachments = 'Each photo must be a JPG, PNG or WebP image under 1 MB.'
+          break
+        }
+        attachments.push({
+          id: `photo-${index + 1}`,
+          name:
+            att && typeof att.name === 'string' && att.name.trim()
+              ? att.name.trim().slice(0, 120)
+              : `photo-${index + 1}.jpg`,
+          size:
+            att && typeof att.size === 'string' ? att.size.slice(0, 30) : '',
+          url,
+        })
+      }
+    }
+  }
+
   return {
     errors,
     sanitized: {
@@ -113,6 +141,7 @@ function validateCreateComplaintInput(body) {
       category: categoryCheck.value,
       location: locationCheck.value,
       priority: priorityCheck.value,
+      attachments,
     },
   }
 }
@@ -331,6 +360,7 @@ export async function createComplaint(req, res, next) {
       location: sanitized.location,
       priority: sanitized.priority,
       createdBy: req.user._id,
+      attachments: sanitized.attachments,
     })
 
     await notifyAdminsSafe({

@@ -1,5 +1,10 @@
 import { Router } from 'express'
-import { createStaffAccount, listAllUsers } from '../controllers/authController.js'
+import {
+  approveStaffRegistration,
+  createStaffAccount,
+  listAllUsers,
+  rejectStaffRegistration,
+} from '../controllers/authController.js'
 import { authorizeRoles, protect } from '../middleware/authMiddleware.js'
 import { USER_ROLES } from '../models/User.js'
 
@@ -24,5 +29,9 @@ for (const role of USER_ROLES) {
 // (both stored as staff_id); neither gets a Student ID.
 router.post('/users', protect, authorizeRoles('admin'), createStaffAccount)
 router.get('/users', protect, authorizeRoles('admin'), listAllUsers)
+// Admin approval of self-registered technician/manager requests: the
+// Staff ID is allotted by the system at approval, never typed by anyone.
+router.patch('/users/:id/approve', protect, authorizeRoles('admin'), approveStaffRegistration)
+router.delete('/users/:id', protect, authorizeRoles('admin'), rejectStaffRegistration)
 
 export default router

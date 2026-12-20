@@ -14,6 +14,9 @@ import {
   findUserByResetToken,
   findUserByStaffId,
   findUserByStudentStaffId,
+  approveStaffAccount,
+  deletePendingStaffAccount,
+  findUserById,
   findUsersByRole,
   generateStaffId,
   setResetToken,
@@ -99,17 +102,30 @@ function validateRegistrationInput(body) {
     errors.password = passwordError
   }
 
-  // Public registration is for students / users ONLY.
-  // - A Student ID is REQUIRED.
-  // - A role or a Staff ID sent in the request is IGNORED: nobody can give
-  //   themselves an admin / technician / manager account by sending a
-  //   different role in the payload — registerUser() always forces
-  //   role = 'user' and never stores a staffId from this endpoint.
-  //   Staff accounts are created by an admin through POST /api/rbac/users.
+  // Public registration is for students/users ONLY (see role check below).
+  const requestedRole =
+    typeof payload.role === 'string' && payload.role.trim()
+      ? payload.role.trim().toLowerCase()
+      : 'user'
+  // Public registration ALWAYS creates a 'user'. Technician, manager and
+  // admin accounts can never be self-registered — an admin creates
+  // technician/manager accounts, and the admin is seeded separately.
+  if (requestedRole !== 'user') {
+    errors.role =
+      'Public registration creates student/user accounts only. Technician and manager accounts are created by an admin.'
+  }
+  const isStaffRequest = false
 
-  // studentStaffId (Student ID — required for public registration)
+  // studentStaffId (Student ID — students only, never for staff)
   let normalizedStudentStaffId
-  if (payload.studentStaffId === undefined || payload.studentStaffId === null) {
+  if (isStaffRequest) {
+    if (payload.studentStaffId) {
+      errors.studentStaffId =
+        requestedRole === 'technician'
+          ? 'Technicians do not have a Student ID. Your Technician ID is allotted by the admin on approval.'
+          : 'Managers do not have a Student ID. Your Manager ID is allotted by the admin on approval.'
+    }
+  } else if (payload.studentStaffId === undefined || payload.studentStaffId === null) {
     errors.studentStaffId = 'Student ID is required.'
   } else if (typeof payload.studentStaffId !== 'string') {
     errors.studentStaffId = 'Student ID must be a valid string.'
@@ -126,6 +142,12 @@ function validateRegistrationInput(body) {
 
   // department (optional, validated when provided)
   let normalizedDepartment = ''
+  if (isStaffRequest && (!payload.department || !String(payload.department).trim())) {
+    errors.department =
+      requestedRole === 'technician'
+        ? 'Please select the issue category you work on (e.g. Plumbing, HVAC).'
+        : 'Please select the department you will manage.'
+  }
   if (payload.department !== undefined && payload.department !== null) {
     if (typeof payload.department !== 'string') {
       errors.department = 'Department must be a valid string.'
@@ -163,6 +185,7 @@ function validateRegistrationInput(body) {
       fullName: typeof payload.fullName === 'string' ? payload.fullName.trim() : '',
       email: emailCheck.normalized,
       password: payload.password,
+      role: requestedRole,
       studentStaffId: normalizedStudentStaffId,
       department: normalizedDepartment,
       phone: normalizedPhone,
@@ -300,6 +323,76 @@ function validateUpdateProfileInput(body) {
     }
   }
 
+  // avatar (optional profile photo as a compressed data URL, or null to reset)
+  if (payload.avatar !== undefined) {
+    if (payload.avatar === null) {
+      updates.avatar = null
+    } else if (
+      typeof payload.avatar !== 'string' ||
+      !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(payload.avatar) ||
+      payload.avatar.length > 600_000
+    ) {
+      errors.avatar = 'Profile photo must be a JPG, PNG or WebP image under 450 KB.'
+    } else {
+      updates.avatar = payload.avatar
+    }
+  }
+
+  // settings (account preferences object, whitelisted keys only)
+  if (payload.settings !== undefined) {
+    const allowedStrings = {
+      language: 20,
+      timeZone: 20,
+      dateFormat: 20,
+      defaultBuilding: 120,
+      theme: 20,
+      density: 20,
+      profileVisibility: 20,
+    }
+    const allowedBooleans = [
+      'autoRefreshComplaints',
+      'emailNotifications',
+      'statusUpdateAlerts',
+      'technicianAssignmentAlerts',
+      'feedbackReminders',
+      'campusBroadcasts',
+      'reducedAnimations',
+      'sharePhoneOnDispatch',
+      'allowCampusSurveys',
+      'anonymousFeedbackByDefault',
+    ]
+    if (
+      !payload.settings ||
+      typeof payload.settings !== 'object' ||
+      Array.isArray(payload.settings)
+    ) {
+      errors.settings = 'Settings must be an object.'
+    } else {
+      const clean = {}
+      for (const [key, max] of Object.entries(allowedStrings)) {
+        const value = payload.settings[key]
+        if (value === undefined) continue
+        if (typeof value !== 'string' || value.length > max) {
+          errors.settings = `Invalid value for ${key}.`
+          break
+        }
+        clean[key] = value
+      }
+      if (!errors.settings) {
+        for (const key of allowedBooleans) {
+          const value = payload.settings[key]
+          if (value === undefined) continue
+          if (typeof value !== 'boolean') {
+            errors.settings = `Invalid value for ${key}.`
+            break
+          }
+          clean[key] = value
+        }
+      }
+      if (!errors.settings) updates.settings = clean
+    }
+  }
+
   // Role, email, password and IDs are never updatable through this
   // endpoint — any such fields in the payload are ignored.
   return { errors, updates }
@@ -353,7 +446,8 @@ function generateAuthToken(user) {
 
 /**
  * POST /api/auth/register
- * Public user registration. Always forces role = "user".
+ * Public registration. Always creates a 'user' (student/staff member)
+ * account; technician/manager/admin roles are rejected here.
  */
 export async function registerUser(req, res, next) {
   try {
@@ -379,13 +473,13 @@ export async function registerUser(req, res, next) {
       }
     }
 
-    // Explicitly force role = 'user'. The password is hashed (bcrypt) in createUser.
     const createdUser = await createUser({
       fullName: sanitized.fullName,
       email: sanitized.email,
       password: sanitized.password,
       role: 'user',
       studentStaffId: sanitized.studentStaffId,
+      isVerified: true,
       department: sanitized.department,
       phone: sanitized.phone,
     })
@@ -545,6 +639,78 @@ export async function listAllUsers(req, res, next) {
 }
 
 /**
+ * PATCH /api/rbac/users/:id/approve  (admin only)
+ * Approves a pending technician/manager registration request and allots
+ * their Staff ID (TECH-1001... / MGR-1001...) at approval time.
+ */
+export async function approveStaffRegistration(req, res, next) {
+  try {
+    const target = await findUserById(req.params.id)
+    if (!target) {
+      return next(createHttpError(404, 'Account not found.'))
+    }
+    if (target.role !== 'technician' && target.role !== 'manager') {
+      return next(
+        createHttpError(400, 'Only technician and manager requests need approval.')
+      )
+    }
+    if (target.isVerified) {
+      return next(createHttpError(400, 'This account is already approved.'))
+    }
+
+    let approved = null
+    for (let attempt = 0; attempt < 5 && !approved; attempt += 1) {
+      const staffId = await generateStaffId(target.role)
+      try {
+        approved = await approveStaffAccount(target.id, staffId)
+      } catch (error) {
+        if (error?.code !== '23505') throw error
+      }
+    }
+    if (!approved) {
+      return next(createHttpError(500, 'Could not allot a Staff ID. Please try again.'))
+    }
+
+    const idLabel = target.role === 'technician' ? 'Technician ID' : 'Manager ID'
+    return res.status(200).json({
+      success: true,
+      message: `${target.fullName} approved. Allotted ${idLabel}: ${approved.staffId}.`,
+      user: approved,
+    })
+  } catch (error) {
+    return next(error)
+  }
+}
+
+/**
+ * DELETE /api/rbac/users/:id  (admin only)
+ * Rejects a pending technician/manager registration request.
+ */
+export async function rejectStaffRegistration(req, res, next) {
+  try {
+    const target = await findUserById(req.params.id)
+    if (!target) {
+      return next(createHttpError(404, 'Account not found.'))
+    }
+    if (target.role !== 'technician' && target.role !== 'manager') {
+      return next(
+        createHttpError(400, 'Only pending technician and manager requests can be rejected here.')
+      )
+    }
+    if (target.isVerified) {
+      return next(createHttpError(400, 'This account is already approved and cannot be rejected.'))
+    }
+    await deletePendingStaffAccount(target.id)
+    return res.status(200).json({
+      success: true,
+      message: `${target.fullName}'s ${target.role} request has been rejected.`,
+    })
+  } catch (error) {
+    return next(error)
+  }
+}
+
+/**
  * POST /api/auth/login
  * Authenticates a user by normalized email and password and issues a JWT.
  */
@@ -563,6 +729,18 @@ export async function loginUser(req, res, next) {
 
     if (!user || !isPasswordValid) {
       return next(createHttpError(401, 'Invalid email or password.'))
+    }
+
+    if (
+      (user.role === 'technician' || user.role === 'manager') &&
+      !user.isVerified
+    ) {
+      return next(
+        createHttpError(
+          403,
+          'Your account is waiting for admin approval. Once approved, your Staff ID will be allotted and you can sign in.'
+        )
+      )
     }
 
     const token = generateAuthToken(user)
@@ -616,7 +794,7 @@ export async function updateCurrentUser(req, res, next) {
 
     if (Object.keys(updates).length === 0) {
       return next(
-        createHttpError(400, 'Nothing to update. Provide fullName, phone, or department.', {
+        createHttpError(400, 'Nothing to update. Provide fullName, phone, department, or avatar.', {
           fullName: 'Provide at least one updatable field: fullName, phone, or department.',
         })
       )

@@ -51,6 +51,7 @@ export function toComplaintJSON(row) {
     status: row.status,
     createdBy: row.c_id ? userFromPrefixed(row, 'c') : row.created_by,
     assignedTechnician: row.t_id ? userFromPrefixed(row, 't') : null,
+    attachments: Array.isArray(row.attachments) ? row.attachments : [],
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
   }
@@ -69,12 +70,21 @@ export async function createComplaint({
   location,
   priority = 'medium',
   createdBy,
+  attachments = [],
 }) {
   const result = await query(
-    `INSERT INTO complaints (title, description, category, location, priority, status, created_by)
-     VALUES ($1, $2, $3, $4, $5, 'pending', $6)
+    `INSERT INTO complaints (title, description, category, location, priority, status, created_by, attachments)
+     VALUES ($1, $2, $3, $4, $5, 'pending', $6, $7::jsonb)
      RETURNING id`,
-    [title, description, category, location, priority, createdBy]
+    [
+      title,
+      description,
+      category,
+      location,
+      priority,
+      createdBy,
+      JSON.stringify(Array.isArray(attachments) ? attachments : []),
+    ]
   )
   return findComplaintById(result.rows[0].id)
 }

@@ -103,7 +103,9 @@ function UserProfile() {
   }
 
   // Profile avatar state
-  const [avatarImage, setAvatarImage] = useState(null)
+  const [avatarOverride, setAvatarOverride] = useState(undefined)
+  const avatarImage = avatarOverride !== undefined ? avatarOverride : user?.avatar || null
+  const setAvatarImage = setAvatarOverride
   const fileInputRef = useRef(null)
 
   // Show loading or redirect if user not authenticated
@@ -244,9 +246,11 @@ function UserProfile() {
     }
   }
 
-  // Handle avatar image selection
+  // Handle avatar image selection — compress, then save to the account
+  // through PATCH /api/auth/me so the photo survives logout and reload.
   const handleAvatarFileChange = (e) => {
     const file = e.target.files?.[0]
+    e.target.value = ''
     if (!file) return
 
     if (!file.type.startsWith('image/')) {
@@ -257,35 +261,58 @@ function UserProfile() {
       return
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      setToastMessage({
-        type: 'error',
-        text: 'Avatar image file must be smaller than 5MB.',
-      })
-      return
-    }
-
     const reader = new FileReader()
     reader.onload = () => {
-      setAvatarImage(reader.result)
-      setToastMessage({
-        type: 'success',
-        text: 'Profile avatar updated! Preview is active.',
-      })
+      const img = new Image()
+      img.onload = async () => {
+        const size = 256
+        const canvas = document.createElement('canvas')
+        canvas.width = size
+        canvas.height = size
+        const ctx = canvas.getContext('2d')
+        const scale = Math.max(size / img.width, size / img.height)
+        const w = img.width * scale
+        const h = img.height * scale
+        ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h)
+        const avatar = canvas.toDataURL('image/jpeg', 0.85)
+        try {
+          await updateProfile({ avatar })
+          await refreshUser()
+          setAvatarImage(avatar)
+          setToastMessage({
+            type: 'success',
+            text: 'Profile photo saved to your account.',
+          })
+        } catch (error) {
+          setToastMessage({
+            type: 'error',
+            text: error?.message || 'Could not save your profile photo.',
+          })
+        }
+      }
+      img.onerror = () =>
+        setToastMessage({ type: 'error', text: 'That image could not be read.' })
+      img.src = reader.result
     }
     reader.readAsDataURL(file)
   }
 
-  // Reset avatar to initial monogram
-  const handleResetAvatar = () => {
-    setAvatarImage(null)
-    if (fileInputRef.current) {
-      fileInputRef.current.value = ''
+  // Reset avatar to initial monogram (also clears it on the account)
+  const handleResetAvatar = async () => {
+    try {
+      await updateProfile({ avatar: null })
+      await refreshUser()
+      setAvatarImage(null)
+      setToastMessage({
+        type: 'success',
+        text: 'Profile photo removed.',
+      })
+    } catch (error) {
+      setToastMessage({
+        type: 'error',
+        text: error?.message || 'Could not remove your profile photo.',
+      })
     }
-    setToastMessage({
-      type: 'success',
-      text: 'Profile photo reset to default campus avatar.',
-    })
   }
 
   // Copy Student ID to clipboard

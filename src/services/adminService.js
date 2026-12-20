@@ -24,3 +24,19 @@ export async function listUsers(role) {
     params: role ? { role } : undefined,
   })
 }
+
+/** Approve a pending technician/manager registration (admin only).
+ *  The system allots their TECH-/MGR- ID at approval; response has it. */
+export async function approveStaffRegistration(userId) {
+  return apiRequest(`/rbac/users/${encodeURIComponent(userId)}/approve`, {
+    method: 'PATCH',
+    body: {},
+  })
+}
+
+/** Reject a pending technician/manager registration (admin only). */
+export async function rejectStaffRegistration(userId) {
+  return apiRequest(`/rbac/users/${encodeURIComponent(userId)}`, {
+    method: 'DELETE',
+  })
+}

@@ -259,8 +259,8 @@ function Register() {
           </div>
 
           <p className="register-roles-note">
-            Public registration creates Student / User accounts. Admin, Technician, and
-            Facility Manager accounts are provisioned exclusively by campus administration.
+            Public registration creates Student / User accounts. Technician and
+            Manager accounts are created by the campus administration.
           </p>
         </div>
       </section>
