@@ -471,3 +471,35 @@ User → Complaint Creation → Complaint Retrieval → Feedback Attempt
 **Code Quality:** ✅ Significantly improved
 
 **The FixIt project is now cleaner and more maintainable while preserving all functional integrations.**
+---
+
+## Manager Complaints Overview (2026-12-21)
+
+Implemented `/manager/complaints-overview` (Manager Dashboard now lands here):
+stat cards (Total / Resolved / In Progress / Pending / Resolution Rate),
+charts by category, priority, status distribution, department and monthly
+trend (existing `Charts.jsx`, real API data, blue-white design), and a
+complaints table (ID, title, category, department, priority, assigned
+technician, status, submission date) with search, status/priority/category
+filters, pagination (10/page) and a details modal. Loading, error and
+empty states included; responsive.
+
+**Department restriction (backend-enforced):** a complaint belongs to the
+submitting user's department (`users.department`; there is no departments
+table). Previously a manager could list/view ALL complaints — fixed:
+`GET /api/complaints`, `GET /api/complaints/:id` and the reports endpoints
+(`/api/reports/overview|complaints|technicians`) now scope managers to
+their own department in the SQL queries. Manager assign/unassign/update/
+delete remain admin-only (403).
+
+**RLS note (honest):** the database is PostgreSQL on Supabase with the Data
+API disabled; the Express backend connects directly, so Supabase Row Level
+Security cannot scope backend queries. The department restriction is
+therefore enforced in the backend queries above. No service-role keys are
+exposed and no supabase-js is used in the frontend.
+
+**Verification:** backend tests 47/47 (new test: manager list/detail/reports
+scoped to own department, other-department detail 403, assign/update/delete
+403); demo-seed check — Computer Science manager saw 12 complaints matching
+the DB count, other-department detail 403, assign attempt 403; lint clean;
+build passes.

@@ -6,6 +6,7 @@ import {
   Award,
   Bell,
   Building2,
+  ClipboardList,
   Calendar,
   CheckCircle2,
   ChevronDown,
@@ -351,12 +352,21 @@ function DepartmentPerformance() {
 
         <nav className="sidebar-nav">
           <Link
-            to="/manager/department-performance"
+            to="/manager/complaints-overview"
             className="sidebar-nav__item"
             onClick={() => setSidebarOpen(false)}
           >
             <LayoutDashboard size={18} />
             <span>Manager Dashboard</span>
+          </Link>
+
+          <Link
+            to="/manager/complaints-overview"
+            className="sidebar-nav__item"
+            onClick={() => setSidebarOpen(false)}
+          >
+            <ClipboardList size={18} />
+            <span>Complaints Overview</span>
           </Link>
 
           <Link

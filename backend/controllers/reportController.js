@@ -67,17 +67,42 @@ function dateRangeWhere(startDate, endDate, startIndex = 1) {
 }
 
 /**
+ * Manager department scope. Complaints belong to the submitting user's
+ * department (users.department — there is no departments table). The
+ * backend connects to Supabase PostgreSQL directly, so RLS cannot scope
+ * these queries; the restriction is enforced here in every query.
+ * Returns a JOIN + WHERE fragment for complaints aliased `c`.
+ */
+function managerScope(req) {
+  if (req.user?.role !== 'manager') return { join: '', where: '', params: [] }
+  return {
+    join: 'JOIN users cu ON cu.id = c.created_by',
+    where: 'LOWER(cu.department) = LOWER($1)',
+    params: [(req.user.department || '').trim() || '\u0000none'],
+  }
+}
+
+function combineWhere(...parts) {
+  const present = parts.filter(Boolean)
+  return present.length ? `WHERE ${present.join(' AND ')}` : ''
+}
+
+/**
  * GET /api/reports/overview
  * Returns system-wide complaint, user, feedback, and resolution-time analytics (admin & manager).
  */
-export async function getOverviewReport(_req, res, next) {
+export async function getOverviewReport(req, res, next) {
+  const scope = managerScope(req)
+  const scopeWhere = combineWhere(scope.where)
   try {
     const [statusRows, resolutionRows, userRoleRows, feedbackRows] = await Promise.all([
-      query('SELECT status, COUNT(*)::int AS count FROM complaints GROUP BY status'),
+      query(`SELECT c.status, COUNT(*)::int AS count FROM complaints c ${scope.join} ${scopeWhere} GROUP BY c.status`, scope.params),
       query(
-        `SELECT AVG(EXTRACT(EPOCH FROM (updated_at - created_at))) / 3600 AS avg_hours,
+        `SELECT AVG(EXTRACT(EPOCH FROM (c.updated_at - c.created_at))) / 3600 AS avg_hours,
                 COUNT(*)::int AS resolved_count
-           FROM complaints WHERE status = 'resolved'`
+           FROM complaints c ${scope.join}
+           ${combineWhere(scope.where, "c.status = 'resolved'")}`,
+        scope.params
       ),
       query('SELECT role, COUNT(*)::int AS count FROM users GROUP BY role'),
       query(
@@ -155,29 +180,45 @@ export async function getComplaintsReport(req, res, next) {
       return next(createHttpError(400, 'Invalid date range parameters.', errors))
     }
 
-    const { conditions, params } = dateRangeWhere(startDate, endDate)
-    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
+    const scope = managerScope(req)
+    const { conditions, params: dateParams } = dateRangeWhere(
+      startDate,
+      endDate,
+      scope.params.length + 1
+    )
+    const params = [...scope.params, ...dateParams]
+    const where = combineWhere(
+      scope.where,
+      ...conditions.map((c) => c.replace('created_at', 'c.created_at'))
+    )
 
-    const [byStatusRows, byCategoryRows, byPriorityRows, monthlyRows] =
+    const [byStatusRows, byCategoryRows, byPriorityRows, byDepartmentRows, monthlyRows] =
       await Promise.all([
         query(
-          `SELECT status, COUNT(*)::int AS count FROM complaints ${where} GROUP BY status`,
+          `SELECT c.status, COUNT(*)::int AS count FROM complaints c ${scope.join} ${where} GROUP BY c.status`,
           params
         ),
         query(
-          `SELECT category, COUNT(*)::int AS count FROM complaints ${where}
-            GROUP BY category ORDER BY count DESC, category ASC`,
+          `SELECT c.category, COUNT(*)::int AS count FROM complaints c ${scope.join} ${where}
+            GROUP BY c.category ORDER BY count DESC, c.category ASC`,
           params
         ),
         query(
-          `SELECT priority, COUNT(*)::int AS count FROM complaints ${where} GROUP BY priority`,
+          `SELECT c.priority, COUNT(*)::int AS count FROM complaints c ${scope.join} ${where} GROUP BY c.priority`,
           params
         ),
         query(
-          `SELECT EXTRACT(YEAR FROM created_at)::int AS year,
-                  EXTRACT(MONTH FROM created_at)::int AS month,
+          `SELECT COALESCE(NULLIF(cu.department, ''), 'Unassigned') AS department,
                   COUNT(*)::int AS count
-             FROM complaints ${where}
+             FROM complaints c JOIN users cu ON cu.id = c.created_by ${where}
+            GROUP BY department ORDER BY count DESC, department ASC`,
+          params
+        ),
+        query(
+          `SELECT EXTRACT(YEAR FROM c.created_at)::int AS year,
+                  EXTRACT(MONTH FROM c.created_at)::int AS month,
+                  COUNT(*)::int AS count
+             FROM complaints c ${scope.join} ${where}
             GROUP BY year, month ORDER BY year ASC, month ASC`,
           params
         ),
@@ -225,6 +266,10 @@ export async function getComplaintsReport(req, res, next) {
         byStatus,
         byCategory,
         byPriority,
+        byDepartment: (byDepartmentRows.rows || []).map((row) => ({
+          department: row?.department || 'Unassigned',
+          count: Number(row?.count) || 0,
+        })),
         monthly,
       },
     })
@@ -237,22 +282,28 @@ export async function getComplaintsReport(req, res, next) {
  * GET /api/reports/technicians
  * Returns technician workload summaries using safe user fields only (admin & manager).
  */
-export async function getTechniciansReport(_req, res, next) {
+export async function getTechniciansReport(req, res, next) {
+  const scope = managerScope(req)
+  const isManager = req.user?.role === 'manager'
   try {
     const [techniciansResult, workloadResult] = await Promise.all([
       query(
         `SELECT id, full_name, department FROM users
-          WHERE role = 'technician' ORDER BY full_name ASC`
+          WHERE role = 'technician'
+          ${isManager ? 'AND LOWER(department) = LOWER($1)' : ''}
+          ORDER BY full_name ASC`,
+        scope.params
       ),
       query(
-        `SELECT assigned_technician AS tech_id,
+        `SELECT c.assigned_technician AS tech_id,
                 COUNT(*)::int AS total_assigned,
-                SUM(CASE WHEN status = 'assigned' THEN 1 ELSE 0 END)::int AS assigned_count,
-                SUM(CASE WHEN status = 'in-progress' THEN 1 ELSE 0 END)::int AS in_progress_count,
-                SUM(CASE WHEN status = 'resolved' THEN 1 ELSE 0 END)::int AS resolved_count
-           FROM complaints
-          WHERE assigned_technician IS NOT NULL
-          GROUP BY assigned_technician`
+                SUM(CASE WHEN c.status = 'assigned' THEN 1 ELSE 0 END)::int AS assigned_count,
+                SUM(CASE WHEN c.status = 'in-progress' THEN 1 ELSE 0 END)::int AS in_progress_count,
+                SUM(CASE WHEN c.status = 'resolved' THEN 1 ELSE 0 END)::int AS resolved_count
+           FROM complaints c ${scope.join}
+          ${combineWhere(scope.where, 'c.assigned_technician IS NOT NULL')}
+          GROUP BY c.assigned_technician`,
+        scope.params
       ),
     ])
 

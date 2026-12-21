@@ -1468,4 +1468,80 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
   })
 
 
+  it('manager complaints overview is scoped to own department only', async () => {
+    // Two students in different departments, one complaint each.
+    const csStudent = await registerAndLogin({
+      fullName: 'CS Student', email: 'cs.student.scope@gmail.com',
+      password: 'password123', role: 'user',
+    })
+    await query("UPDATE users SET department = 'Computer Science' WHERE email = $1",
+      ['cs.student.scope@gmail.com'])
+    const eeStudent = await registerAndLogin({
+      fullName: 'EE Student', email: 'ee.student.scope@gmail.com',
+      password: 'password123', role: 'user',
+    })
+    await query("UPDATE users SET department = 'Electrical Engineering' WHERE email = $1",
+      ['ee.student.scope@gmail.com'])
+
+    const mk = (token, title) => api('/api/complaints', {
+      method: 'POST', token,
+      body: {
+        title, description: 'Scoped overview test complaint description.',
+        category: 'Electrical', location: 'Block A', priority: 'high',
+        phone: '03001234567',
+      },
+    })
+    const csComplaint = await mk(csStudent.token, 'CS scoped complaint')
+    const eeComplaint = await mk(eeStudent.token, 'EE scoped complaint')
+    assert.equal(csComplaint.status, 201, JSON.stringify(csComplaint.data))
+    assert.equal(eeComplaint.status, 201, JSON.stringify(eeComplaint.data))
+
+    const manager = await registerAndLogin({
+      fullName: 'CS Manager', email: 'cs.manager.scope@gmail.com',
+      password: 'password123', role: 'manager',
+    })
+    await query("UPDATE users SET department = 'Computer Science' WHERE email = $1",
+      ['cs.manager.scope@gmail.com'])
+
+    const list = await api('/api/complaints', { token: manager.token })
+    assert.equal(list.status, 200)
+    assert.equal(list.data.department, 'Computer Science')
+    const titles = list.data.complaints.map((c) => c.title)
+    assert.ok(titles.includes('CS scoped complaint'))
+    assert.ok(!titles.includes('EE scoped complaint'))
+    assert.ok(list.data.complaints.every(
+      (c) => (c.createdBy?.department || '') === 'Computer Science'))
+
+    const ownDetail = await api(
+      `/api/complaints/${csComplaint.data.complaint.id}`, { token: manager.token })
+    assert.equal(ownDetail.status, 200)
+    const otherDetail = await api(
+      `/api/complaints/${eeComplaint.data.complaint.id}`, { token: manager.token })
+    assert.equal(otherDetail.status, 403)
+
+    // Manager cannot assign/remove technicians or do admin operations.
+    assert.equal((await api(
+      `/api/complaints/${csComplaint.data.complaint.id}/assign`,
+      { method: 'PATCH', token: manager.token, body: { technicianId: null } }
+    )).status, 403)
+    assert.equal((await api(
+      `/api/complaints/${csComplaint.data.complaint.id}`,
+      { method: 'PATCH', token: manager.token, body: { status: 'approved' } }
+    )).status, 403)
+    assert.equal((await api(
+      `/api/complaints/${csComplaint.data.complaint.id}`,
+      { method: 'DELETE', token: manager.token }
+    )).status, 403)
+
+    // Reports are department-scoped for managers too.
+    const report = await api('/api/reports/complaints', { token: manager.token })
+    assert.equal(report.status, 200)
+    assert.deepEqual(
+      report.data.report.byDepartment.map((d) => d.department),
+      ['Computer Science'])
+    const overview = await api('/api/reports/overview', { token: manager.token })
+    assert.equal(overview.status, 200)
+    assert.equal(overview.data.overview.totalComplaints, list.data.count)
+  })
+
 })

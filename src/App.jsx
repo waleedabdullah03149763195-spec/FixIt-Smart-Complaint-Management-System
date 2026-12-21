@@ -30,6 +30,7 @@ import TaskDetails from './pages/TaskDetails'
 import CompletedTasks from './pages/CompletedTasks'
 import TaskHistory from './pages/TaskHistory'
 import DepartmentPerformance from './pages/DepartmentPerformance'
+import ManagerComplaintsOverview from './pages/ManagerComplaintsOverview'
 import TechnicianPerformance from './pages/TechnicianPerformance'
 import NotFound from './pages/NotFound'
 import './design-system.css'
@@ -76,7 +77,8 @@ function App() {
       <Route path="/technician/history" element={<ProtectedRoute allowedRoles={['technician']}><TaskHistory /></ProtectedRoute>} />
 
       {/* Manager Routes */}
-      <Route path="/manager/dashboard" element={<ProtectedRoute allowedRoles={['manager']}><Navigate to="/manager/department-performance" replace /></ProtectedRoute>} />
+      <Route path="/manager/dashboard" element={<ProtectedRoute allowedRoles={['manager']}><Navigate to="/manager/complaints-overview" replace /></ProtectedRoute>} />
+      <Route path="/manager/complaints-overview" element={<ProtectedRoute allowedRoles={['manager']}><ManagerComplaintsOverview /></ProtectedRoute>} />
       <Route path="/manager/department-performance" element={<ProtectedRoute allowedRoles={['manager']}><DepartmentPerformance /></ProtectedRoute>} />
       <Route path="/manager/settings" element={<ProtectedRoute allowedRoles={['manager']}><UserSettings /></ProtectedRoute>} />
       <Route path="/manager/technician-performance" element={<ProtectedRoute allowedRoles={['manager']}><TechnicianPerformance /></ProtectedRoute>} />

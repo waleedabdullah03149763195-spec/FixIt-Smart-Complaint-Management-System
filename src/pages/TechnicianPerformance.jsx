@@ -6,6 +6,7 @@ import {
   BarChart3,
   Bell,
   Building2,
+  ClipboardList,
   CheckCircle2,
   ChevronDown,
   Clock,
@@ -351,6 +352,15 @@ function TechnicianPerformance() {
             <LayoutDashboard size={18} />
             <span>Manager Dashboard</span>
           </button>
+
+          <Link
+            to="/manager/complaints-overview"
+            className="sidebar-nav__item"
+            onClick={() => setSidebarOpen(false)}
+          >
+            <ClipboardList size={18} />
+            <span>Complaints Overview</span>
+          </Link>
 
           <Link
             to="/manager/department-performance"

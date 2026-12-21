@@ -135,6 +135,13 @@ function buildWhere(filter = {}, startIndex = 1) {
     params.push(filter.createdBy)
     i += 1
   }
+  if (filter.creatorDepartment !== undefined) {
+    // Manager department scope: a complaint belongs to the department of
+    // the user who submitted it. Empty department matches nothing.
+    conditions.push('LOWER(cu.department) = LOWER($' + i + ')')
+    params.push(filter.creatorDepartment || '\u0000none')
+    i += 1
+  }
   if (filter.assignedTechnician) {
     conditions.push(`c.assigned_technician = $${i}`)
     params.push(filter.assignedTechnician)

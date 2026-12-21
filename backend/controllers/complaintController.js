@@ -428,11 +428,19 @@ export async function getAllComplaints(req, res, next) {
       return next(createHttpError(400, 'Invalid filter parameters.', errors))
     }
 
-    const complaints = await findComplaints(filter)
+    // Managers only ever see complaints from their own department
+    // (the submitting user's department), enforced here in the backend
+    // query — never by frontend filtering.
+    const scopedFilter =
+      req.user.role === 'manager'
+        ? { ...filter, creatorDepartment: (req.user.department || '').trim() }
+        : filter
+    const complaints = await findComplaints(scopedFilter)
 
     return res.status(200).json({
       success: true,
       count: complaints.length,
+      department: req.user.role === 'manager' ? req.user.department || '' : null,
       complaints,
     })
   } catch (error) {
@@ -466,7 +474,16 @@ export async function getComplaintById(req, res, next) {
     const creatorId = getOwnerId(complaint)
     const technicianId = getTechnicianId(complaint)
 
-    const isAdminOrManager = userRole === 'admin' || userRole === 'manager'
+    const creatorDepartment =
+      complaint.createdBy && typeof complaint.createdBy === 'object'
+        ? (complaint.createdBy.department || '').trim().toLowerCase()
+        : ''
+    const managerDepartment = (req.user.department || '').trim().toLowerCase()
+    const isAdminOrManager =
+      userRole === 'admin' ||
+      (userRole === 'manager' &&
+        managerDepartment !== '' &&
+        creatorDepartment === managerDepartment)
     const isOwnerUser = userRole === 'user' && creatorId === currentUserId
     const isAssignedTechnician =
       userRole === 'technician' && Boolean(technicianId) && technicianId === currentUserId
