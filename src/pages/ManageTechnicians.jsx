@@ -94,6 +94,8 @@ function ManageTechnicians() {
   const [editForm, setEditForm] = useState({ name: '', email: '', phone: '', department: 'Plumbing' })
   const [editErrors, setEditErrors] = useState({})
   const [assignModalOpen, setAssignModalOpen] = useState(false)
+  const [assignError, setAssignError] = useState(null)
+  const [isAssigning, setIsAssigning] = useState(false)
 
   // Selected technician for actions
   const [activeTech, setActiveTech] = useState(null)
@@ -173,7 +175,7 @@ function ManageTechnicians() {
         
         // Filter for unassigned complaints (no assignedTechnician)
         const unassigned = complaintsList
-          .filter(complaint => !complaint.assignedTechnician)
+          .filter(complaint => !complaint.assignedTechnician && ['pending','approved'].includes(String(complaint.status).toLowerCase()))
           .map(normalizeComplaintForUI)
           .filter(Boolean)
         
@@ -354,6 +356,7 @@ function ManageTechnicians() {
   // 5. Open Assign Complaint Modal
   const handleOpenAssignModal = (tech) => {
     setActiveTech(tech)
+    setAssignError(null)
     // Set default selected complaint to the first unassigned complaint if available
     if (unassignedComplaints.length > 0) {
       setSelectedComplaintId(unassignedComplaints[0].id)
@@ -378,7 +381,8 @@ function ManageTechnicians() {
     }
 
     try {
-      setIsLoading(true)
+      setIsAssigning(true)
+      setAssignError(null)
       // Call the real API to assign technician
       await assignTechnician(selectedComplaintId, activeTech.id)
       
@@ -398,13 +402,9 @@ function ManageTechnicians() {
       setTimeout(() => setToastMessage(null), 3500)
     } catch (err) {
       console.error('Failed to assign technician:', err)
-      setToastMessage({
-        type: 'error',
-        text: `Failed to assign complaint: ${err.message || 'Please try again.'}`,
-      })
-      setTimeout(() => setToastMessage(null), 3500)
+      setAssignError(err.message || 'Could not assign this complaint. Please try again.')
     } finally {
-      setIsLoading(false)
+      setIsAssigning(false)
     }
   }
 
@@ -1394,7 +1394,7 @@ function ManageTechnicians() {
                         className={`tech-select-option ${
                           selectedComplaintId === c.id ? 'tech-select-option--active' : ''
                         }`}
-                        onClick={() => setSelectedComplaintId(c.id)}
+                        onClick={() => { setSelectedComplaintId(c.id); setAssignError(null) }}
                         role="button"
                         tabIndex={0}
                       >
@@ -1406,7 +1406,7 @@ function ManageTechnicians() {
                             {c.title}
                           </div>
                           <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
-                            {c.location}
+                            {c.location} · {c.status}
                           </div>
                         </div>
                       </div>
@@ -1416,6 +1416,11 @@ function ManageTechnicians() {
               </div>
             </div>
 
+            {assignError && (
+              <p role="alert" style={{ margin: '0 1.5rem', padding: '0.7rem 1rem', borderRadius: '10px', background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', fontSize: '0.85rem', fontWeight: 600 }}>
+                {assignError}
+              </p>
+            )}
             <div className="modal-footer">
               <button
                 type="button"
@@ -1427,9 +1432,10 @@ function ManageTechnicians() {
               <button
                 type="button"
                 className="btn-settings-save"
+                disabled={isAssigning}
                 onClick={handleConfirmAssignComplaint}
               >
-                Confirm Dispatch
+                {isAssigning ? 'Assigning…' : 'Confirm Dispatch'}
               </button>
             </div>
           </div>

@@ -976,7 +976,8 @@ function AdminComplaints() {
                               type="button"
                               className="btn-action-icon btn-action-assign"
                               onClick={() => handleOpenAssignModal(item)}
-                              title={item.assignedTech ? 'Reassign Technician' : 'Assign Technician'}
+                              disabled={['Resolved', 'Rejected'].includes(item.status)}
+                              title={['Resolved', 'Rejected'].includes(item.status) ? `Cannot assign a ${item.status.toLowerCase()} complaint` : item.assignedTech ? 'Reassign Technician' : 'Assign Technician'}
                             >
                               <UserCheck size={15} />
                             </button>
