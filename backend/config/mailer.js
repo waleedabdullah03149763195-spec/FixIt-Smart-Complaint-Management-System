@@ -14,17 +14,24 @@ function escapeHtml(value) {
  * Returns the primary frontend base URL from CLIENT_URL without trailing slashes.
  */
 export function getClientBaseUrl() {
-  const configured = (process.env.CLIENT_URL || 'http://localhost:5173')
+  const isProduction =
+    process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL)
+  const fallback = isProduction
+    ? 'https://fixit-waleed-vercelapp.vercel.app'
+    : 'http://localhost:5173'
+  const configured = (process.env.CLIENT_URL || fallback)
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean)[0]
 
-  return (configured || 'http://localhost:5173').replace(/\/+$/, '')
+  return (configured || fallback).replace(/\/+$/, '')
 }
 
 export function ensureEmailServiceConfigured() {
   const emailUser = process.env.EMAIL_USER?.trim()
-  const emailAppPassword = process.env.EMAIL_APP_PASSWORD?.trim()
+  // Google shows app passwords as "xxxx xxxx xxxx xxxx"; strip all whitespace
+  // so pasting it with spaces still authenticates.
+  const emailAppPassword = process.env.EMAIL_APP_PASSWORD?.replace(/\s+/g, '')
 
   if (
     !emailUser ||
