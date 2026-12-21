@@ -23,7 +23,7 @@ import { useAuth } from '../context/AuthContext'
 import './Register.css'
 
 import { normalizePortal } from '../utils/portal'
-import { emailError, nameError, passwordError, phoneError, studentIdError } from '../utils/validation'
+import { gmailEmailError, nameError, passwordError, phoneError, studentIdError } from '../utils/validation'
 import PasswordStrengthMeter from '../components/PasswordStrengthMeter'
 import GoogleSignInButton from '../components/GoogleSignInButton'
 
@@ -89,7 +89,7 @@ function Register() {
 
     if (nameError(values.fullName)) nextErrors.fullName = nameError(values.fullName)
 
-    if (emailError(values.email)) nextErrors.email = emailError(values.email)
+    if (gmailEmailError(values.email)) nextErrors.email = gmailEmailError(values.email)
 
     if (studentIdError(values.studentId)) nextErrors.studentId = studentIdError(values.studentId)
 
@@ -437,7 +437,7 @@ A better campus, together. Report issues, track progress and get them resolved.
                         id="email"
                         name="email"
                         type="email"
-                        placeholder="you@campus.edu"
+                        placeholder="you@gmail.com"
                         value={values.email}
                         onChange={handleChange}
                         aria-invalid={Boolean(errors.email)}

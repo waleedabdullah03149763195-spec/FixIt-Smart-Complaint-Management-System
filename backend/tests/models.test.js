@@ -38,7 +38,7 @@ describe('User validation (Postgres model)', () => {
     assert.deepEqual(USER_ROLES, ['user', 'admin', 'technician', 'manager'])
     const { errors } = validateUserData({
       fullName: 'Test Student',
-      email: 'test.user@campus.edu',
+      email: 'test.user@gmail.com',
       password: 'password123',
       role: 'user',
       studentStaffId: 'STU-001',
@@ -52,7 +52,7 @@ describe('User validation (Postgres model)', () => {
     assert.ok(
       validateUserData({
         fullName: 'No Id Student',
-        email: 'noid@campus.edu',
+        email: 'noid@gmail.com',
         password: 'password123',
         role: 'user',
       }).errors.studentStaffId
@@ -60,7 +60,7 @@ describe('User validation (Postgres model)', () => {
     assert.ok(
       validateUserData({
         fullName: 'Student With Staff Id',
-        email: 's@campus.edu',
+        email: 's@gmail.com',
         password: 'password123',
         role: 'user',
         studentStaffId: 'STU-001',
@@ -73,7 +73,7 @@ describe('User validation (Postgres model)', () => {
     assert.deepEqual(
       validateUserData({
         fullName: 'Tech No Id Yet',
-        email: 't@campus.edu',
+        email: 't@gmail.com',
         password: 'password123',
         role: 'technician',
       }).errors,
@@ -82,7 +82,7 @@ describe('User validation (Postgres model)', () => {
     assert.deepEqual(
       validateUserData({
         fullName: 'Manager No Id Yet',
-        email: 'm@campus.edu',
+        email: 'm@gmail.com',
         password: 'password123',
         role: 'manager',
       }).errors,
@@ -91,7 +91,7 @@ describe('User validation (Postgres model)', () => {
     assert.ok(
       validateUserData({
         fullName: 'Tech With Student Id',
-        email: 't2@campus.edu',
+        email: 't2@gmail.com',
         password: 'password123',
         role: 'technician',
         staffId: 'TECH-001',
@@ -101,7 +101,7 @@ describe('User validation (Postgres model)', () => {
     assert.deepEqual(
       validateUserData({
         fullName: 'Real Technician',
-        email: 'tech@campus.edu',
+        email: 'tech@gmail.com',
         password: 'password123',
         role: 'technician',
         staffId: 'TECH-101',
@@ -111,7 +111,7 @@ describe('User validation (Postgres model)', () => {
     assert.deepEqual(
       validateUserData({
         fullName: 'Real Manager',
-        email: 'mgr@campus.edu',
+        email: 'mgr@gmail.com',
         password: 'password123',
         role: 'manager',
         staffId: 'EMP-201',
@@ -135,7 +135,7 @@ describe('User validation (Postgres model)', () => {
     const safe = toSafeUser({
       id: '11111111-1111-4111-8111-111111111111',
       full_name: 'Test Student',
-      email: 'test@campus.edu',
+      email: 'test@gmail.com',
       password_hash: 'should-never-leak',
       role: 'user',
       student_staff_id: 'STU-001',
@@ -175,7 +175,7 @@ describe('Complaint / Feedback / Notification row mappers', () => {
       created_by: '11111111-1111-4111-8111-111111111111',
       c_id: '11111111-1111-4111-8111-111111111111',
       c_full_name: 'Student One',
-      c_email: 'student1@campus.edu',
+      c_email: 'student1@gmail.com',
       c_role: 'user',
       c_department: 'CS',
       c_student_staff_id: 'STU-001',
@@ -213,7 +213,7 @@ describe('Complaint / Feedback / Notification row mappers', () => {
       fc_created_at: new Date('2026-01-01T00:00:00.000Z'),
       fu_id: '11111111-1111-4111-8111-111111111111',
       fu_full_name: 'Student One',
-      fu_email: 'student1@campus.edu',
+      fu_email: 'student1@gmail.com',
       fu_role: 'user',
       fu_department: 'CS',
       fu_student_staff_id: 'STU-001',

@@ -32,6 +32,18 @@ export function emailError(raw) {
 }
 export const isValidEmail = (v) => !emailError(v)
 
+// New accounts (public registration, admin-created/edited staff) must use
+// a @gmail.com address. Login/forgot-password keep using emailError so
+// existing non-gmail accounts are never locked out.
+export function gmailEmailError(raw) {
+  const err = emailError(raw)
+  if (err) return err
+  const domain = String(raw || '').trim().toLowerCase().split('@')[1]
+  return domain === 'gmail.com'
+    ? ''
+    : 'Only @gmail.com email addresses are allowed.'
+}
+
 export function phoneError(raw, { required = true } = {}) {
   const value = String(raw || '').trim()
   if (!value) return required ? 'Phone number is required.' : ''

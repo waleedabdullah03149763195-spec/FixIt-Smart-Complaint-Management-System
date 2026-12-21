@@ -31,7 +31,7 @@ import {
 } from 'lucide-react'
 import './ManageUsers.css'
 import { defaultStaffPassword } from '../utils/defaultPassword'
-import { emailError, nameError, passwordError, phoneError } from '../utils/validation'
+import { emailError, gmailEmailError, nameError, passwordError, phoneError } from '../utils/validation'
 import { useAuth } from '../context/AuthContext'
 import {
   approveStaffRegistration,
@@ -189,7 +189,9 @@ function ManageUsers() {
   const handleSaveEdit = async () => {
     const errors = {}
     if (nameError(editForm.name)) errors.name = nameError(editForm.name)
-    if (emailError(editForm.email)) errors.email = emailError(editForm.email)
+    const editEmailErr = editForm.email.trim().toLowerCase() === String(editUser.email || '').toLowerCase()
+      ? emailError(editForm.email) : gmailEmailError(editForm.email)
+    if (editEmailErr) errors.email = editEmailErr
     if (editForm.phone.trim() && phoneError(editForm.phone)) errors.phone = phoneError(editForm.phone)
     if (!editForm.department.trim()) errors.department = 'Department is required.'
     if (editUser.role === 'user' && !/^\d{4,10}$/.test(editForm.studentStaffId.trim())) errors.studentStaffId = 'Student ID must be 4-10 digits.'
@@ -325,7 +327,7 @@ function ManageUsers() {
     const errors = {}
     if (nameError(managerForm.name)) errors.name = nameError(managerForm.name)
 
-    if (emailError(managerForm.email)) errors.email = emailError(managerForm.email)
+    if (gmailEmailError(managerForm.email)) errors.email = gmailEmailError(managerForm.email)
 
     if (passwordError(managerForm.password)) errors.password = passwordError(managerForm.password)
 
@@ -1361,7 +1363,7 @@ function ManageUsers() {
                     <input
                       type="email"
                       className={`modal-input ${managerErrors.email ? 'modal-input--error' : ''}`}
-                      placeholder="s.ahmed@campus.edu"
+                      placeholder="s.ahmed@gmail.com"
                       value={managerForm.email}
                       onChange={(e) => setManagerForm({ ...managerForm, email: e.target.value })}
                     />

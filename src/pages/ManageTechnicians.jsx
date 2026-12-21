@@ -35,7 +35,7 @@ import { createStaffAccount, updateStaffAccount } from '../services/adminService
 import { getTechniciansReport } from '../services/reportService'
 import './ManageTechnicians.css'
 import { defaultStaffPassword } from '../utils/defaultPassword'
-import { emailError, nameError, passwordError, phoneError } from '../utils/validation'
+import { emailError, gmailEmailError, nameError, passwordError, phoneError } from '../utils/validation'
 import { useAuth } from '../context/AuthContext'
 
 const SPECIALIZATIONS = [
@@ -226,7 +226,7 @@ function ManageTechnicians() {
     const errors = {}
     if (nameError(formData.name)) errors.name = nameError(formData.name)
 
-    if (emailError(formData.email)) errors.email = emailError(formData.email)
+    if (gmailEmailError(formData.email)) errors.email = gmailEmailError(formData.email)
 
     if (phoneError(formData.phone)) errors.phone = phoneError(formData.phone)
     // Only the Add form sets a password (edit keeps the existing one).
@@ -327,7 +327,9 @@ function ManageTechnicians() {
     e.preventDefault()
     const errors = {}
     if (nameError(editForm.name)) errors.name = nameError(editForm.name)
-    if (emailError(editForm.email)) errors.email = emailError(editForm.email)
+    const editEmailErr = editForm.email.trim().toLowerCase() === String(editTarget.email || '').toLowerCase()
+      ? emailError(editForm.email) : gmailEmailError(editForm.email)
+    if (editEmailErr) errors.email = editEmailErr
     if (phoneError(editForm.phone)) errors.phone = phoneError(editForm.phone)
     if (Object.keys(errors).length > 0) { setEditErrors(errors); return }
     try {

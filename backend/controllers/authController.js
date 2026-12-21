@@ -26,10 +26,10 @@ import {
 } from '../models/User.js'
 import { createHttpError } from '../middleware/errorHandler.js'
 import { query } from '../config/db.js'
-import { emailError, nameError, passwordError, phoneError } from '../utils/validation.js'
+import { emailError, gmailEmailError, nameError, passwordError, phoneError } from '../utils/validation.js'
 
 
-function validateEmailValue(rawEmail) {
+function validateEmailValue(rawEmail, { requireGmail = false } = {}) {
   if (rawEmail === undefined || rawEmail === null) {
     return { error: 'Email address is required.', normalized: '' }
   }
@@ -44,7 +44,7 @@ function validateEmailValue(rawEmail) {
   if (normalized.length > 254) {
     return { error: 'Email address cannot exceed 254 characters.', normalized: '' }
   }
-  const err = emailError(normalized)
+  const err = requireGmail ? gmailEmailError(normalized) : emailError(normalized)
   if (err) return { error: err, normalized: '' }
 
   return { error: null, normalized }
@@ -82,7 +82,7 @@ function validateRegistrationInput(body) {
   }
 
   // email (required)
-  const emailCheck = validateEmailValue(payload.email)
+  const emailCheck = validateEmailValue(payload.email, { requireGmail: true })
   if (emailCheck.error) {
     errors.email = emailCheck.error
   }
@@ -713,7 +713,14 @@ export async function updateStaffAccount(req, res, next) {
       else updates.fullName = String(payload.fullName).trim()
     }
     if (payload.email !== undefined) {
-      const { error, normalized } = validateEmailValue(payload.email)
+      // Changing an account's email requires @gmail.com; keeping the
+      // existing (possibly non-gmail) email unchanged stays allowed.
+      const changing =
+        typeof payload.email !== 'string' ||
+        payload.email.trim().toLowerCase() !== String(target.email || '').toLowerCase()
+      const { error, normalized } = validateEmailValue(payload.email, {
+        requireGmail: changing,
+      })
       if (error) errors.email = error
       else updates.email = normalized
     }

@@ -107,7 +107,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
       method: 'POST',
       body: {
         fullName: 'Student One',
-        email: 'student1@campus.edu',
+        email: 'student1@gmail.com',
         password: 'password123',
         studentStaffId: 'STU-001',
         department: 'Computer Science',
@@ -122,7 +122,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
       method: 'POST',
       body: {
         fullName: 'Student One',
-        email: 'student1@campus.edu',
+        email: 'student1@gmail.com',
         password: 'password123',
         studentStaffId: 'STU-001',
       },
@@ -135,7 +135,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
       method: 'POST',
       body: {
         fullName: 'No Id Student',
-        email: 'noid@campus.edu',
+        email: 'noid@gmail.com',
         password: 'password123',
       },
     })
@@ -146,7 +146,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
       method: 'POST',
       body: {
         fullName: 'Sneaky Admin',
-        email: 'sneaky@campus.edu',
+        email: 'sneaky@gmail.com',
         password: 'password123',
         studentStaffId: 'STU-999',
         role: 'admin',
@@ -159,17 +159,106 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
 
     const wrongPassword = await api('/api/auth/login', {
       method: 'POST',
-      body: { email: 'student1@campus.edu', password: 'wrong-password' },
+      body: { email: 'student1@gmail.com', password: 'wrong-password' },
     })
     assert.equal(wrongPassword.status, 401)
 
     const loggedIn = await api('/api/auth/login', {
       method: 'POST',
-      body: { email: 'student1@campus.edu', password: 'password123' },
+      body: { email: 'student1@gmail.com', password: 'password123' },
     })
     assert.equal(loggedIn.status, 200)
     assert.ok(loggedIn.data.token)
-    assert.equal(loggedIn.data.user.email, 'student1@campus.edu')
+    assert.equal(loggedIn.data.user.email, 'student1@gmail.com')
+  })
+
+  it('requires @gmail.com for new accounts but existing non-gmail accounts still log in', async () => {
+    const nonGmail = await api('/api/auth/register', {
+      method: 'POST',
+      body: {
+        fullName: 'Campus Student',
+        email: 'campus.student@campus.edu',
+        password: 'password123',
+        studentStaffId: '240900',
+      },
+    })
+    assert.equal(nonGmail.status, 400)
+    assert.equal(
+      nonGmail.data.errors.email,
+      'Only @gmail.com email addresses are allowed.'
+    )
+
+    // Existing account whose email predates the rule: register with gmail,
+    // then simulate the legacy address directly in the DB — login must work.
+    const legacy = await registerAndLogin({
+      fullName: 'Legacy Student',
+      email: 'legacy.student@gmail.com',
+      password: 'password123',
+    })
+    await query('UPDATE users SET email = $1 WHERE id = $2', [
+      'legacy.student@campus.edu',
+      legacy.user.id,
+    ])
+    const legacyLogin = await api('/api/auth/login', {
+      method: 'POST',
+      body: { email: 'legacy.student@campus.edu', password: 'password123' },
+    })
+    assert.equal(legacyLogin.status, 200, JSON.stringify(legacyLogin.data))
+
+    // Admin adding staff: non-gmail rejected, gmail accepted.
+    const admin = await registerAndLogin({
+      fullName: 'Gmail Rule Admin',
+      email: 'gmail.rule.admin@gmail.com',
+      password: 'password123',
+      role: 'admin',
+    })
+    const staffNonGmail = await api('/api/rbac/users', {
+      method: 'POST',
+      token: admin.token,
+      body: {
+        fullName: 'Campus Tech',
+        email: 'campus.tech@campus.edu',
+        password: 'campus1234',
+        role: 'technician',
+        department: 'Plumbing',
+      },
+    })
+    assert.equal(staffNonGmail.status, 400)
+    assert.equal(
+      staffNonGmail.data.errors.email,
+      'Only @gmail.com email addresses are allowed.'
+    )
+    const staffGmail = await api('/api/rbac/users', {
+      method: 'POST',
+      token: admin.token,
+      body: {
+        fullName: 'Gmail Tech',
+        email: 'gmail.tech@gmail.com',
+        password: 'gmail1234',
+        role: 'technician',
+        department: 'Plumbing',
+      },
+    })
+    assert.equal(staffGmail.status, 201, JSON.stringify(staffGmail.data))
+
+    // Admin editing an email to non-gmail is rejected; keeping the
+    // existing non-gmail email unchanged is allowed.
+    const badEdit = await api(`/api/rbac/users/${legacy.user.id}`, {
+      method: 'PATCH',
+      token: admin.token,
+      body: { email: 'other@campus.edu' },
+    })
+    assert.equal(badEdit.status, 400)
+    assert.equal(
+      badEdit.data.errors.email,
+      'Only @gmail.com email addresses are allowed.'
+    )
+    const keepEdit = await api(`/api/rbac/users/${legacy.user.id}`, {
+      method: 'PATCH',
+      token: admin.token,
+      body: { email: 'legacy.student@campus.edu', fullName: 'Legacy Student' },
+    })
+    assert.equal(keepEdit.status, 200, JSON.stringify(keepEdit.data))
   })
 
   it('requires auth for /me and returns the current user', async () => {
@@ -178,12 +267,12 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
 
     const { token } = await registerAndLogin({
       fullName: 'Me User',
-      email: 'me@campus.edu',
+      email: 'me@gmail.com',
       password: 'password123',
     })
     const me = await api('/api/auth/me', { token })
     assert.equal(me.status, 200)
-    assert.equal(me.data.user.email, 'me@campus.edu')
+    assert.equal(me.data.user.email, 'me@gmail.com')
   })
 
   it('lets a user update their own profile via PATCH /api/auth/me', async () => {
@@ -195,7 +284,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
 
     const { token } = await registerAndLogin({
       fullName: 'Profile Owner',
-      email: 'profile-owner@campus.edu',
+      email: 'profile-owner@gmail.com',
       password: 'password123',
     })
 
@@ -230,7 +319,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
         department: 'Electrical Engineering',
         // Privilege escalation attempts are ignored, never applied
         role: 'admin',
-        email: 'hacked@campus.edu',
+        email: 'hacked@gmail.com',
       },
     })
     assert.equal(updated.status, 200, JSON.stringify(updated.data))
@@ -238,7 +327,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
     assert.equal(updated.data.user.phone, '+1 555 123 4567')
     assert.equal(updated.data.user.department, 'Electrical Engineering')
     assert.equal(updated.data.user.role, 'user')
-    assert.equal(updated.data.user.email, 'profile-owner@campus.edu')
+    assert.equal(updated.data.user.email, 'profile-owner@gmail.com')
     assert.ok(!('passwordHash' in updated.data.user))
 
     const me = await api('/api/auth/me', { token })
@@ -255,7 +344,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
 
     const { token } = await registerAndLogin({
       fullName: 'Password Owner',
-      email: 'password-owner@campus.edu',
+      email: 'password-owner@gmail.com',
       password: 'password123',
     })
 
@@ -295,13 +384,13 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
 
     const oldLogin = await api('/api/auth/login', {
       method: 'POST',
-      body: { email: 'password-owner@campus.edu', password: 'password123' },
+      body: { email: 'password-owner@gmail.com', password: 'password123' },
     })
     assert.equal(oldLogin.status, 401)
 
     const newLogin = await api('/api/auth/login', {
       method: 'POST',
-      body: { email: 'password-owner@campus.edu', password: 'newpassword456' },
+      body: { email: 'password-owner@gmail.com', password: 'newpassword456' },
     })
     assert.equal(newLogin.status, 200)
     assert.ok(newLogin.data.token)
@@ -310,18 +399,18 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
   it('runs the full complaint lifecycle: submit -> assign -> resolve -> feedback', async () => {
     const user = await registerAndLogin({
       fullName: 'Complaint Owner',
-      email: 'owner@campus.edu',
+      email: 'owner@gmail.com',
       password: 'password123',
     })
     const admin = await registerAndLogin({
       fullName: 'Admin User',
-      email: 'admin@campus.edu',
+      email: 'admin@gmail.com',
       password: 'password123',
       role: 'admin',
     })
     const tech = await registerAndLogin({
       fullName: 'Tech One',
-      email: 'tech1@campus.edu',
+      email: 'tech1@gmail.com',
       password: 'password123',
       role: 'technician',
     })
@@ -433,7 +522,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
   it('saves and clears the profile photo through PATCH /api/auth/me', async () => {
     const user = await registerAndLogin({
       fullName: 'Avatar User',
-      email: 'avatar@test.local',
+      email: 'avatar@gmail.com',
       password: 'Student123',
     })
     const photo =
@@ -461,7 +550,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
   it('saves account settings (language, timezone, building) to the server', async () => {
     const user = await registerAndLogin({
       fullName: 'Settings User',
-      email: 'settings@test.local',
+      email: 'settings@gmail.com',
       password: 'Student123',
     })
     const saved = await api('/api/auth/me', {
@@ -496,7 +585,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
         method: 'POST',
         body: {
           fullName: `Sneaky ${role}`,
-          email: `sneaky-${role}@test.local`,
+          email: `sneaky-${role}@gmail.com`,
           password: 'Sneaky12345',
           role,
           studentStaffId: `STU-${role.toUpperCase()}`,
@@ -509,7 +598,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
       // And no account exists to log in with
       const login = await api('/api/auth/login', {
         method: 'POST',
-        body: { email: `sneaky-${role}@test.local`, password: 'Sneaky12345' },
+        body: { email: `sneaky-${role}@gmail.com`, password: 'Sneaky12345' },
       })
       assert.equal(login.status, 401)
     }
@@ -518,7 +607,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
   it('stores complaint photos and returns them on the complaint', async () => {
     const user = await registerAndLogin({
       fullName: 'Photo User',
-      email: 'photo@test.local',
+      email: 'photo@gmail.com',
       password: 'Student123',
     })
     // 1x1 JPEG
@@ -566,23 +655,23 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
   it('lets only the owner reopen a resolved complaint', async () => {
     const owner = await registerAndLogin({
       fullName: 'Reopen Owner',
-      email: 'reopen-owner@campus.edu',
+      email: 'reopen-owner@gmail.com',
       password: 'password123',
     })
     const other = await registerAndLogin({
       fullName: 'Other Student',
-      email: 'reopen-other@campus.edu',
+      email: 'reopen-other@gmail.com',
       password: 'password123',
     })
     const admin = await registerAndLogin({
       fullName: 'Reopen Admin',
-      email: 'reopen-admin@campus.edu',
+      email: 'reopen-admin@gmail.com',
       password: 'password123',
       role: 'admin',
     })
     const tech = await registerAndLogin({
       fullName: 'Reopen Tech',
-      email: 'reopen-tech@campus.edu',
+      email: 'reopen-tech@gmail.com',
       password: 'password123',
       role: 'technician',
     })
@@ -663,13 +752,13 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
   it('returns reports and enforces RBAC', async () => {
     const admin = await registerAndLogin({
       fullName: 'Report Admin',
-      email: 'reports-admin@campus.edu',
+      email: 'reports-admin@gmail.com',
       password: 'password123',
       role: 'admin',
     })
     const plain = await registerAndLogin({
       fullName: 'Plain User',
-      email: 'plain@campus.edu',
+      email: 'plain@gmail.com',
       password: 'password123',
     })
 
@@ -703,13 +792,13 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
   it('lets only an admin create technician/manager accounts, with Staff IDs', async () => {
     const admin = await registerAndLogin({
       fullName: 'Provision Admin',
-      email: 'provision-admin@campus.edu',
+      email: 'provision-admin@gmail.com',
       password: 'password123',
       role: 'admin',
     })
     const plain = await registerAndLogin({
       fullName: 'Plain User Two',
-      email: 'plain2@campus.edu',
+      email: 'plain2@gmail.com',
       password: 'password123',
     })
 
@@ -719,7 +808,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
       token: plain.token,
       body: {
         fullName: 'Sneaky Tech',
-        email: 'sneaky-tech@campus.edu',
+        email: 'sneaky-tech@gmail.com',
         password: 'password123',
         role: 'technician',
         staffId: 'TECH-777',
@@ -733,7 +822,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
       token: admin.token,
       body: {
         fullName: 'Second Admin',
-        email: 'second-admin@campus.edu',
+        email: 'second-admin@gmail.com',
         password: 'password123',
         role: 'admin',
       },
@@ -747,7 +836,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
       token: admin.token,
       body: {
         fullName: 'Auto Tech One',
-        email: 'auto-tech1@campus.edu',
+        email: 'auto-tech1@gmail.com',
         password: 'password123',
         role: 'technician',
         department: 'Electrical',
@@ -764,7 +853,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
       token: admin.token,
       body: {
         fullName: 'Auto Tech Two',
-        email: 'auto-tech2@campus.edu',
+        email: 'auto-tech2@gmail.com',
         password: 'password123',
         role: 'technician',
         department: 'Electrical',
@@ -780,7 +869,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
       token: admin.token,
       body: {
         fullName: 'Real Technician',
-        email: 'real-tech@campus.edu',
+        email: 'real-tech@gmail.com',
         password: 'password123',
         role: 'technician',
         staffId: 'TECH-100',
@@ -796,7 +885,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
     // The new technician can log in and reach the technician portal
     const techLogin = await api('/api/auth/login', {
       method: 'POST',
-      body: { email: 'real-tech@campus.edu', password: 'password123' },
+      body: { email: 'real-tech@gmail.com', password: 'password123' },
     })
     assert.equal(techLogin.status, 200)
     assert.equal(techLogin.data.user.role, 'technician')
@@ -809,7 +898,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
       token: admin.token,
       body: {
         fullName: 'Auto Manager',
-        email: 'auto-manager@campus.edu',
+        email: 'auto-manager@gmail.com',
         password: 'password123',
         role: 'manager',
         department: 'Campus Administration',
@@ -826,7 +915,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
       token: admin.token,
       body: {
         fullName: 'Real Manager',
-        email: 'real-manager@campus.edu',
+        email: 'real-manager@gmail.com',
         password: 'password123',
         role: 'manager',
         staffId: 'EMP-200',
@@ -838,7 +927,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
 
     const managerLogin = await api('/api/auth/login', {
       method: 'POST',
-      body: { email: 'real-manager@campus.edu', password: 'password123' },
+      body: { email: 'real-manager@gmail.com', password: 'password123' },
     })
     assert.equal(managerLogin.status, 200)
     assert.equal(managerLogin.data.user.role, 'manager')
@@ -853,7 +942,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
     // the previous test (TECH-1001/1002, TECH-100, MGR-1001, EMP-200).
     const techLogin = await api('/api/auth/login', {
       method: 'POST',
-      body: { email: 'real-tech@campus.edu', password: 'password123' },
+      body: { email: 'real-tech@gmail.com', password: 'password123' },
     })
     assert.equal(techLogin.status, 200)
     assert.equal(techLogin.data.user.role, 'technician')
@@ -862,7 +951,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
 
     const managerLogin = await api('/api/auth/login', {
       method: 'POST',
-      body: { email: 'real-manager@campus.edu', password: 'password123' },
+      body: { email: 'real-manager@gmail.com', password: 'password123' },
     })
     assert.equal(managerLogin.status, 200)
     assert.equal(managerLogin.data.user.role, 'manager')
@@ -873,7 +962,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
     // Technician-portal check against it must fail in the browser.
     const student = await registerAndLogin({
       fullName: 'Portal Student',
-      email: 'portal-student@campus.edu',
+      email: 'portal-student@gmail.com',
       password: 'password123',
     })
     assert.equal(student.user.role, 'user')
@@ -884,7 +973,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
   it('technician/manager tokens only open their own role routes', async () => {
     const tech = await api('/api/auth/login', {
       method: 'POST',
-      body: { email: 'real-tech@campus.edu', password: 'password123' },
+      body: { email: 'real-tech@gmail.com', password: 'password123' },
     })
     assert.equal(tech.status, 200)
     assert.equal((await api('/api/rbac/technician', { token: tech.data.token })).status, 200)
@@ -896,7 +985,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
       token: tech.data.token,
       body: {
         fullName: 'Tech Made',
-        email: 'tech-made@campus.edu',
+        email: 'tech-made@gmail.com',
         password: 'password123',
         role: 'technician',
         department: 'Electrical',
@@ -906,7 +995,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
 
     const mgr = await api('/api/auth/login', {
       method: 'POST',
-      body: { email: 'real-manager@campus.edu', password: 'password123' },
+      body: { email: 'real-manager@gmail.com', password: 'password123' },
     })
     assert.equal(mgr.status, 200)
     assert.equal((await api('/api/rbac/manager', { token: mgr.data.token })).status, 200)
@@ -917,7 +1006,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
   it('does not log in a manager/technician who does not exist', async () => {
     const ghost = await api('/api/auth/login', {
       method: 'POST',
-      body: { email: 'no-such-manager@campus.edu', password: 'password123' },
+      body: { email: 'no-such-manager@gmail.com', password: 'password123' },
     })
     assert.equal(ghost.status, 401)
     assert.ok(!ghost.data?.token)
@@ -926,7 +1015,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
   it('rejects invalid UUIDs and unknown routes', async () => {
     const { token } = await registerAndLogin({
       fullName: 'UUID User',
-      email: 'uuid@campus.edu',
+      email: 'uuid@gmail.com',
       password: 'password123',
     })
     const badId = await api('/api/complaints/not-a-uuid', { token })
@@ -939,10 +1028,10 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
 
   it('admin can edit, deactivate, reactivate and delete non-admin users', async () => {
     const admin = await registerAndLogin({
-      fullName: 'Manage Admin', email: 'manage-admin@campus.edu', password: 'password123', role: 'admin',
+      fullName: 'Manage Admin', email: 'manage-admin@gmail.com', password: 'password123', role: 'admin',
     })
     const student = await registerAndLogin({
-      fullName: 'Manage Student', email: 'manage-student@campus.edu', password: 'password123',
+      fullName: 'Manage Student', email: 'manage-student@gmail.com', password: 'password123',
     })
     const edited = await api(`/api/rbac/users/${student.user.id}`, {
       method: 'PATCH', token: admin.token,
@@ -958,7 +1047,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
     assert.equal(off.status, 200)
     assert.equal(off.data.user.isActive, false)
     const blocked = await api('/api/auth/login', {
-      method: 'POST', body: { email: 'manage-student@campus.edu', password: 'password123' },
+      method: 'POST', body: { email: 'manage-student@gmail.com', password: 'password123' },
     })
     assert.equal(blocked.status, 403)
 
@@ -977,7 +1066,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
     })
     assert.equal(deleted.status, 200, JSON.stringify(deleted.data))
     const gone = await api('/api/auth/login', {
-      method: 'POST', body: { email: 'manage-student@campus.edu', password: 'password123' },
+      method: 'POST', body: { email: 'manage-student@gmail.com', password: 'password123' },
     })
     assert.equal(gone.status, 401)
   })
@@ -1046,10 +1135,10 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
   })
   it('admin remarks: only admin appends, validation, student can read them', async () => {
     const student = await registerAndLogin({
-      fullName: 'Remark Student', email: 'remark-student@campus.edu', password: 'password123',
+      fullName: 'Remark Student', email: 'remark-student@gmail.com', password: 'password123',
     })
     const admin = await registerAndLogin({
-      fullName: 'Remark Admin', email: 'remark-admin@campus.edu', password: 'password123', role: 'admin',
+      fullName: 'Remark Admin', email: 'remark-admin@gmail.com', password: 'password123', role: 'admin',
     })
     const created = await api('/api/complaints', {
       method: 'POST', token: student.token,
@@ -1109,10 +1198,10 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
 
   it('feedback review: admin note and reviewed flag persist', async () => {
     const student = await registerAndLogin({
-      fullName: 'Review Student', email: 'review-student@campus.edu', password: 'password123',
+      fullName: 'Review Student', email: 'review-student@gmail.com', password: 'password123',
     })
     const admin = await registerAndLogin({
-      fullName: 'Review Admin', email: 'review-admin@campus.edu', password: 'password123', role: 'admin',
+      fullName: 'Review Admin', email: 'review-admin@gmail.com', password: 'password123', role: 'admin',
     })
     const created = await api('/api/complaints', {
       method: 'POST', token: student.token,
@@ -1168,10 +1257,10 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
 
   it('system settings: admin saves and loads, others are rejected', async () => {
     const student = await registerAndLogin({
-      fullName: 'Settings Student', email: 'settings-student@campus.edu', password: 'password123',
+      fullName: 'Settings Student', email: 'settings-student@gmail.com', password: 'password123',
     })
     const admin = await registerAndLogin({
-      fullName: 'Settings Admin', email: 'settings-admin@campus.edu', password: 'password123', role: 'admin',
+      fullName: 'Settings Admin', email: 'settings-admin@gmail.com', password: 'password123', role: 'admin',
     })
 
     assert.equal((await api('/api/settings', { token: student.token })).status, 403)
@@ -1189,7 +1278,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
       body: {
         settings: {
           appName: 'FixIt Test Portal',
-          supportEmail: 'help@campus.edu',
+          supportEmail: 'help@gmail.com',
           compactTableView: true,
           complaintCategories: ['Electrical', 'Plumbing'],
         },
@@ -1221,10 +1310,10 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
 
   it('contact messages: public submit stores, admin lists, validation enforced', async () => {
     const student = await registerAndLogin({
-      fullName: 'Contact Student', email: 'contact-student@campus.edu', password: 'password123',
+      fullName: 'Contact Student', email: 'contact-student@gmail.com', password: 'password123',
     })
     const admin = await registerAndLogin({
-      fullName: 'Contact Admin', email: 'contact-admin@campus.edu', password: 'password123', role: 'admin',
+      fullName: 'Contact Admin', email: 'contact-admin@gmail.com', password: 'password123', role: 'admin',
     })
 
     const invalid = await api('/api/contact', {

@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs'
 import crypto from 'crypto'
 import { pool, query } from '../config/db.js'
 import { toIso } from './helpers.js'
-import { emailError, nameError, passwordError, phoneError } from '../utils/validation.js'
+import { gmailEmailError, nameError, passwordError, phoneError } from '../utils/validation.js'
 
 export const USER_ROLES = ['user', 'admin', 'technician', 'manager']
 
@@ -57,7 +57,10 @@ export function validateUserData(data = {}) {
   if (nameError(fullName)) errors.fullName = nameError(fullName)
 
   const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : ''
-  if (emailError(email)) errors.email = emailError(email)
+  // validateUserData is used when CREATING accounts (admin staff creation):
+  // new accounts must use @gmail.com. Existing accounts still log in via
+  // the login path, which does not apply this rule.
+  if (gmailEmailError(email)) errors.email = gmailEmailError(email)
 
   if (data.password !== undefined) {
     if (typeof data.password !== 'string' || passwordError(data.password))

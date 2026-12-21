@@ -26,7 +26,7 @@ import {
 import { createStaffAccount, listUsers, updateStaffAccount } from '../services/adminService'
 import './ManageTechnicians.css'
 import { defaultStaffPassword } from '../utils/defaultPassword'
-import { emailError, nameError, passwordError, phoneError } from '../utils/validation'
+import { emailError, gmailEmailError, nameError, passwordError, phoneError } from '../utils/validation'
 import { useAuth } from '../context/AuthContext'
 
 const DEPARTMENTS = [
@@ -108,7 +108,7 @@ function ManageManagers() {
     e.preventDefault()
     const errors = {}
     if (nameError(formData.name)) errors.name = nameError(formData.name)
-    if (emailError(formData.email)) errors.email = emailError(formData.email)
+    if (gmailEmailError(formData.email)) errors.email = gmailEmailError(formData.email)
     if (passwordError(formData.password)) errors.password = passwordError(formData.password)
     if (phoneError(formData.phone)) errors.phone = phoneError(formData.phone)
     if (Object.keys(errors).length > 0) { setFormErrors(errors); return }
@@ -152,7 +152,9 @@ function ManageManagers() {
     e.preventDefault()
     const errors = {}
     if (nameError(editForm.name)) errors.name = nameError(editForm.name)
-    if (emailError(editForm.email)) errors.email = emailError(editForm.email)
+    const editEmailErr = editForm.email.trim().toLowerCase() === String(editTarget.email || '').toLowerCase()
+      ? emailError(editForm.email) : gmailEmailError(editForm.email)
+    if (editEmailErr) errors.email = editEmailErr
     if (phoneError(editForm.phone)) errors.phone = phoneError(editForm.phone)
     if (Object.keys(errors).length > 0) { setEditErrors(errors); return }
     try {

@@ -254,7 +254,7 @@ function ForgotPassword() {
                     id="email"
                     name="email"
                     type="email"
-                    placeholder="e.g. yourname@campus.edu"
+                    placeholder="e.g. yourname@gmail.com"
                     value={email}
                     onChange={handleChange}
                     aria-invalid={Boolean(error)}
