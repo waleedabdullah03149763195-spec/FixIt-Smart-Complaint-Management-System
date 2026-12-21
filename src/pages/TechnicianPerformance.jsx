@@ -353,7 +353,14 @@ function TechnicianPerformance() {
             <span>Manager Dashboard</span>
           </button>
 
-          <Link
+                    <Link to="/manager/my-technicians" className="sidebar-nav__item" onClick={() => setSidebarOpen(false)}>
+            <HardHat size={18} /><span>My Technicians</span>
+          </Link>
+          <Link to="/manager/assign-duties" className="sidebar-nav__item" onClick={() => setSidebarOpen(false)}>
+            <ClipboardList size={18} /><span>Assign Duties</span>
+          </Link>
+
+<Link
             to="/manager/complaints-overview"
             className="sidebar-nav__item"
             onClick={() => setSidebarOpen(false)}

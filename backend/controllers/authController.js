@@ -196,6 +196,19 @@ function validateRegistrationInput(body) {
   }
 }
 
+// Manager ID check: mandatory for manager accounts. The entered ID must
+// match the staff_id allotted to that same manager account (MGR-1001...).
+function managerIdError(user, payload) {
+  const entered = [payload?.managerId, payload?.staffId]
+    .find((v) => typeof v === 'string' && v.trim())
+  if (!entered) return 'Manager ID is required. Enter the Manager ID allotted to your account (for example MGR-1001).'
+  const stored = String(user?.staffId || '').trim()
+  if (!stored || stored.toUpperCase() !== entered.trim().toUpperCase()) {
+    return 'Invalid Manager ID. The Manager ID you entered does not match this manager account.'
+  }
+  return null
+}
+
 function validateLoginInput(body) {
   const errors = {}
   const payload = body && typeof body === 'object' && !Array.isArray(body) ? body : {}
@@ -569,6 +582,13 @@ export async function createStaffAccount(req, res, next) {
       errors.department = 'Department is required.'
     }
 
+    // Technician team link: admin may assign the technician to a manager.
+    let managerId = null
+    if (role === 'technician' && payload.managerId) {
+      const mgr = await findUserById(payload.managerId).catch(() => null)
+      if (!mgr || mgr.role !== 'manager') errors.managerId = 'Selected manager was not found.'
+      else managerId = mgr.id
+    }
     if (Object.keys(errors).length > 0) {
       return next(createHttpError(400, 'Validation failed.', errors))
     }
@@ -603,6 +623,7 @@ export async function createStaffAccount(req, res, next) {
           createdByAdmin: true,
           department: department.trim(),
           phone: payload.phone,
+          managerId,
         })
       } catch (error) {
         if (error?.code === '23505' && !suppliedStaffId) {
@@ -789,6 +810,17 @@ export async function updateStaffAccount(req, res, next) {
       if (typeof payload.isActive !== 'boolean') errors.isActive = 'isActive must be true or false.'
       else updates.isActive = payload.isActive
     }
+    if (payload.managerId !== undefined) {
+      if (target.role !== 'technician') {
+        errors.managerId = 'Only technicians belong to a manager team.'
+      } else if (!payload.managerId) {
+        updates.managerId = null
+      } else {
+        const mgr = await findUserById(payload.managerId).catch(() => null)
+        if (!mgr || mgr.role !== 'manager') errors.managerId = 'Selected manager was not found.'
+        else updates.managerId = mgr.id
+      }
+    }
     if (Object.keys(errors).length > 0) {
       return next(createHttpError(400, 'Validation failed.', errors))
     }
@@ -852,6 +884,25 @@ export async function loginUser(req, res, next) {
           'Your account is waiting for admin approval. Once approved, your Staff ID will be allotted and you can sign in.'
         )
       )
+    }
+
+    // Portal enforcement (when the frontend sends one) + mandatory
+    // Manager ID verification for manager accounts. Email + password
+    // alone never opens a manager session.
+    const portal =
+      typeof req.body?.portal === 'string' && req.body.portal.trim()
+        ? req.body.portal.trim().toLowerCase()
+        : null
+    if (portal && portal !== user.role) {
+      return next(
+        createHttpError(403, 'This account belongs to a different portal. Please select the correct portal and try again.')
+      )
+    }
+    if (user.role === 'manager') {
+      const idError = managerIdError(user, req.body)
+      if (idError) {
+        return next(createHttpError(401, idError, { managerId: idError }))
+      }
     }
 
     const token = generateAuthToken(user)
@@ -1008,6 +1059,12 @@ export async function googleAuth(req, res, next) {
           'This Google account belongs to a different portal. Please select the correct portal and try again.'
         )
       )
+    }
+    if (user.role === 'manager') {
+      const idError = managerIdError(user, payload)
+      if (idError) {
+        return next(createHttpError(401, idError, { managerId: idError }))
+      }
     }
     if (user.isActive === false) {
       return next(

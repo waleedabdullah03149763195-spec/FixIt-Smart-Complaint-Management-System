@@ -76,7 +76,12 @@ export function portalMismatchMessage(selectedRole, actualRole) {
  */
 export function validateStaffIdForPortal(role, staffId) {
   const trimmed = typeof staffId === 'string' ? staffId.trim() : ''
-  if (!trimmed) return ''
+  if (!trimmed) {
+    // Manager ID is mandatory; Technician ID stays optional.
+    return role === 'manager'
+      ? 'Manager ID is required. Enter the Manager ID allotted to your account (for example MGR-1001).'
+      : ''
+  }
   const pattern = PORTAL_STAFF_ID_PATTERNS[role]
   if (!pattern) return ''
   const label = PORTAL_ID_LABELS[role] || 'Staff ID'

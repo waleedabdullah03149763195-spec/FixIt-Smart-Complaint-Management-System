@@ -49,9 +49,9 @@ describe('login portal rules', () => {
   })
 
   it('validates the optional Staff ID field per portal', () => {
-    // Blank is fine — the ID is optional, email + password are the login.
+    // Technician ID optional; Manager ID mandatory.
     assert.equal(validateStaffIdForPortal('technician', ''), '')
-    assert.equal(validateStaffIdForPortal('manager', '   '), '')
+    assert.match(validateStaffIdForPortal('manager', '   '), /Manager ID is required/)
     // Correct shapes pass.
     assert.equal(validateStaffIdForPortal('technician', 'TECH-1001'), '')
     assert.equal(validateStaffIdForPortal('technician', 'tech-1001'), '')

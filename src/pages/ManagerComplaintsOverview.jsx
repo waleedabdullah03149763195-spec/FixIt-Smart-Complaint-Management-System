@@ -147,6 +147,8 @@ function ManagerComplaintsOverview() {
         <nav className="sidebar-nav">
           {navItem('/manager/complaints-overview', LayoutDashboard, 'Manager Dashboard')}
           {navItem('/manager/complaints-overview', ClipboardList, 'Complaints Overview', true)}
+          {navItem('/manager/my-technicians', HardHat, 'My Technicians')}
+          {navItem('/manager/assign-duties', ClipboardList, 'Assign Duties')}
           {navItem('/manager/department-performance', Building2, 'Department Performance')}
           {navItem('/manager/technician-performance', HardHat, 'Technician Performance')}
           <div className="sidebar-divider" />

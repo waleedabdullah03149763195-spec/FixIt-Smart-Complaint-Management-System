@@ -54,7 +54,12 @@ async function registerAndLogin({ fullName, email, password, role }) {
   }
   const loggedIn = await api('/api/auth/login', {
     method: 'POST',
-    body: { email, password },
+    body: {
+      email, password,
+      ...(role === 'manager'
+        ? { portal: 'manager', managerId: `EMP-${email.split('@')[0].replace(/[^a-z0-9]/gi, '').toUpperCase()}` }
+        : {}),
+    },
   })
   assert.equal(loggedIn.status, 200, JSON.stringify(loggedIn.data))
   return { token: loggedIn.data.token, user: loggedIn.data.user }
@@ -932,7 +937,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
 
     const managerLogin = await api('/api/auth/login', {
       method: 'POST',
-      body: { email: 'real-manager@gmail.com', password: 'password123' },
+      body: { email: 'real-manager@gmail.com', password: 'password123', portal: 'manager', managerId: 'EMP-200' },
     })
     assert.equal(managerLogin.status, 200)
     assert.equal(managerLogin.data.user.role, 'manager')
@@ -956,7 +961,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
 
     const managerLogin = await api('/api/auth/login', {
       method: 'POST',
-      body: { email: 'real-manager@gmail.com', password: 'password123' },
+      body: { email: 'real-manager@gmail.com', password: 'password123', portal: 'manager', managerId: 'EMP-200' },
     })
     assert.equal(managerLogin.status, 200)
     assert.equal(managerLogin.data.user.role, 'manager')
@@ -1000,7 +1005,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
 
     const mgr = await api('/api/auth/login', {
       method: 'POST',
-      body: { email: 'real-manager@gmail.com', password: 'password123' },
+      body: { email: 'real-manager@gmail.com', password: 'password123', portal: 'manager', managerId: 'EMP-200' },
     })
     assert.equal(mgr.status, 200)
     assert.equal((await api('/api/rbac/manager', { token: mgr.data.token })).status, 200)
@@ -1520,11 +1525,8 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
       `/api/complaints/${eeComplaint.data.complaint.id}`, { token: manager.token })
     assert.equal(otherDetail.status, 403)
 
-    // Manager cannot assign/remove technicians or do admin operations.
-    assert.equal((await api(
-      `/api/complaints/${csComplaint.data.complaint.id}/assign`,
-      { method: 'PATCH', token: manager.token, body: { technicianId: null } }
-    )).status, 403)
+    // Manager assign scope is covered by the team test below; admin-only
+    // edit/delete stay forbidden for managers.
     assert.equal((await api(
       `/api/complaints/${csComplaint.data.complaint.id}`,
       { method: 'PATCH', token: manager.token, body: { status: 'approved' } }
@@ -1543,6 +1545,93 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
     const overview = await api('/api/reports/overview', { token: manager.token })
     assert.equal(overview.status, 200)
     assert.equal(overview.data.overview.totalComplaints, list.data.count)
+  })
+
+  it('manager ID login, team scope and assign duties', async () => {
+    // Manager login: correct ID passes, missing/wrong ID fails.
+    const mgr = await registerAndLogin({
+      fullName: 'Team Manager', email: 'team.manager@gmail.com',
+      password: 'password123', role: 'manager',
+    })
+    await query("UPDATE users SET department = 'Computer Science' WHERE email = $1",
+      ['team.manager@gmail.com'])
+    const mgrId = mgr.user.staffId
+    assert.ok(mgrId)
+    const missing = await api('/api/auth/login', { method: 'POST',
+      body: { email: 'team.manager@gmail.com', password: 'password123', portal: 'manager' } })
+    assert.equal(missing.status, 401)
+    assert.match(missing.data.message, /Manager ID is required/)
+    const wrong = await api('/api/auth/login', { method: 'POST',
+      body: { email: 'team.manager@gmail.com', password: 'password123', portal: 'manager', managerId: 'MGR-9999' } })
+    assert.equal(wrong.status, 401)
+    assert.match(wrong.data.message, /Invalid Manager ID/)
+    const good = await api('/api/auth/login', { method: 'POST',
+      body: { email: 'team.manager@gmail.com', password: 'password123', portal: 'manager', managerId: mgrId } })
+    assert.equal(good.status, 200)
+    const mgrToken = good.data.token
+    const mgrDbId = good.data.user.id
+
+    // A student entering a Manager ID cannot open manager pages.
+    const student = await registerAndLogin({
+      fullName: 'Team Student', email: 'team.student@gmail.com', password: 'password123',
+    })
+    await query("UPDATE users SET department = 'Computer Science' WHERE email = $1",
+      ['team.student@gmail.com'])
+    assert.equal((await api('/api/manager/team', { token: student.token })).status, 403)
+    const studentAsManager = await api('/api/auth/login', { method: 'POST',
+      body: { email: 'team.student@gmail.com', password: 'password123', portal: 'manager', managerId: mgrId } })
+    assert.equal(studentAsManager.status, 403)
+
+    // Own technician + another manager's technician.
+    const ownTech = await registerAndLogin({
+      fullName: 'Own Tech', email: 'own.tech@gmail.com', password: 'password123', role: 'technician',
+    })
+    await query('UPDATE users SET department = $1, manager_id = $2 WHERE email = $3',
+      ['Computer Science', mgrDbId, 'own.tech@gmail.com'])
+    const otherMgr = await registerAndLogin({
+      fullName: 'Other Manager', email: 'other.manager@gmail.com', password: 'password123', role: 'manager',
+    })
+    const otherTech = await registerAndLogin({
+      fullName: 'Other Tech', email: 'other.tech@gmail.com', password: 'password123', role: 'technician',
+    })
+    await query('UPDATE users SET manager_id = $1 WHERE email = $2',
+      [otherMgr.user.id, 'other.tech@gmail.com'])
+
+    const team = await api('/api/manager/team', { token: mgrToken })
+    assert.equal(team.status, 200)
+    assert.deepEqual(team.data.technicians.map((x) => x.email), ['own.tech@gmail.com'])
+    assert.equal((await api(`/api/manager/team/${otherTech.user.id}`, { token: mgrToken })).status, 403)
+
+    // Complaint in manager department; assign own tech OK, other tech 403.
+    const complaint = await api('/api/complaints', { method: 'POST', token: student.token,
+      body: { title: 'Team assign complaint', description: 'Manager team assignment test complaint.',
+        category: 'Internet/Network', location: 'Lab 1', priority: 'high', phone: '03001234567' } })
+    assert.equal(complaint.status, 201, JSON.stringify(complaint.data))
+    const cid = complaint.data.complaint.id
+    assert.equal((await api(`/api/complaints/${cid}/assign`, { method: 'PATCH', token: mgrToken,
+      body: { technicianId: otherTech.user.id } })).status, 403)
+    const assigned = await api(`/api/complaints/${cid}/assign`, { method: 'PATCH', token: mgrToken,
+      body: { technicianId: ownTech.user.id } })
+    assert.equal(assigned.status, 200, JSON.stringify(assigned.data))
+    assert.equal(assigned.data.complaint.status, 'assigned')
+
+    // Technician sees the duty and updates status; performance reflects it.
+    const tasks = await api('/api/tasks/my', { token: ownTech.token })
+    assert.equal(tasks.status, 200)
+    assert.ok(JSON.stringify(tasks.data).includes('Team assign complaint'))
+    const started = await api(`/api/tasks/${cid}/status`, { method: 'PATCH', token: ownTech.token,
+      body: { status: 'in-progress' } })
+    assert.equal(started.status, 200, JSON.stringify(started.data))
+    const perf = await api('/api/manager/performance', { token: mgrToken })
+    assert.equal(perf.status, 200)
+    assert.equal(perf.data.summary.totalTechnicians, 1)
+    assert.ok(perf.data.summary.inProgressTasks >= 1)
+
+    // History + unassign own team duty.
+    const history = await api('/api/manager/assignment-history', { token: mgrToken })
+    assert.equal(history.status, 200)
+    assert.ok(history.data.history.some((h) => h.action === 'assigned'))
+    assert.equal((await api(`/api/complaints/${cid}/assign`, { method: 'DELETE', token: mgrToken })).status, 200)
   })
 
 })

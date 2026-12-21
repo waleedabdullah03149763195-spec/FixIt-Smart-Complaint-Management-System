@@ -145,6 +145,7 @@ export function toSafeUser(row) {
     role: row.role,
     studentStaffId: row.student_staff_id ?? null,
     staffId: row.staff_id ?? null,
+    managerId: row.manager_id ?? null,
     isVerified: row.is_verified ?? false,
     isOwner: isOwnerAccount({ role: row.role, email: row.email }),
     isActive: row.is_active ?? true,
@@ -203,12 +204,13 @@ export async function createUser({
   department = '',
   phone,
   avatar,
+  managerId,
 }) {
   const passwordHash = await hashPassword(password)
   const result = await query(
     `INSERT INTO users (full_name, email, password_hash, role, student_staff_id, staff_id,
-                        is_verified, created_by_admin, department, phone, avatar_url)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                        is_verified, created_by_admin, department, phone, avatar_url, manager_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
      RETURNING *`,
     [
       fullName.trim(),
@@ -222,6 +224,7 @@ export async function createUser({
       typeof department === 'string' ? department.trim() : '',
       normalizeOptionalString(phone) ?? null,
       normalizeOptionalString(avatar) ?? null,
+      role === 'technician' ? normalizeOptionalString(managerId) ?? null : null,
     ]
   )
   return toSafeUser(result.rows[0])
@@ -257,7 +260,7 @@ export async function findUsersByRole(role, fields = null) {
   const columns =
     fields === 'id-only'
       ? 'id'
-      : 'id, full_name, email, role, department, student_staff_id, staff_id, is_verified, is_active, created_by_admin, phone, created_at, updated_at'
+      : 'id, full_name, email, role, department, student_staff_id, staff_id, manager_id, settings, is_verified, is_active, created_by_admin, phone, created_at, updated_at'
   const result = await query(
     `SELECT ${columns} FROM users WHERE role = $1 ORDER BY full_name ASC`,
     [role]
@@ -305,7 +308,7 @@ export async function updateUserPassword(userId, plainPassword) {
  * department). Role, email, password and IDs can never change here.
  * Returns the updated safe user, or null when the user does not exist.
  */
-export async function updateUserProfile(userId, { fullName, email, phone, department, avatar, settings, studentStaffId, isActive }) {
+export async function updateUserProfile(userId, { fullName, email, phone, department, avatar, settings, studentStaffId, isActive, managerId }) {
   const sets = []
   const params = []
   if (fullName !== undefined) {
@@ -339,6 +342,10 @@ export async function updateUserProfile(userId, { fullName, email, phone, depart
   if (isActive !== undefined) {
     params.push(Boolean(isActive))
     sets.push(`is_active = $${params.length}`)
+  }
+  if (managerId !== undefined) {
+    params.push(managerId || null)
+    sets.push(`manager_id = $${params.length}`)
   }
   if (sets.length === 0) return findUserById(userId)
   params.push(userId)

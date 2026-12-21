@@ -31,11 +31,11 @@ export async function registerUser({
   })
 }
 
-export async function loginUser({ email, password }) {
+export async function loginUser({ email, password, portal, managerId }) {
   const data = await apiRequest('/auth/login', {
     method: 'POST',
     auth: false,
-    body: { email, password },
+    body: { email, password, portal, managerId },
   })
 
   if (data?.token) {
@@ -48,11 +48,11 @@ export async function loginUser({ email, password }) {
   return data
 }
 
-export async function googleLoginUser({ credential, portal }) {
+export async function googleLoginUser({ credential, portal, managerId }) {
   const data = await apiRequest('/auth/google', {
     method: 'POST',
     auth: false,
-    body: { credential, portal },
+    body: { credential, portal, managerId },
   })
 
   if (data?.token) {

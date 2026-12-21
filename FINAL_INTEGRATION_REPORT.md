@@ -503,3 +503,64 @@ scoped to own department, other-department detail 403, assign/update/delete
 403); demo-seed check — Computer Science manager saw 12 complaints matching
 the DB count, other-department detail 403, assign attempt 403; lint clean;
 build passes.
+
+## Manager Team, Assign Duties & Manager ID Verification (2026-12-21, local only — not pushed)
+
+**Manager ID login (mandatory):** manager accounts must now log in with
+email + password + Manager ID. The backend (`POST /api/auth/login`, and
+Google sign-in for manager accounts) verifies the entered ID against the
+`staff_id` allotted to that same manager account (existing `MGR-1001`
+format kept, no renumbering; legacy `EMP-` IDs still accepted). Missing
+ID → 401 "Manager ID is required…", wrong ID → 401 "Invalid Manager ID…",
+even when email/password are correct. Portal mismatch is also enforced
+server-side, so a student/technician entering a Manager ID gets 403 and
+cannot open manager pages. Other roles' login is unchanged (Technician ID
+stays optional). Login UI marks Manager ID "(required)".
+
+**Team relationship:** new `users.manager_id` FK → `users(id)`
+(`ON DELETE SET NULL`, indexed) in `schema.sql` + `ensureMigrations()`.
+Backfill links a technician to the manager of the same department only
+when exactly one such manager exists (unambiguous); otherwise the
+technician stays unlinked until the admin sets their manager in
+Manage Technicians → Edit → "Manager (Team)" (admin create/edit also
+accept `managerId`). Team = strictly `manager_id = manager` (no
+same-department fallback at read time). Demo seed links same-department
+technicians: Kamran/Nadia/Farhan each get 2; the two Civil Engineering
+technicians stay unlinked (no Civil manager in demo data).
+
+**Manager pages (blue-white, sidebar: Dashboard, Complaints Overview,
+My Technicians, Assign Duties, Technician Performance, Department
+Performance):**
+- `/manager/my-technicians` — own team cards (name, email, TECH ID,
+  department, availability, total/pending/in-progress/completed,
+  resolution rate), search + availability filter, details modal with tasks.
+- `/manager/assign-duties` — own-department complaints with search/status
+  filter; assign/reassign to own-team technicians only, unassign, and
+  assignment history (new `assignment_history` table recorded on
+  assign/reassign/unassign, incl. admin assignments).
+- Technician Performance now reports only the manager's team
+  (`/api/reports/technicians` scoped by `manager_id`); new
+  `GET /api/manager/team`, `/team/:id`, `/performance`,
+  `/assignment-history` (manager-only).
+
+**Backend enforcement:** `PATCH/DELETE /api/complaints/:id/assign` now
+allows managers but validates in SQL/controller logic: complaint must be
+from the manager's department AND technician must be in the manager's
+team — another manager's technician → 403. Admin assign/management is
+unchanged and unrestricted. As before, Supabase RLS cannot scope the
+direct backend connection (Data API disabled), so enforcement is in the
+backend queries; no service-role key is exposed.
+
+**Verification (local temp PostgreSQL + demo seed):** backend tests
+**48/48** — new test covers spec scenarios 1–11: correct/missing/wrong
+Manager ID, student blocked from manager pages/portal, own-team-only
+list/detail, assign own technician OK, other manager's technician 403,
+technician sees duty and updates status, performance reflects it,
+history recorded, unassign OK; admin flows unchanged in existing tests.
+Lint clean, build passes. Browser check with demo manager
+`kamran.yousaf@gmail.com` / `MGR-1001`: login, My Technicians (2),
+Assign Duties, Technician Performance (2 technicians, real data) —
+screenshots in `~/workspace/your_files/fixit-manager/`.
+**Not pushed/deployed** — awaiting permission. On deploy, migrations
+auto-add `manager_id`/`assignment_history` and backfill unambiguous
+same-department teams on Supabase.

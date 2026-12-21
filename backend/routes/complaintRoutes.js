@@ -18,10 +18,10 @@ const router = Router()
 
 router.post('/', protect, authorizeRoles('user'), createComplaint)
 router.get('/my', protect, authorizeRoles('user'), getMyComplaints)
-router.get('/technicians', protect, authorizeRoles('admin'), getAvailableTechnicians)
+router.get('/technicians', protect, authorizeRoles('admin', 'manager'), getAvailableTechnicians)
 router.get('/', protect, authorizeRoles('admin', 'manager'), getAllComplaints)
-router.patch('/:id/assign', protect, authorizeRoles('admin'), assignTechnicianToComplaint)
-router.delete('/:id/assign', protect, authorizeRoles('admin'), removeTechnicianAssignment)
+router.patch('/:id/assign', protect, authorizeRoles('admin', 'manager'), assignTechnicianToComplaint)
+router.delete('/:id/assign', protect, authorizeRoles('admin', 'manager'), removeTechnicianAssignment)
 router.get(
   '/:id',
   protect,

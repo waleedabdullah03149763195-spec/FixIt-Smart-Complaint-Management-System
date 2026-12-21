@@ -14,6 +14,7 @@ import { findUserById } from '../models/User.js'
 import { isUuid } from '../models/helpers.js'
 import { phoneError } from '../utils/validation.js'
 import { createHttpError } from '../middleware/errorHandler.js'
+import { query } from '../config/db.js'
 import {
   createNotificationsSafe,
   notifyAdminsSafe,
@@ -295,6 +296,29 @@ export async function resolveValidTechnician(rawTechnicianId, fieldName = 'assig
 
 function getOwnerId(complaint) {
   return complaint.createdBy?._id || complaint.createdBy || null
+}
+
+async function recordAssignmentHistory(complaintId, technicianId, assignedBy, action) {
+  await query(
+    'INSERT INTO assignment_history (complaint_id, technician_id, assigned_by, action) VALUES ($1,$2,$3,$4)',
+    [complaintId, technicianId || null, assignedBy || null, action]
+  ).catch(() => {})
+}
+
+// Manager assign scope: complaint must be from the manager's department
+// and the technician must belong to the manager's own team
+// (users.manager_id). Admin is unrestricted. Returns an error or null.
+async function managerAssignScopeError(req, complaint, technician) {
+  if (req.user.role !== 'manager') return null
+  const creatorDept = (complaint.createdBy?.department || '').trim().toLowerCase()
+  const managerDept = (req.user.department || '').trim().toLowerCase()
+  if (!managerDept || creatorDept !== managerDept) {
+    return createHttpError(403, 'You can only assign duties for complaints in your own department.')
+  }
+  if (technician && technician.managerId !== req.user._id) {
+    return createHttpError(403, 'You can only assign duties to technicians in your own team.')
+  }
+  return null
 }
 
 function getTechnicianId(complaint) {
@@ -684,9 +708,13 @@ export async function reopenComplaint(req, res, next) {
  * GET /api/complaints/technicians
  * Lists available technician accounts for admin assignment.
  */
-export async function getAvailableTechnicians(_req, res, next) {
+export async function getAvailableTechnicians(req, res, next) {
   try {
-    const technicians = await findTechnicians()
+    const all = await findTechnicians()
+    const technicians =
+      req.user.role === 'manager'
+        ? all.filter((t) => t.managerId === req.user._id)
+        : all
 
     return res.status(200).json({
       success: true,
@@ -745,6 +773,13 @@ export async function assignTechnicianToComplaint(req, res, next) {
     }
 
     const previousTechnicianId = getTechnicianId(existing)
+    const scopeError = await managerAssignScopeError(
+      req,
+      existing,
+      technician ||
+        (previousTechnicianId ? await findUserById(previousTechnicianId) : null)
+    )
+    if (scopeError) return next(scopeError)
 
     let finalUpdates
     if (isUnassignRequest) {
@@ -766,6 +801,16 @@ export async function assignTechnicianToComplaint(req, res, next) {
 
     const complaint = await updateComplaintById(id, finalUpdates)
 
+    await recordAssignmentHistory(
+      complaint._id,
+      isUnassignRequest ? previousTechnicianId : technician._id,
+      req.user._id,
+      isUnassignRequest
+        ? 'unassigned'
+        : previousTechnicianId && previousTechnicianId !== technician._id
+          ? 'reassigned'
+          : 'assigned'
+    )
     if (isUnassignRequest) {
       await notifyTechnicianRemoved(complaint, previousTechnicianId)
     } else {
@@ -802,6 +847,12 @@ export async function removeTechnicianAssignment(req, res, next) {
     }
 
     const previousTechnicianId = getTechnicianId(existing)
+    const scopeError = await managerAssignScopeError(
+      req,
+      existing,
+      previousTechnicianId ? await findUserById(previousTechnicianId) : null
+    )
+    if (scopeError) return next(scopeError)
 
     const finalUpdates = { assignedTechnician: null }
     if (existing.status === 'assigned' || existing.status === 'in-progress') {
@@ -809,6 +860,7 @@ export async function removeTechnicianAssignment(req, res, next) {
     }
 
     const complaint = await updateComplaintById(id, finalUpdates)
+    await recordAssignmentHistory(complaint._id, previousTechnicianId, req.user._id, 'unassigned')
     await notifyTechnicianRemoved(complaint, previousTechnicianId)
 
     return res.status(200).json({

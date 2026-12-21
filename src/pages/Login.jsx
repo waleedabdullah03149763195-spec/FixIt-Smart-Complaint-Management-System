@@ -160,6 +160,8 @@ function Login() {
       const result = await login({
         email: values.email.trim(),
         password: values.password,
+        portal: selectedRole,
+        managerId: selectedRole === 'manager' ? values.staffId.trim() : undefined,
       })
 
       if (result.success) {
@@ -197,7 +199,7 @@ function Login() {
             title: 'Staff ID Does Not Match',
             message:
               `The ${idLabel} you entered does not match the ${idLabel} allotted to this account. ` +
-              'Check the ID your admin gave you and try again, or leave it blank to sign in with email and password only.',
+              'Check the ID your admin gave you and try again.',
           })
           return
         }
@@ -217,11 +219,12 @@ function Login() {
       // the user dashboard.
       const portalLabel = PORTAL_LABELS[selectedRole] || 'User'
       const message =
-        err?.status === 403
+        err?.errors?.managerId ||
+        (err?.status === 403
           ? err.message
           : selectedRole === 'user'
             ? err?.message || 'Invalid email or password. Please try again.'
-            : `Sign-in failed for the ${portalLabel} portal. Check your email and password — ${portalLabel} accounts are created by an admin and cannot be registered here. If you do not have a ${portalLabel} account, ask an admin to create one for you.`
+            : `Sign-in failed for the ${portalLabel} portal. Check your email and password — ${portalLabel} accounts are created by an admin and cannot be registered here. If you do not have a ${portalLabel} account, ask an admin to create one for you.`)
       setFeedback({
         type: 'error',
         title: 'Sign In Failed',
@@ -240,9 +243,14 @@ function Login() {
     setIsSubmitting(true)
     setFeedback(null)
     try {
+      if (selectedRole === 'manager' && !values.staffId.trim()) {
+        setErrors({ staffId: 'Manager ID is required. Enter the Manager ID allotted to your account (for example MGR-1001).' })
+        return
+      }
       const result = await loginWithGoogle({
         credential: response.credential,
         portal: selectedRole,
+        managerId: selectedRole === 'manager' ? values.staffId.trim() : undefined,
       })
       const actualRole =
         typeof result.user?.role === 'string'
@@ -441,7 +449,11 @@ function Login() {
               <div className="login-field">
                 <label htmlFor="staffId">
                   {PORTAL_ID_LABELS[selectedRole] || 'Staff ID'}{' '}
-                  <span className="login-optional">(optional)</span>
+                  {selectedRole === 'manager' ? (
+                    <span className="login-optional">(required)</span>
+                  ) : (
+                    <span className="login-optional">(optional)</span>
+                  )}
                 </label>
                 <div className="login-input-wrap">
                   <IdCard
@@ -473,9 +485,10 @@ function Login() {
                   </p>
                 ) : (
                   <p id="staffId-hint" className="login-hint">
-                    Leave blank to sign in with email and password only.
-                    This is the ID allotted to you by the system — it is
-                    never typed by you or your admin.
+                    {selectedRole === 'manager'
+                      ? 'Manager ID is mandatory — email, password and Manager ID must all match your manager account.'
+                      : 'Leave blank to sign in with email and password only.'}{' '}
+                    This is the ID allotted to you by the system.
                   </p>
                 )}
               </div>

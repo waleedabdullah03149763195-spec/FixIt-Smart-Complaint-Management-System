@@ -72,6 +72,9 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS created_by_admin BOOLEAN NOT NULL DEF
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS settings JSONB NOT NULL DEFAULT '{}'::jsonb;
+-- Manager team: a technician belongs to one manager (users.manager_id).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS manager_id UUID REFERENCES users (id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_users_manager_id ON users (manager_id);
 CREATE INDEX IF NOT EXISTS idx_users_role ON users (role);
 CREATE INDEX IF NOT EXISTS idx_users_staff_id ON users (staff_id);
 DROP TRIGGER IF EXISTS trg_users_updated_at ON users;
@@ -182,6 +185,16 @@ CREATE TABLE IF NOT EXISTS notifications (
 );
 CREATE INDEX IF NOT EXISTS idx_notifications_recipient_created_at
   ON notifications (recipient_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS assignment_history (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  complaint_id  UUID NOT NULL REFERENCES complaints (id) ON DELETE CASCADE,
+  technician_id UUID REFERENCES users (id) ON DELETE SET NULL,
+  assigned_by   UUID REFERENCES users (id) ON DELETE SET NULL,
+  action        VARCHAR(20) NOT NULL CHECK (action IN ('assigned','reassigned','unassigned')),
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_assignment_history_complaint ON assignment_history (complaint_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_assignment_history_assigned_by ON assignment_history (assigned_by, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_notifications_recipient_read_created_at
   ON notifications (recipient_id, is_read, created_at DESC);
 DROP TRIGGER IF EXISTS trg_notifications_updated_at ON notifications;

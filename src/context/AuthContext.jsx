@@ -64,8 +64,8 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
-  const login = useCallback(async ({ email, password }) => {
-    const data = await loginUser({ email, password })
+  const login = useCallback(async ({ email, password, portal, managerId }) => {
+    const data = await loginUser({ email, password, portal, managerId })
     setUser(data?.user || null)
     return {
       ...data,
@@ -73,8 +73,8 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
-  const loginWithGoogle = useCallback(async ({ credential, portal }) => {
-    const data = await googleLoginUser({ credential, portal })
+  const loginWithGoogle = useCallback(async ({ credential, portal, managerId }) => {
+    const data = await googleLoginUser({ credential, portal, managerId })
     setUser(data?.user || null)
     return {
       ...data,

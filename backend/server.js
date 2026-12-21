@@ -15,6 +15,7 @@ import rbacRoutes from './routes/rbacRoutes.js'
 import reportRoutes from './routes/reportRoutes.js'
 import settingsRoutes from './routes/settingsRoutes.js'
 import taskRoutes from './routes/taskRoutes.js'
+import managerRoutes from './routes/managerRoutes.js'
 
 export function createApp() {
   const app = express()
@@ -76,6 +77,7 @@ export function createApp() {
   app.use('/api/rbac', rbacRoutes)
   app.use('/api/settings', settingsRoutes)
   app.use('/api/contact', contactRoutes)
+  app.use('/api/manager', managerRoutes)
 
   // Error Handling Middleware
   app.use(notFound)

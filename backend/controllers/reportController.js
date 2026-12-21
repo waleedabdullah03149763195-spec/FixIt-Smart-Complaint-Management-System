@@ -290,9 +290,9 @@ export async function getTechniciansReport(req, res, next) {
       query(
         `SELECT id, full_name, department FROM users
           WHERE role = 'technician'
-          ${isManager ? 'AND LOWER(department) = LOWER($1)' : ''}
+          ${isManager ? 'AND manager_id = $1' : ''}
           ORDER BY full_name ASC`,
-        scope.params
+        isManager ? [req.user._id] : []
       ),
       query(
         `SELECT c.assigned_technician AS tech_id,

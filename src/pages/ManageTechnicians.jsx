@@ -31,7 +31,7 @@ import {
   X,
 } from 'lucide-react'
 import { getAvailableTechnicians, assignTechnician, getAllComplaints, normalizeComplaintForUI } from '../services/complaintService'
-import { createStaffAccount, updateStaffAccount } from '../services/adminService'
+import { createStaffAccount, listUsers, updateStaffAccount } from '../services/adminService'
 import { getTechniciansReport } from '../services/reportService'
 import './ManageTechnicians.css'
 import { defaultStaffPassword } from '../utils/defaultPassword'
@@ -91,7 +91,8 @@ function ManageTechnicians() {
   const [addModalOpen, setAddModalOpen] = useState(false)
   const [detailsModalOpen, setDetailsModalOpen] = useState(false)
   const [editTarget, setEditTarget] = useState(null)
-  const [editForm, setEditForm] = useState({ name: '', email: '', phone: '', department: 'Plumbing' })
+  const [editForm, setEditForm] = useState({ name: '', email: '', phone: '', department: 'Plumbing', managerId: '' })
+  const [managers, setManagers] = useState([])
   const [editErrors, setEditErrors] = useState({})
   const [assignModalOpen, setAssignModalOpen] = useState(false)
   const [assignError, setAssignError] = useState(null)
@@ -124,10 +125,12 @@ function ManageTechnicians() {
       setIsLoading(true)
       setError(null)
       try {
-        const [techResponse, reportResponse] = await Promise.all([
+        const [techResponse, reportResponse, managerResponse] = await Promise.all([
           getAvailableTechnicians(),
           getTechniciansReport(),
+          listUsers('manager').catch(() => ({ users: [] })),
         ])
+        setManagers(Array.isArray(managerResponse?.users) ? managerResponse.users : [])
         const techniciansList = Array.isArray(techResponse?.technicians) ? techResponse.technicians : []
         const workloadById = new Map()
         for (const row of reportResponse?.technicians || []) {
@@ -146,6 +149,7 @@ function ManageTechnicians() {
             email: tech.email || '',
             phone: tech.phone || 'Not provided',
             department: tech.department || 'General',
+            managerId: tech.managerId || '',
             // Real counts from the reports API (0 when the technician has
             // no complaints yet). There is no rating or availability field
             // in the backend, so none is shown.
@@ -319,6 +323,7 @@ function ManageTechnicians() {
       email: tech.email,
       phone: tech.phone === 'Not provided' ? '' : tech.phone,
       department: tech.department,
+      managerId: tech.managerId || '',
     })
     setEditErrors({})
   }
@@ -338,6 +343,7 @@ function ManageTechnicians() {
         email: editForm.email.trim(),
         phone: editForm.phone.trim(),
         department: editForm.department,
+        managerId: editForm.managerId || null,
       })
       const updated = response?.user || {}
       setTechnicians((prev) => prev.map((row) => row.id === editTarget.id ? {
@@ -346,6 +352,7 @@ function ManageTechnicians() {
         email: updated.email || editForm.email,
         phone: updated.phone || editForm.phone,
         department: updated.department || editForm.department,
+        managerId: updated.managerId || '',
       } : row))
       setEditTarget(null)
       setToastMessage({ type: 'success', text: 'Technician account updated.' })
@@ -1471,6 +1478,18 @@ function ManageTechnicians() {
                     placeholder="03XX-XXXXXXX (11 digits)"
                     onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} />
                   {editErrors.phone && <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>{editErrors.phone}</span>}
+                </div>
+                <div className="modal-form-group">
+                  <label className="modal-label"><span>Manager (Team)</span></label>
+                  <select className="modal-input" value={editForm.managerId}
+                    onChange={(e) => setEditForm({ ...editForm, managerId: e.target.value })}>
+                    <option value="">No manager</option>
+                    {managers.map((m) => (
+                      <option key={m.id || m._id} value={m.id || m._id}>
+                        {m.fullName} ({m.staffId || '—'}) · {m.department}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div className="modal-form-group">
                   <label className="modal-label"><span>Specialization</span></label>

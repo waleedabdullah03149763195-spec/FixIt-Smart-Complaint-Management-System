@@ -208,14 +208,14 @@ const FEEDBACK_COMMENTS = [
   [5, 'Great experience from start to finish.'],
 ]
 
-async function upsertUser({ fullName, email, role, department, studentStaffId, staffId }) {
+async function upsertUser({ fullName, email, role, department, studentStaffId, staffId, managerId }) {
   const existing = await query('SELECT id FROM users WHERE email = $1', [email])
   if (existing.rows[0]) return { id: existing.rows[0].id, created: false }
   const passwordHash = await bcrypt.hash(passwordFor(fullName), 12)
   const result = await query(
     `INSERT INTO users (full_name, email, password_hash, role, student_staff_id,
-                        staff_id, is_verified, created_by_admin, department, is_active)
-     VALUES ($1, $2, $3, $4, $5, $6, TRUE, $7, $8, TRUE)
+                        staff_id, is_verified, created_by_admin, department, is_active, manager_id)
+     VALUES ($1, $2, $3, $4, $5, $6, TRUE, $7, $8, TRUE, $9)
      ON CONFLICT (email) DO NOTHING
      RETURNING id`,
     [
@@ -227,6 +227,7 @@ async function upsertUser({ fullName, email, role, department, studentStaffId, s
       staffId || null,
       role !== 'user',
       department,
+      managerId || null,
     ]
   )
   if (result.rows[0]) return { id: result.rows[0].id, created: true }
@@ -273,9 +274,19 @@ async function seed() {
     const email = emailFor(fullName)
     const exists = await query('SELECT staff_id FROM users WHERE email = $1', [email])
     const staffId = exists.rows[0]?.staff_id || `TECH-${techNumber++}`
+    // Team link: manager of the same department (demo Civil Eng. has no
+    // manager, so those two stay unlinked until admin assigns one).
+    const teamManager = managers.find((m) => m.department === department)
     const technician = await upsertUser({
       fullName, email, role: 'technician', department, staffId,
+      managerId: teamManager?.id || null,
     })
+    if (teamManager) {
+      await query(
+        'UPDATE users SET manager_id = $1 WHERE id = $2 AND manager_id IS NULL',
+        [teamManager.id, technician.id]
+      )
+    }
     technicians.push({ ...technician, fullName, email, department, staffId })
     bump('technicians', technician.created)
   }

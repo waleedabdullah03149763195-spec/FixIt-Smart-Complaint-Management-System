@@ -31,6 +31,7 @@ import CompletedTasks from './pages/CompletedTasks'
 import TaskHistory from './pages/TaskHistory'
 import DepartmentPerformance from './pages/DepartmentPerformance'
 import ManagerComplaintsOverview from './pages/ManagerComplaintsOverview'
+import ManagerTeam from './pages/ManagerTeam'
 import TechnicianPerformance from './pages/TechnicianPerformance'
 import NotFound from './pages/NotFound'
 import './design-system.css'
@@ -82,6 +83,8 @@ function App() {
       <Route path="/manager/department-performance" element={<ProtectedRoute allowedRoles={['manager']}><DepartmentPerformance /></ProtectedRoute>} />
       <Route path="/manager/settings" element={<ProtectedRoute allowedRoles={['manager']}><UserSettings /></ProtectedRoute>} />
       <Route path="/manager/technician-performance" element={<ProtectedRoute allowedRoles={['manager']}><TechnicianPerformance /></ProtectedRoute>} />
+      <Route path="/manager/my-technicians" element={<ProtectedRoute allowedRoles={['manager']}><ManagerTeam mode="team" /></ProtectedRoute>} />
+      <Route path="/manager/assign-duties" element={<ProtectedRoute allowedRoles={['manager']}><ManagerTeam mode="assign" /></ProtectedRoute>} />
 
       {/* Unknown URLs show a friendly 404 instead of a blank page */}
       <Route path="*" element={<NotFound />} />

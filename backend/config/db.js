@@ -89,6 +89,27 @@ export function ensureMigrations() {
         "CREATE TABLE IF NOT EXISTS system_settings (id INTEGER PRIMARY KEY CHECK (id = 1), settings JSONB NOT NULL DEFAULT '{}'::jsonb, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())",
         "CREATE TABLE IF NOT EXISTS contact_messages (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), full_name VARCHAR(100) NOT NULL, email VARCHAR(254) NOT NULL, subject VARCHAR(150) NOT NULL, message TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())",
         'CREATE INDEX IF NOT EXISTS idx_contact_messages_created_at ON contact_messages (created_at DESC)',
+        'ALTER TABLE users ADD COLUMN IF NOT EXISTS manager_id UUID REFERENCES users (id) ON DELETE SET NULL',
+        'CREATE INDEX IF NOT EXISTS idx_users_manager_id ON users (manager_id)',
+        `CREATE TABLE IF NOT EXISTS assignment_history (
+           id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+           complaint_id UUID NOT NULL REFERENCES complaints (id) ON DELETE CASCADE,
+           technician_id UUID REFERENCES users (id) ON DELETE SET NULL,
+           assigned_by UUID REFERENCES users (id) ON DELETE SET NULL,
+           action VARCHAR(20) NOT NULL CHECK (action IN ('assigned','reassigned','unassigned')),
+           created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+        'CREATE INDEX IF NOT EXISTS idx_assignment_history_complaint ON assignment_history (complaint_id, created_at DESC)',
+        // Backfill: link a technician to the manager of the same
+        // department only when exactly one such manager exists
+        // (unambiguous); otherwise leave unlinked for admin to set.
+        `UPDATE users t SET manager_id = m.id
+           FROM users m
+          WHERE t.role = 'technician' AND t.manager_id IS NULL
+            AND m.role = 'manager'
+            AND LOWER(m.department) = LOWER(t.department) AND t.department <> ''
+            AND (SELECT COUNT(*) FROM users m2
+                  WHERE m2.role = 'manager'
+                    AND LOWER(m2.department) = LOWER(t.department)) = 1`,
       ]) {
         await pool.query(sql).catch(() => {})
       }
