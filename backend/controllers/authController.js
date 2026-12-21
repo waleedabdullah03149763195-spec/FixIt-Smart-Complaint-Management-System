@@ -335,6 +335,7 @@ function validateUpdateProfileInput(body) {
       theme: 20,
       density: 20,
       profileVisibility: 20,
+      availability: 20,
     }
     const allowedBooleans = [
       'autoRefreshComplaints',

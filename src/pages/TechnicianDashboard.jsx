@@ -1,4 +1,4 @@
-import { logoutUser } from '../services/authService'
+import { logoutUser, updateProfile } from '../services/authService'
 import { useMemo, useRef, useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -105,7 +105,7 @@ function TechnicianDashboard() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false)
   const [activeNav, setActiveNav] = useState('Dashboard')
-  const [availability, setAvailability] = useState('Available') // 'Available' | 'Busy' | 'Unavailable'
+  const [availability, setAvailability] = useState(() => ['Available','Busy','Unavailable'].includes(user?.settings?.availability) ? user.settings.availability : 'Available')
   const [toastMessage, setToastMessage] = useState(null)
 
   const [tasks, setTasks] = useState([])
@@ -235,19 +235,18 @@ function TechnicianDashboard() {
     })
   }, [tasks, statusFilter, searchQuery])
 
-  // Availability toggle — local only (no backend field stores it yet)
-  const handleToggleAvailability = () => {
-    const nextMap = {
-      Available: 'Busy',
-      Busy: 'Unavailable',
-      Unavailable: 'Available',
-    }
+  // Availability toggle — saved to the account settings on the server.
+  const handleToggleAvailability = async () => {
+    const nextMap = { Available: 'Busy', Busy: 'Unavailable', Unavailable: 'Available' }
     const nextStatus = nextMap[availability]
     setAvailability(nextStatus)
-    showToast(
-      'info',
-      `Availability set to "${nextStatus}" on this device only — not saved to the server.`
-    )
+    try {
+      await updateProfile({ settings: { ...(user?.settings || {}), availability: nextStatus } })
+      showToast('success', `Availability set to "${nextStatus}" and saved to your account.`)
+    } catch (err) {
+      setAvailability(availability)
+      showToast('error', err?.message || 'Could not save availability. Please try again.')
+    }
   }
 
   // Update task status using real API
@@ -499,7 +498,7 @@ function TechnicianDashboard() {
           </div>
 
           <div className="tech-header-controls">
-            {/* Availability Status Toggle (local only — not saved to the server) */}
+            {/* Availability Status Toggle (saved to account) */}
             <button
               type="button"
               className={`availability-toggle-pill ${availabilityClass}`}

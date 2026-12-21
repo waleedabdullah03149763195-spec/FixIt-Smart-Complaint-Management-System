@@ -1,4 +1,4 @@
-import { logoutUser } from '../services/authService'
+import { logoutUser, updateProfile } from '../services/authService'
 import { useMemo, useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -85,7 +85,7 @@ function AssignedTasks() {
   const userStaffId = user?.staffId || user?.studentStaffId || ''
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false)
-  const [availability, setAvailability] = useState('Available')
+  const [availability, setAvailability] = useState(() => ['Available','Busy','Unavailable'].includes(user?.settings?.availability) ? user.settings.availability : 'Available')
   const [toastMessage, setToastMessage] = useState(null)
 
   const [tasks, setTasks] = useState([])
@@ -243,17 +243,17 @@ function AssignedTasks() {
     setStatusFilter('All')
   }
 
-  const handleToggleAvailability = () => {
-    const nextMap = {
-      Available: 'Busy',
-      Busy: 'Unavailable',
-      Unavailable: 'Available',
-    }
+  const handleToggleAvailability = async () => {
+    const nextMap = { Available: 'Busy', Busy: 'Unavailable', Unavailable: 'Available' }
     const next = nextMap[availability]
     setAvailability(next)
-    // No backend field stores availability yet: this only changes the
-    // badge on this device.
-    showToast('info', `Availability set to "${next}" on this device only — not saved to the server.`)
+    try {
+      await updateProfile({ settings: { ...(user?.settings || {}), availability: next } })
+      showToast('success', `Availability set to "${next}" and saved to your account.`)
+    } catch (err) {
+      setAvailability(availability)
+      showToast('error', err?.message || 'Could not save availability. Please try again.')
+    }
   }
 
   const getPriorityClass = (priority) => {
