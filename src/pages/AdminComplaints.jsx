@@ -12,6 +12,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Eye,
   FileText,
   HardHat,
   LayoutDashboard,
@@ -108,6 +109,10 @@ function AdminComplaints() {
   const [remarkText, setRemarkText] = useState('')
   const [remarkError, setRemarkError] = useState('')
   const [isSavingRemark, setIsSavingRemark] = useState(false)
+
+  // Complaint Details Modal State
+  const [detailsTicket, setDetailsTicket] = useState(null)
+  const [enlargedPhoto, setEnlargedPhoto] = useState(null)
 
   // Status Change Confirmation Modal State
   const [statusConfirmModalOpen, setStatusConfirmModalOpen] = useState(false)
@@ -920,8 +925,8 @@ function AdminComplaints() {
                         <td>
                           <span
                             className="ticket-code-pill"
-                            onClick={() => handleOpenRemarksModal(item)}
-                            title="Click to view remarks history"
+                            onClick={() => setDetailsTicket(item)}
+                            title="Click to view complaint details"
                           >
                             {item.id}
                           </span>
@@ -929,7 +934,7 @@ function AdminComplaints() {
 
                         {/* Title & Room Location */}
                         <td>
-                          <span className="table-title-main">{item.title}</span>
+                          <span className="table-title-main" style={{cursor:'pointer'}} onClick={() => setDetailsTicket(item)} title="View complaint details">{item.title}</span>
                           <span className="table-sub-loc">{item.location}</span>
                         </td>
 
@@ -1026,6 +1031,16 @@ function AdminComplaints() {
                               title={['Resolved', 'Rejected'].includes(item.status) ? `Cannot assign a ${item.status.toLowerCase()} complaint` : item.assignedTech ? 'Reassign Technician' : 'Assign Technician'}
                             >
                               <UserCheck size={15} />
+                            </button>
+
+                            <button
+                              type="button"
+                              className="btn-action-icon btn-action-remarks"
+                              onClick={() => setDetailsTicket(item)}
+                              title="View complaint details"
+                              aria-label="View complaint details"
+                            >
+                              <Eye size={15} />
                             </button>
 
                             {/* Remarks Button */}
@@ -1373,6 +1388,72 @@ function AdminComplaints() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+
+      {detailsTicket && (
+        <div className="modal-backdrop" onClick={() => setDetailsTicket(null)} role="dialog" aria-modal="true">
+          <div className="assign-modal-card" style={{ maxWidth: '720px', maxHeight: '90vh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>Complaint Details</h3>
+              <button type="button" className="sidebar-close-btn" style={{ display: 'inline-flex' }} onClick={() => setDetailsTicket(null)} aria-label="Close details"><X size={18} /></button>
+            </div>
+            <div className="modal-body">
+              <div className="modal-ticket-preview">
+                <span className="modal-ticket-id">{detailsTicket.id}</span>
+                <div className="modal-ticket-title">{detailsTicket.title}</div>
+                <div style={{ fontSize: '0.82rem', color: 'var(--muted)', marginTop: '0.25rem' }}>
+                  {detailsTicket.category || 'General'} · {detailsTicket.location || '—'} · {detailsTicket.displayDate}
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: '0.75rem', fontSize: '0.88rem' }}>
+                <div><strong>Reporter</strong><br />{detailsTicket.studentName}</div>
+                <div><strong>Student ID</strong><br />{detailsTicket.studentId}</div>
+                <div><strong>Email</strong><br />{detailsTicket.createdBy?.email || 'Not provided'}</div>
+                <div><strong>Contact Phone</strong><br />{detailsTicket.reporterPhone || detailsTicket.createdBy?.phone || 'Not provided'}</div>
+                <div><strong>Department</strong><br />{detailsTicket.department}</div>
+                <div><strong>Priority</strong><br />{detailsTicket.priority}</div>
+                <div><strong>Status</strong><br />{detailsTicket.status}</div>
+                <div><strong>Assigned Technician</strong><br />{detailsTicket.assignedTech || 'Unassigned'}</div>
+              </div>
+              <div>
+                <strong style={{ fontSize: '0.88rem' }}>Description</strong>
+                <p style={{ margin: '0.35rem 0 0', color: 'var(--slate)', lineHeight: 1.55 }}>{detailsTicket.description || 'No description provided.'}</p>
+              </div>
+              <div>
+                <strong style={{ fontSize: '0.88rem' }}>Uploaded Photos ({detailsTicket.attachments?.length || 0})</strong>
+                {detailsTicket.attachments?.length ? (
+                  <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginTop: '0.5rem' }}>
+                    {detailsTicket.attachments.map((att, i) => (
+                      <button key={att.id || i} type="button" onClick={() => setEnlargedPhoto(att)} title="Click to enlarge" style={{ padding: 0, border: '1px solid #dbe7f5', borderRadius: '10px', overflow: 'hidden', cursor: 'zoom-in', background: '#fff' }}>
+                        <img src={att.url} alt={att.name || `Complaint photo ${i + 1}`} style={{ width: '150px', height: '110px', objectFit: 'cover', display: 'block' }} />
+                      </button>
+                    ))}
+                  </div>
+                ) : <p style={{ fontSize: '0.84rem', color: 'var(--muted)' }}>No photos uploaded with this complaint.</p>}
+              </div>
+              <div>
+                <strong style={{ fontSize: '0.88rem' }}>Timeline</strong>
+                <ul style={{ margin: '0.4rem 0 0', paddingLeft: '1.1rem', color: 'var(--slate)', fontSize: '0.86rem', lineHeight: 1.6 }}>
+                  <li>Submitted{detailsTicket.displayDate ? ` on ${detailsTicket.displayDate}` : ''} by {detailsTicket.studentName}</li>
+                  {detailsTicket.assignedTech && <li>Assigned to {detailsTicket.assignedTech}</li>}
+                  <li>Current status: {detailsTicket.status}</li>
+                  {(detailsTicket.adminRemarks || []).map((r, i) => <li key={r.id || i}>Admin remark: {r.text}</li>)}
+                </ul>
+              </div>
+            </div>
+            <div className="modal-footer">
+              <button type="button" className="btn-settings-cancel" onClick={() => { const t = detailsTicket; setDetailsTicket(null); handleOpenRemarksModal(t) }}>Remarks</button>
+              <button type="button" className="btn-settings-save" onClick={() => setDetailsTicket(null)}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {enlargedPhoto && (
+        <div className="modal-backdrop" onClick={() => setEnlargedPhoto(null)} role="dialog" aria-modal="true" style={{ zIndex: 1200 }}>
+          <img src={enlargedPhoto.url} alt={enlargedPhoto.name || 'Complaint photo'} style={{ maxWidth: '92vw', maxHeight: '90vh', borderRadius: '12px' }} onClick={(e) => e.stopPropagation()} />
         </div>
       )}
 

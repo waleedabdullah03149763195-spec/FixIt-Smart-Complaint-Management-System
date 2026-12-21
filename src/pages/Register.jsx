@@ -622,7 +622,7 @@ A better campus, together. Report issues, track progress and get them resolved.
               </form>
 
               <GoogleSignInButton
-                text="signup_with"
+                text="continue_with"
                 onCredential={handleGoogleCredential}
                 onError={() =>
                   setFeedback({
