@@ -94,7 +94,7 @@ const normalizeTask = (apiTask) => {
         ? `${capitalize(reporter.role) || 'User'}${reporter.studentStaffId ? ` (ID: ${reporter.studentStaffId})` : ''}`
         : 'Reporter',
       email: reporter?.email || 'Not provided',
-      phone: 'Not provided',
+      phone: apiTask.reporterPhone || reporter?.phone || 'Not provided',
     },
   }
 }

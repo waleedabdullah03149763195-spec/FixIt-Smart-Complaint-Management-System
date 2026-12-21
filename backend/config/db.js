@@ -82,6 +82,7 @@ export function ensureMigrations() {
         'ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT',
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS settings JSONB NOT NULL DEFAULT '{}'::jsonb",
         'ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE',
+        "ALTER TABLE complaints ADD COLUMN IF NOT EXISTS reporter_phone VARCHAR(30)",
         "ALTER TABLE complaints ADD COLUMN IF NOT EXISTS admin_remarks JSONB NOT NULL DEFAULT '[]'::jsonb",
         "ALTER TABLE feedback ADD COLUMN IF NOT EXISTS admin_note TEXT NOT NULL DEFAULT ''",
         'ALTER TABLE feedback ADD COLUMN IF NOT EXISTS reviewed BOOLEAN NOT NULL DEFAULT FALSE',

@@ -95,11 +95,13 @@ CREATE TABLE IF NOT EXISTS complaints (
   created_by          UUID NOT NULL REFERENCES users (id),
   assigned_technician UUID REFERENCES users (id),
   attachments         JSONB NOT NULL DEFAULT '[]'::jsonb,
+  reporter_phone      VARCHAR(30),
   admin_remarks       JSONB NOT NULL DEFAULT '[]'::jsonb,
   created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 ALTER TABLE complaints ADD COLUMN IF NOT EXISTS attachments JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE complaints ADD COLUMN IF NOT EXISTS reporter_phone VARCHAR(30);
 ALTER TABLE complaints ADD COLUMN IF NOT EXISTS admin_remarks JSONB NOT NULL DEFAULT '[]'::jsonb;
 CREATE INDEX IF NOT EXISTS idx_complaints_created_by_created_at
   ON complaints (created_by, created_at DESC);

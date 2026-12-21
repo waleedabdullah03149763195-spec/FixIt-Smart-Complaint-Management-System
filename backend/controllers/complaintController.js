@@ -12,6 +12,7 @@ import {
 } from '../models/Complaint.js'
 import { findUserById } from '../models/User.js'
 import { isUuid } from '../models/helpers.js'
+import { phoneError } from '../utils/validation.js'
 import { createHttpError } from '../middleware/errorHandler.js'
 import {
   createNotificationsSafe,
@@ -99,6 +100,10 @@ function validateCreateComplaintInput(body) {
   const locationCheck = validateTextField(payload.location, 'Complaint location', 2, 200, true)
   if (locationCheck.error) errors.location = locationCheck.error
 
+  const phone = typeof payload.phone === 'string' ? payload.phone.trim() : ''
+  const phoneErr = phoneError(phone, { required: true })
+  if (phoneErr) errors.phone = phoneErr
+
   const priorityCheck = validateEnumField(
     payload.priority,
     'Priority',
@@ -143,6 +148,7 @@ function validateCreateComplaintInput(body) {
       category: categoryCheck.value,
       location: locationCheck.value,
       priority: priorityCheck.value,
+      phone,
       attachments,
     },
   }
@@ -363,6 +369,7 @@ export async function createComplaint(req, res, next) {
       priority: sanitized.priority,
       createdBy: req.user._id,
       attachments: sanitized.attachments,
+      reporterPhone: sanitized.phone,
     })
 
     await notifyAdminsSafe({

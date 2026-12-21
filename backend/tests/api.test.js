@@ -424,10 +424,14 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
         description: 'The main AC unit is leaking onto the projector table.',
         category: 'HVAC & Air Conditioning',
         location: 'Block B, Room 204',
-        priority: 'high',
+        priority: 'high', phone: '03001234567',
       },
     })
     assert.equal(created.status, 201, JSON.stringify(created.data))
+    assert.equal(created.data.complaint.reporterPhone, '03001234567')
+    const noPhone = await api('/api/complaints', { method: 'POST', token: user.token, body: { title: 'No phone complaint', description: 'This complaint has no phone number.', category: 'Electrical', location: 'Block A, Room 1', priority: 'low' } })
+    assert.equal(noPhone.status, 400)
+    assert.match(noPhone.data.errors?.phone || '', /Phone number is required/)
     const complaintId = created.data.complaint._id
     assert.equal(created.data.complaint.status, 'pending')
     assert.equal(created.data.complaint.createdBy.fullName, 'Complaint Owner')
@@ -621,7 +625,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
         description: 'The AC in the lab is not cooling at all',
         category: 'HVAC & Air Conditioning (Cooling, filters, thermostats)',
         location: 'Block B, Lab 204',
-        priority: 'high',
+        priority: 'high', phone: '03001234567',
         attachments: [{ name: 'ac.jpg', size: '12 KB', url: photo }],
       },
     })
@@ -644,7 +648,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
         description: 'This attachment is not an image at all',
         category: 'Other Campus Facilities',
         location: 'Block B, Lab 205',
-        priority: 'low',
+        priority: 'low', phone: '03001234567',
         attachments: [{ name: 'x.txt', size: '1 KB', url: 'data:text/plain;base64,aGk=' }],
       },
     })
@@ -684,7 +688,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
         description: 'The door lock is jammed and the lab cannot be locked.',
         category: 'Carpentry & Locksmith',
         location: 'Block A, Room 101',
-        priority: 'medium',
+        priority: 'medium', phone: '03001234567',
       },
     })
     assert.equal(created.status, 201, JSON.stringify(created.data))
@@ -1145,7 +1149,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
       body: {
         title: 'Projector not working',
         description: 'The projector in the lecture hall shows no display.',
-        category: 'IT Support', location: 'Block A, Hall 2', priority: 'medium',
+        category: 'IT Support', location: 'Block A, Hall 2', priority: 'medium', phone: '03001234567',
       },
     })
     assert.equal(created.status, 201, JSON.stringify(created.data))
@@ -1208,7 +1212,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
       body: {
         title: 'Water cooler leaking',
         description: 'Water is pooling under the cooler near the stairs.',
-        category: 'Plumbing', location: 'Block C, Ground Floor', priority: 'low',
+        category: 'Plumbing', location: 'Block C, Ground Floor', priority: 'low', phone: '03001234567',
       },
     })
     assert.equal(created.status, 201, JSON.stringify(created.data))

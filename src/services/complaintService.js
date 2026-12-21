@@ -130,6 +130,8 @@ export function normalizeComplaintForUI(raw) {
       : typeof raw.adminRemarks === 'string' && raw.adminRemarks.trim()
         ? [{ id: 'legacy-remark', author: 'Admin', text: raw.adminRemarks, createdAt: null }]
         : [],
+    contactInfo: raw.reporterPhone || raw.createdBy?.phone || raw.createdBy?.fullName || 'Reporter',
+    reporterPhone: raw.reporterPhone || raw.createdBy?.phone || '',
     timeline: Array.isArray(raw.timeline) ? raw.timeline : [],
   }
 }

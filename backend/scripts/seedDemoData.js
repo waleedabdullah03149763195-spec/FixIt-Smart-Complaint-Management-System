@@ -302,8 +302,8 @@ async function seed() {
     let created = false
     if (!id) {
       const description =
-        `${title} reported at ${location}. Demo complaint created for local ` +
-        'testing of the FixIt workflow; no real person or location is involved.'
+        `${title} reported at ${location}. The issue is affecting regular ` +
+        'use of the area and needs inspection and repair by the maintenance team.'
       const result = await query(
         `INSERT INTO complaints (title, description, category, location, priority,
                                  status, created_by, assigned_technician, created_at, updated_at)

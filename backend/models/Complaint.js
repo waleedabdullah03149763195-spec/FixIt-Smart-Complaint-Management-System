@@ -16,7 +16,7 @@ export const COMPLAINT_STATUSES = [
 const CREATOR_COLUMNS = `
   cu.id AS c_id, cu.full_name AS c_full_name, cu.email AS c_email,
   cu.role AS c_role, cu.department AS c_department,
-  cu.student_staff_id AS c_student_staff_id`
+  cu.student_staff_id AS c_student_staff_id, cu.phone AS c_phone`
 const TECHNICIAN_COLUMNS = `
   tu.id AS t_id, tu.full_name AS t_full_name, tu.email AS t_email,
   tu.role AS t_role, tu.department AS t_department`
@@ -32,7 +32,7 @@ function userFromPrefixed(row, prefix) {
     role: row[`${prefix}_role`],
     department: row[`${prefix}_department`] ?? '',
     ...(prefix === 'c'
-      ? { studentStaffId: row.c_student_staff_id ?? null }
+      ? { studentStaffId: row.c_student_staff_id ?? null, phone: row.c_phone ?? '' }
       : {}),
   }
 }
@@ -51,6 +51,7 @@ export function toComplaintJSON(row) {
     status: row.status,
     createdBy: row.c_id ? userFromPrefixed(row, 'c') : row.created_by,
     assignedTechnician: row.t_id ? userFromPrefixed(row, 't') : null,
+    reporterPhone: row.reporter_phone ?? '',
     attachments: Array.isArray(row.attachments) ? row.attachments : [],
     adminRemarks: Array.isArray(row.admin_remarks) ? row.admin_remarks : [],
     createdAt: toIso(row.created_at),
@@ -72,10 +73,11 @@ export async function createComplaint({
   priority = 'medium',
   createdBy,
   attachments = [],
+  reporterPhone = null,
 }) {
   const result = await query(
-    `INSERT INTO complaints (title, description, category, location, priority, status, created_by, attachments)
-     VALUES ($1, $2, $3, $4, $5, 'pending', $6, $7::jsonb)
+    `INSERT INTO complaints (title, description, category, location, priority, status, created_by, attachments, reporter_phone)
+     VALUES ($1, $2, $3, $4, $5, 'pending', $6, $7::jsonb, $8)
      RETURNING id`,
     [
       title,
@@ -85,6 +87,7 @@ export async function createComplaint({
       priority,
       createdBy,
       JSON.stringify(Array.isArray(attachments) ? attachments : []),
+      reporterPhone,
     ]
   )
   return findComplaintById(result.rows[0].id)

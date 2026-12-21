@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { createComplaint } from '../services/complaintService'
 import { getStoredUser } from '../services/apiClient'
+import { phoneError } from '../utils/validation'
 import './SubmitComplaint.css'
 
 const CATEGORIES = [
@@ -55,13 +56,15 @@ const PRIORITIES = [
 
 function initialForm() {
   // Pre-fill the building from the account's saved default (Settings page).
-  const defaultBuilding = getStoredUser()?.settings?.defaultBuilding || ''
+  const storedUser = getStoredUser()
+  const defaultBuilding = storedUser?.settings?.defaultBuilding || ''
   return {
     title: '',
     category: '',
     building: defaultBuilding,
     room: '',
     priority: 'Medium',
+    phone: storedUser?.phone || '',
     description: '',
   }
 }
@@ -164,6 +167,9 @@ function SubmitComplaint() {
       nextErrors.room = 'Room or hall number is required.'
     }
 
+    const phoneErr = phoneError(formData.phone, { required: true })
+    if (phoneErr) nextErrors.phone = phoneErr
+
     if (!formData.description.trim()) {
       nextErrors.description = 'Detailed description is required.'
     } else if (formData.description.trim().length < 15) {
@@ -200,6 +206,7 @@ function SubmitComplaint() {
         category: formData.category,
         location,
         priority,
+        phone: formData.phone.trim(),
         attachments: photos,
       })
 
@@ -328,6 +335,10 @@ function SubmitComplaint() {
                 <div className="summary-item">
                   <span>Priority Level</span>
                   <strong>{submittedData.priority} Priority</strong>
+                </div>
+                <div className="summary-item">
+                  <span>Contact Phone</span>
+                  <strong>{submittedData.phone}</strong>
                 </div>
                 <div className="summary-item">
                   <span>Submission Time</span>
@@ -492,10 +503,40 @@ function SubmitComplaint() {
                     </div>
                   </div>
 
+                  <div className="submit-form-section">
+                    <h2 className="submit-section-title">
+                      <span>3. Contact Phone Number</span>
+                    </h2>
+                    <div className="submit-field">
+                      <label htmlFor="phone">
+                        Phone Number <span className="required" aria-hidden="true">*</span>
+                      </label>
+                      <input
+                        id="phone"
+                        name="phone"
+                        type="tel"
+                        required
+                        placeholder="e.g. 03001234567"
+                        value={formData.phone}
+                        onChange={handleChange}
+                        aria-invalid={Boolean(errors.phone)}
+                        aria-describedby={errors.phone ? 'phone-error' : undefined}
+                      />
+                      {errors.phone ? (
+                        <p id="phone-error" className="submit-field-error">
+                          <AlertCircle size={14} />
+                          <span>{errors.phone}</span>
+                        </p>
+                      ) : (
+                        <span>Required — the maintenance team will contact you on this number.</span>
+                      )}
+                    </div>
+                  </div>
+
                   {/* Section 3: Priority Selection */}
                   <div className="submit-form-section">
                     <h2 className="submit-section-title">
-                      <span>3. Urgency & Priority Level</span>
+                      <span>4. Urgency & Priority Level</span>
                     </h2>
 
                     <div
@@ -536,7 +577,7 @@ function SubmitComplaint() {
                   {/* Section 4: Detailed Description */}
                   <div className="submit-form-section">
                     <h2 className="submit-section-title">
-                      <span>4. Detailed Fault Description</span>
+                      <span>5. Detailed Fault Description</span>
                     </h2>
 
                     <div className="submit-field">
@@ -578,7 +619,7 @@ function SubmitComplaint() {
                   {/* Section 5: Photos */}
                   <div className="submit-form-section">
                     <h2 className="submit-section-title">
-                      <span>5. Attach Photos (Optional)</span>
+                      <span>6. Attach Photos (Optional)</span>
                     </h2>
                     <div className="submit-field">
                       <label htmlFor="photos">
