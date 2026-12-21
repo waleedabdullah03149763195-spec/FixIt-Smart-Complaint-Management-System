@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Route, Routes } from 'react-router-dom'
 import ProtectedRoute from './components/ProtectedRoute'
 import Home from './pages/Home'
 import About from './pages/About'
@@ -32,6 +32,7 @@ import TaskHistory from './pages/TaskHistory'
 import DepartmentPerformance from './pages/DepartmentPerformance'
 import ManagerComplaintsOverview from './pages/ManagerComplaintsOverview'
 import ManagerTeam from './pages/ManagerTeam'
+import ManagerDashboard from './pages/ManagerDashboard'
 import TechnicianPerformance from './pages/TechnicianPerformance'
 import NotFound from './pages/NotFound'
 import './design-system.css'
@@ -78,7 +79,7 @@ function App() {
       <Route path="/technician/history" element={<ProtectedRoute allowedRoles={['technician']}><TaskHistory /></ProtectedRoute>} />
 
       {/* Manager Routes */}
-      <Route path="/manager/dashboard" element={<ProtectedRoute allowedRoles={['manager']}><Navigate to="/manager/complaints-overview" replace /></ProtectedRoute>} />
+      <Route path="/manager/dashboard" element={<ProtectedRoute allowedRoles={['manager']}><ManagerDashboard /></ProtectedRoute>} />
       <Route path="/manager/complaints-overview" element={<ProtectedRoute allowedRoles={['manager']}><ManagerComplaintsOverview /></ProtectedRoute>} />
       <Route path="/manager/department-performance" element={<ProtectedRoute allowedRoles={['manager']}><DepartmentPerformance /></ProtectedRoute>} />
       <Route path="/manager/settings" element={<ProtectedRoute allowedRoles={['manager']}><UserSettings /></ProtectedRoute>} />

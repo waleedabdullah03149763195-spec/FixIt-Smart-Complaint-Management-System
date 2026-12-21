@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  AlertCircle, Bell, Building2, CheckCircle2, ChevronDown, ClipboardList,
-  Clock, Eye, HardHat, LayoutDashboard, Loader2, LogOut, Menu,
+  AlertCircle, Bell, CheckCircle2, ChevronDown, ClipboardList,
+  Clock, Download, Eye, FileText, Loader2, LogOut, Menu,
   RotateCcw, Search, Shield, X,
 } from 'lucide-react'
 import { logoutUser } from '../services/authService'
 import { getAllComplaints } from '../services/complaintService'
 import { BarChart, DonutChart, HorizontalBars } from '../components/Charts'
 import { useAuth } from '../context/AuthContext'
+import { downloadCsv, downloadPdfReport, datedFilename } from '../utils/exportReport'
+import ManagerSidebar from '../components/ManagerSidebar'
 import './DepartmentPerformance.css'
 import './ManagerComplaintsOverview.css'
 
@@ -122,50 +124,34 @@ function ManagerComplaintsOverview() {
   }
   const hasFilters = search || statusFilter !== 'all' || priorityFilter !== 'all' || categoryFilter !== 'all'
 
-  const navItem = (to, Icon, text, active = false) => (
-    <Link to={to} className={`sidebar-nav__item${active ? ' sidebar-nav__item--active' : ''}`}
-      onClick={() => setSidebarOpen(false)}>
-      <Icon size={18} /><span>{text}</span>
-    </Link>
+
+  const reportRows = () => filtered.map((c) => [
+    String(c.id).slice(0, 8), c.title, c.category,
+    c.createdBy?.department || department || '-', label(c.priority),
+    c.assignedTechnician?.fullName || 'Unassigned', label(c.status),
+    new Date(c.createdAt).toLocaleDateString('en-GB'),
+  ])
+  const reportHeaders = ['Complaint ID', 'Title', 'Category', 'Department', 'Priority', 'Technician', 'Status', 'Submitted']
+  const reportSummary = () => [
+    `Department: ${department || 'My Department'}`,
+    `Total complaints: ${stats.total} | Resolved: ${stats.resolved} | In progress: ${stats.inProgress} | Pending: ${stats.pending}`,
+    `Resolution rate: ${stats.rate}%`,
+    `Showing ${filtered.length} complaint(s) with current filters.`,
+  ]
+  const handleExportPdf = () => downloadPdfReport({
+    filename: datedFilename(`fixit-${department || 'department'}-complaints-report`, 'pdf'),
+    title: 'Department Complaints Report',
+    subtitle: department || 'Manager Department',
+    summary: reportSummary(), headers: reportHeaders, rows: reportRows(),
+  })
+  const handleExportCsv = () => downloadCsv(
+    datedFilename(`fixit-${department || 'department'}-complaints-report`, 'csv'),
+    [['FixIt Department Complaints Report'], ...reportSummary().map((l) => [l]), [], reportHeaders, ...reportRows()]
   )
 
   return (
     <div className="manager-layout">
-      {sidebarOpen && <div className="sidebar-backdrop" onClick={() => setSidebarOpen(false)} aria-hidden="true" />}
-      <aside className={`dashboard-sidebar${sidebarOpen ? ' dashboard-sidebar--open' : ''}`} aria-label="Manager navigation sidebar">
-        <div className="sidebar-header">
-          <Link to="/" className="sidebar-logo">
-            <span className="sidebar-logo__icon" style={{ background: '#2563eb' }}>
-              <Shield size={19} strokeWidth={2.4} />
-            </span>
-            <span>FixIt <span className="manager-portal-badge">Manager</span></span>
-          </Link>
-          <button type="button" className="sidebar-close-btn" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar">
-            <X size={18} />
-          </button>
-        </div>
-        <nav className="sidebar-nav">
-          {navItem('/manager/complaints-overview', LayoutDashboard, 'Manager Dashboard')}
-          {navItem('/manager/complaints-overview', ClipboardList, 'Complaints Overview', true)}
-          {navItem('/manager/my-technicians', HardHat, 'My Technicians')}
-          {navItem('/manager/assign-duties', ClipboardList, 'Assign Duties')}
-          {navItem('/manager/department-performance', Building2, 'Department Performance')}
-          {navItem('/manager/technician-performance', HardHat, 'Technician Performance')}
-          <div className="sidebar-divider" />
-          <Link to="/login" className="sidebar-nav__item" onClick={() => { logoutUser(); setSidebarOpen(false) }}>
-            <LogOut size={18} /><span>Logout</span>
-          </Link>
-        </nav>
-        <div className="sidebar-footer">
-          <div className="sidebar-user">
-            <div className="sidebar-avatar" style={{ background: 'linear-gradient(135deg, #1e7fe0, #1d4ed8)' }}>{initials}</div>
-            <div className="sidebar-user__info">
-              <span className="sidebar-user__name">{displayName}</span>
-              <span className="sidebar-user__role">{department || 'Operations Manager'}</span>
-            </div>
-          </div>
-        </div>
-      </aside>
+      <ManagerSidebar active="Complaints Overview" open={sidebarOpen} onClose={() => setSidebarOpen(false)} user={user} />
 
       <div className="manager-main">
         <header className="manager-header-bar">
@@ -179,6 +165,12 @@ function ManagerComplaintsOverview() {
             </div>
           </div>
           <div className="admin-header-controls">
+            <button type="button" className="btn-clear-filters" onClick={handleExportPdf} disabled={isLoading}>
+              <FileText size={15} /><span>Export PDF</span>
+            </button>
+            <button type="button" className="btn-clear-filters" onClick={handleExportCsv} disabled={isLoading}>
+              <Download size={15} /><span>Export CSV</span>
+            </button>
             <button type="button" className="header-icon-btn" aria-label="Notifications"><Bell size={18} /></button>
             <div className="profile-menu-container">
               <button type="button" className="profile-menu-trigger"

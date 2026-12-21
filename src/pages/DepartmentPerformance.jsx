@@ -6,21 +6,18 @@ import {
   Award,
   Bell,
   Building2,
-  ClipboardList,
   Calendar,
   CheckCircle2,
   ChevronDown,
   Clock,
   Download,
+  FileText,
   FileSpreadsheet,
-  HardHat,
-  LayoutDashboard,
   Loader2,
   LogOut,
   Menu,
   RotateCcw,
   Search,
-  Shield,
   Trophy,
   X,
 } from 'lucide-react'
@@ -28,6 +25,8 @@ import { getOverviewReport, getComplaintsReport } from '../services/reportServic
 import { BarChart, DonutChart, HorizontalBars } from '../components/Charts'
 import './DepartmentPerformance.css'
 import { useAuth } from '../context/AuthContext'
+import { downloadPdfReport, datedFilename } from '../utils/exportReport'
+import ManagerSidebar from '../components/ManagerSidebar'
 
 // Color mapping for different categories/departments
 const CATEGORY_COLORS = {
@@ -313,108 +312,30 @@ function DepartmentPerformance() {
     showToast('success', 'Department Performance CSV exported successfully.')
   }
 
+  const handleExportPdf = () => {
+    if (filteredDepartments.length === 0) {
+      showToast('info', 'No data available to export')
+      return
+    }
+    const activeDateLabel = DATE_RANGES.find((r) => r.value === dateRange)?.label || dateRange
+    downloadPdfReport({
+      filename: datedFilename(`fixit-${user?.department || 'department'}-performance-report`, 'pdf'),
+      title: 'Department Performance Report',
+      subtitle: `${user?.department || 'Manager Department'} | ${activeDateLabel}`,
+      summary: [
+        `Department: ${user?.department || 'My Department'}`,
+        `Total complaints: ${summaryStats.totalComplaints} | Resolved: ${summaryStats.totalResolved} | Open: ${summaryStats.totalOpen}`,
+        `Resolution rate: ${summaryStats.avgResolutionRate}%`,
+      ],
+      headers: ['Rank', 'Category', 'Total Complaints', 'Share of Total (%)'],
+      rows: filteredDepartments.map((d) => [`#${d.rank}`, d.name, d.total, `${d.shareOfTotal}%`]),
+    })
+    showToast('success', 'Department Performance PDF exported successfully.')
+  }
+
   return (
     <div className="manager-layout">
-      {/* Mobile Sidebar Backdrop */}
-      {sidebarOpen && (
-        <div
-          className="sidebar-backdrop"
-          onClick={() => setSidebarOpen(false)}
-          aria-hidden="true"
-        />
-      )}
-
-      {/* ====================================================================
-          Manager Portal Sidebar Navigation
-          ==================================================================== */}
-      <aside
-        className={`dashboard-sidebar ${sidebarOpen ? 'dashboard-sidebar--open' : ''}`}
-        aria-label="Manager navigation sidebar"
-      >
-        <div className="sidebar-header">
-          <Link to="/" className="sidebar-logo">
-            <span className="sidebar-logo__icon" style={{ background: '#2563eb' }}>
-              <Shield size={19} strokeWidth={2.4} />
-            </span>
-            <span>
-              FixIt <span className="manager-portal-badge">Manager</span>
-            </span>
-          </Link>
-          <button
-            type="button"
-            className="sidebar-close-btn"
-            onClick={() => setSidebarOpen(false)}
-            aria-label="Close sidebar"
-          >
-            <X size={18} />
-          </button>
-        </div>
-
-        <nav className="sidebar-nav">
-          <Link
-            to="/manager/complaints-overview"
-            className="sidebar-nav__item"
-            onClick={() => setSidebarOpen(false)}
-          >
-            <LayoutDashboard size={18} />
-            <span>Manager Dashboard</span>
-          </Link>
-
-                    <Link to="/manager/my-technicians" className="sidebar-nav__item" onClick={() => setSidebarOpen(false)}>
-            <HardHat size={18} /><span>My Technicians</span>
-          </Link>
-          <Link to="/manager/assign-duties" className="sidebar-nav__item" onClick={() => setSidebarOpen(false)}>
-            <ClipboardList size={18} /><span>Assign Duties</span>
-          </Link>
-
-<Link
-            to="/manager/complaints-overview"
-            className="sidebar-nav__item"
-            onClick={() => setSidebarOpen(false)}
-          >
-            <ClipboardList size={18} />
-            <span>Complaints Overview</span>
-          </Link>
-
-          <Link
-            to="/manager/department-performance"
-            className="sidebar-nav__item sidebar-nav__item--active"
-            onClick={() => setSidebarOpen(false)}
-          >
-            <Building2 size={18} />
-            <span>Department Performance</span>
-          </Link>
-
-          <Link
-            to="/manager/technician-performance"
-            className="sidebar-nav__item"
-            onClick={() => setSidebarOpen(false)}
-          >
-            <HardHat size={18} />
-            <span>Technician Performance</span>
-          </Link>
-
-          <div className="sidebar-divider" />
-
-          <Link to="/login" className="sidebar-nav__item" onClick={() => { logoutUser(); setSidebarOpen(false) }}>
-            <LogOut size={18} />
-            <span>Logout</span>
-          </Link>
-        </nav>
-
-        <div className="sidebar-footer">
-          <div className="sidebar-user">
-            <div
-              className="sidebar-avatar"
-              style={{ background: 'linear-gradient(135deg, #1e7fe0, #1d4ed8)' }}
-            >{userInitials}</div>
-            <div className="sidebar-user__info">
-              <span className="sidebar-user__name">{displayName}</span>
-              <span className="sidebar-user__role">Operations Manager</span>
-            </div>
-          </div>
-        </div>
-      </aside>
+      <ManagerSidebar active="Department Performance" open={sidebarOpen} onClose={() => setSidebarOpen(false)} user={user} />
 
       {/* ====================================================================
           Main Department Performance Workspace
@@ -443,6 +364,9 @@ function DepartmentPerformance() {
           </div>
 
           <div className="admin-header-controls">
+            <button type="button" className="btn-clear-filters" onClick={handleExportPdf}>
+              <FileText size={16} /><span>Export PDF</span>
+            </button>
             <button
               type="button"
               className="btn-report-primary"

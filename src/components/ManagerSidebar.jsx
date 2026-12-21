@@ -6,7 +6,7 @@ import {
 import { logoutUser } from '../services/authService'
 
 const ITEMS = [
-  ['/manager/complaints-overview', LayoutDashboard, 'Manager Dashboard'],
+  ['/manager/dashboard', LayoutDashboard, 'Manager Dashboard'],
   ['/manager/complaints-overview', ClipboardList, 'Complaints Overview'],
   ['/manager/my-technicians', Users, 'My Technicians'],
   ['/manager/assign-duties', ClipboardPlus, 'Assign Duties'],

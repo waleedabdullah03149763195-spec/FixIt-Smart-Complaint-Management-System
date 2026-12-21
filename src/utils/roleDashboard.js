@@ -5,7 +5,7 @@ export const ROLE_DASHBOARD_MAP = {
   user: '/user/dashboard',
   admin: '/admin/dashboard',
   technician: '/technician/dashboard',
-  manager: '/manager/department-performance',
+  manager: '/manager/dashboard',
 }
 
 export function getDashboardPathForRole(role) {

@@ -6,15 +6,12 @@ import {
   BarChart3,
   Bell,
   Building2,
-  ClipboardList,
   CheckCircle2,
   ChevronDown,
   Clock,
   Download,
   Eye,
-  FileText,
   HardHat,
-  LayoutDashboard,
   Loader2,
   Lock,
   LogOut,
@@ -22,7 +19,6 @@ import {
   PieChart,
   RotateCcw,
   Search,
-  Shield,
   Users,
   X,
 } from 'lucide-react'
@@ -30,6 +26,7 @@ import { getTechniciansReport } from '../services/reportService'
 import { BarChart, DonutChart, HorizontalBars } from '../components/Charts'
 import './TechnicianPerformance.css'
 import { useAuth } from '../context/AuthContext'
+import ManagerSidebar from '../components/ManagerSidebar'
 
 // ============================================================================
 // Manager Profile
@@ -305,123 +302,7 @@ function TechnicianPerformance() {
 
   return (
     <div className="manager-layout">
-      {/* Mobile Sidebar Backdrop */}
-      {sidebarOpen && (
-        <div
-          className="sidebar-backdrop"
-          onClick={() => setSidebarOpen(false)}
-          aria-hidden="true"
-        />
-      )}
-
-      {/* ====================================================================
-          Manager Portal Sidebar Navigation (Read-Only Oversight)
-          ==================================================================== */}
-      <aside
-        className={`dashboard-sidebar ${sidebarOpen ? 'dashboard-sidebar--open' : ''}`}
-        aria-label="Manager navigation sidebar"
-      >
-        <div className="sidebar-header">
-          <Link to="/" className="sidebar-logo">
-            <span className="sidebar-logo__icon" style={{ background: '#2563eb' }}>
-              <Shield size={19} strokeWidth={2.4} />
-            </span>
-            <span>
-              FixIt <span className="manager-portal-badge">Manager</span>
-            </span>
-          </Link>
-          <button
-            type="button"
-            className="sidebar-close-btn"
-            onClick={() => setSidebarOpen(false)}
-            aria-label="Close sidebar"
-          >
-            <X size={18} />
-          </button>
-        </div>
-
-        <nav className="sidebar-nav">
-          <button
-            type="button"
-            className="sidebar-nav__item"
-            onClick={() => {
-              showToast('info', 'Manager Dashboard is not available in this portal.')
-              setSidebarOpen(false)
-            }}
-          >
-            <LayoutDashboard size={18} />
-            <span>Manager Dashboard</span>
-          </button>
-
-                    <Link to="/manager/my-technicians" className="sidebar-nav__item" onClick={() => setSidebarOpen(false)}>
-            <HardHat size={18} /><span>My Technicians</span>
-          </Link>
-          <Link to="/manager/assign-duties" className="sidebar-nav__item" onClick={() => setSidebarOpen(false)}>
-            <ClipboardList size={18} /><span>Assign Duties</span>
-          </Link>
-
-<Link
-            to="/manager/complaints-overview"
-            className="sidebar-nav__item"
-            onClick={() => setSidebarOpen(false)}
-          >
-            <ClipboardList size={18} />
-            <span>Complaints Overview</span>
-          </Link>
-
-          <Link
-            to="/manager/department-performance"
-            className="sidebar-nav__item"
-            onClick={() => setSidebarOpen(false)}
-          >
-            <Building2 size={18} />
-            <span>Department Performance</span>
-          </Link>
-
-          <Link
-            to="/manager/technician-performance"
-            className="sidebar-nav__item sidebar-nav__item--active"
-            onClick={() => setSidebarOpen(false)}
-          >
-            <HardHat size={18} />
-            <span>Technician Performance</span>
-          </Link>
-
-          <button
-            type="button"
-            className="sidebar-nav__item"
-            onClick={() => {
-              showToast('info', 'Complaint Oversight is not available in this portal.')
-              setSidebarOpen(false)
-            }}
-          >
-            <FileText size={18} />
-            <span>Complaints Overview</span>
-          </button>
-
-          <div className="sidebar-divider" />
-
-          <Link to="/login" className="sidebar-nav__item" onClick={() => { logoutUser(); setSidebarOpen(false) }}>
-            <LogOut size={18} />
-            <span>Logout</span>
-          </Link>
-        </nav>
-
-        <div className="sidebar-footer">
-          <div className="sidebar-user">
-            <div
-              className="sidebar-avatar"
-              style={{ background: 'linear-gradient(135deg, #1e7fe0, #1d4ed8)' }}
-            >
-              {userInitials}
-            </div>
-            <div className="sidebar-user__info">
-              <span className="sidebar-user__name">{displayName}</span>
-              <span className="sidebar-user__role">Read-Only Executive</span>
-            </div>
-          </div>
-        </div>
-      </aside>
+      <ManagerSidebar active="Technician Performance" open={sidebarOpen} onClose={() => setSidebarOpen(false)} user={user} />
 
       {/* ====================================================================
           Main Technician Performance Workspace
