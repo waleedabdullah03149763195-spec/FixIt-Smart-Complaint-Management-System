@@ -9,7 +9,25 @@ export const USER_ROLES = ['user', 'admin', 'technician', 'manager']
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export const PHONE_FORMAT_REGEX = /^[+]?[\d\s().-]+$/
 
-export const STAFF_ID_PREFIXES = { technician: 'TECH-', manager: 'MGR-' }
+export const STAFF_ID_PREFIXES = { technician: 'TECH-', manager: 'MGR-', admin: 'ADM-' }
+
+// The OWNER admin: Waleed Abdullah, main admin of the whole system.
+// Identified by email (OWNER_EMAIL env, default below) + admin role.
+// Only the owner can create/edit/deactivate/delete other admin accounts,
+// and nobody — not even the owner through Manage Users — can
+// edit/deactivate/delete the owner account.
+export const DEFAULT_OWNER_EMAIL = 'waleed03149763195@gmail.com'
+export function ownerEmail() {
+  return (process.env.OWNER_EMAIL || DEFAULT_OWNER_EMAIL).trim().toLowerCase()
+}
+export function isOwnerAccount(user) {
+  return Boolean(
+    user &&
+      user.role === 'admin' &&
+      typeof user.email === 'string' &&
+      user.email.trim().toLowerCase() === ownerEmail()
+  )
+}
 export const STAFF_ID_START_NUMBER = 1001
 
 /**
@@ -25,7 +43,7 @@ export async function generateStaffId(role) {
   const prefix = STAFF_ID_PREFIXES[role]
   if (!prefix) throw new Error(`Cannot generate a Staff ID for role: ${role}`)
   const patterns =
-    role === 'manager' ? ['MGR-%', 'EMP-%'] : ['TECH-%']
+    role === 'manager' ? ['MGR-%', 'EMP-%'] : [`${prefix}%`]
   const result = await query(
     `SELECT staff_id FROM users
       WHERE ${patterns.map((_, i) => `staff_id LIKE $${i + 1}`).join(' OR ')}`,
@@ -91,6 +109,8 @@ export function validateUserData(data = {}) {
   if (role === 'user') {
     if (!studentStaffId) errors.studentStaffId = 'Student ID is required.'
     if (staffId) errors.staffId = 'Students do not have a Staff ID.'
+  } else if (role === 'admin') {
+    if (studentStaffId) errors.studentStaffId = 'Admins do not have a Student ID.'
   } else if (role === 'technician' || role === 'manager') {
     // No staffId required here — the system allots one (TECH-/MGR-)
     // when the account is created. A supplied one is validated above.
@@ -126,6 +146,7 @@ export function toSafeUser(row) {
     studentStaffId: row.student_staff_id ?? null,
     staffId: row.staff_id ?? null,
     isVerified: row.is_verified ?? false,
+    isOwner: isOwnerAccount({ role: row.role, email: row.email }),
     isActive: row.is_active ?? true,
     createdByAdmin: row.created_by_admin ?? false,
     department: row.department ?? '',
@@ -383,6 +404,9 @@ export async function deleteUserCascade(userId) {
 export default {
   USER_ROLES,
   STAFF_ID_PREFIXES,
+  DEFAULT_OWNER_EMAIL,
+  ownerEmail,
+  isOwnerAccount,
   STAFF_ID_START_NUMBER,
   generateStaffId,
   validateUserData,

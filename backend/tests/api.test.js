@@ -816,7 +816,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
     })
     assert.equal(forbidden.status, 403)
 
-    // An admin cannot create another admin through this endpoint
+    // A NON-OWNER admin cannot create another admin (owner-only)
     const noSecondAdmin = await api('/api/rbac/users', {
       method: 'POST',
       token: admin.token,
@@ -827,7 +827,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
         role: 'admin',
       },
     })
-    assert.equal(noSecondAdmin.status, 400)
+    assert.equal(noSecondAdmin.status, 403)
 
     // A technician needs NO typed ID: the system allots TECH-1001,
     // then TECH-1002 for the next one — and no Student ID either.
@@ -1347,5 +1347,121 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
     assert.equal(list.data.messages[0].fullName, 'Visitor One')
     assert.equal(list.data.messages[0].email, 'visitor.one@gmail.com')
   })
+
+  it('owner admin: only owner creates/manages admins, owner untouchable', async () => {
+    // Owner = Waleed Abdullah default OWNER_EMAIL. Registered as user,
+    // promoted by SQL like the live seed (public register stays user-only).
+    const owner = await registerAndLogin({
+      fullName: 'Waleed Abdullah',
+      email: 'waleed03149763195@gmail.com',
+      password: 'password123',
+      role: 'admin',
+    })
+    assert.equal(owner.user.isOwner, true)
+    const me = await api('/api/auth/me', { token: owner.token })
+    assert.equal(me.status, 200)
+    assert.equal(me.data.user.isOwner, true)
+
+    // Owner creates a new admin: gmail compulsory, ADM- ID allotted,
+    // password defaults to first name + 1234 when not supplied.
+    const nonGmail = await api('/api/rbac/users', {
+      method: 'POST', token: owner.token,
+      body: { fullName: 'Helper Admin', email: 'helper@campus.edu', role: 'admin' },
+    })
+    assert.equal(nonGmail.status, 400)
+    const created = await api('/api/rbac/users', {
+      method: 'POST', token: owner.token,
+      body: { fullName: 'Helper Admin', email: 'helper.admin@gmail.com', role: 'admin' },
+    })
+    assert.equal(created.status, 201, JSON.stringify(created.data))
+    assert.equal(created.data.user.role, 'admin')
+    assert.match(created.data.user.staffId, /^ADM-\d+$/)
+    assert.equal(created.data.user.isOwner, false)
+    const helperId = created.data.user.id
+
+    // New admin logs in (default password helper1234) to admin portal.
+    const helperLogin = await api('/api/auth/login', {
+      method: 'POST',
+      body: { email: 'helper.admin@gmail.com', password: 'helper1234' },
+    })
+    assert.equal(helperLogin.status, 200, JSON.stringify(helperLogin.data))
+    assert.equal(helperLogin.data.user.role, 'admin')
+    assert.equal(helperLogin.data.user.isOwner, false)
+    const helperToken = helperLogin.data.token
+    assert.equal((await api('/api/rbac/admin', { token: helperToken })).status, 200)
+
+    // List shows owner flag on Waleed only.
+    const list = await api('/api/rbac/users?role=admin', { token: helperToken })
+    assert.equal(list.status, 200)
+    const ownerRow = list.data.users.find((u) => u.email === 'waleed03149763195@gmail.com')
+    assert.equal(ownerRow.isOwner, true)
+
+    // New admin CANNOT create admins, nor edit/deactivate/delete owner,
+    // nor manage other admins (incl. self).
+    assert.equal((await api('/api/rbac/users', {
+      method: 'POST', token: helperToken,
+      body: { fullName: 'Third Admin', email: 'third.admin@gmail.com', role: 'admin' },
+    })).status, 403)
+    assert.equal((await api(`/api/rbac/users/${owner.user.id}`, {
+      method: 'PATCH', token: helperToken, body: { fullName: 'Hacked Name' },
+    })).status, 403)
+    assert.equal((await api(`/api/rbac/users/${owner.user.id}`, {
+      method: 'PATCH', token: helperToken, body: { isActive: false },
+    })).status, 403)
+    assert.equal((await api(`/api/rbac/users/${owner.user.id}`, {
+      method: 'DELETE', token: helperToken,
+    })).status, 403)
+    assert.equal((await api(`/api/rbac/users/${helperId}`, {
+      method: 'DELETE', token: helperToken,
+    })).status, 403)
+
+    // Owner cannot edit/deactivate/delete self via Manage Users either,
+    // but own profile still works.
+    assert.equal((await api(`/api/rbac/users/${owner.user.id}`, {
+      method: 'PATCH', token: owner.token, body: { isActive: false },
+    })).status, 403)
+    assert.equal((await api(`/api/rbac/users/${owner.user.id}`, {
+      method: 'DELETE', token: owner.token,
+    })).status, 403)
+    assert.equal((await api('/api/auth/me', {
+      method: 'PATCH', token: owner.token, body: { phone: '03149763195' },
+    })).status, 200)
+
+    // Owner edits, deactivates (login blocked), reactivates, deletes helper.
+    const edited = await api(`/api/rbac/users/${helperId}`, {
+      method: 'PATCH', token: owner.token,
+      body: { fullName: 'Helper Admin Updated', department: 'Campus Administration' },
+    })
+    assert.equal(edited.status, 200, JSON.stringify(edited.data))
+    assert.equal(edited.data.user.fullName, 'Helper Admin Updated')
+    assert.equal((await api(`/api/rbac/users/${helperId}`, {
+      method: 'PATCH', token: owner.token, body: { isActive: false },
+    })).status, 200)
+    assert.equal((await api('/api/auth/login', {
+      method: 'POST',
+      body: { email: 'helper.admin@gmail.com', password: 'helper1234' },
+    })).status, 403)
+    assert.equal((await api(`/api/rbac/users/${helperId}`, {
+      method: 'PATCH', token: owner.token, body: { isActive: true },
+    })).status, 200)
+    assert.equal((await api(`/api/rbac/users/${helperId}`, {
+      method: 'DELETE', token: owner.token,
+    })).status, 200)
+    assert.equal((await api('/api/auth/login', {
+      method: 'POST',
+      body: { email: 'helper.admin@gmail.com', password: 'helper1234' },
+    })).status, 401)
+
+    // Public registration still user-only.
+    const pub = await api('/api/auth/register', {
+      method: 'POST',
+      body: {
+        fullName: 'Sneaky Owner', email: 'sneaky.owner@gmail.com',
+        password: 'password123', role: 'admin', studentStaffId: '240999',
+      },
+    })
+    assert.equal(pub.status, 400)
+  })
+
 
 })

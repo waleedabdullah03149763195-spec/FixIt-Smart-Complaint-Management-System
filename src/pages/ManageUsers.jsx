@@ -68,6 +68,7 @@ function mapUserToRow(raw) {
     registrationTime: created && !Number.isNaN(created.getTime()) ? created.getTime() : 0,
     status: raw.isActive === false ? 'Inactive' : raw.isVerified ? 'Active' : 'Pending Verification',
     isVerified: Boolean(raw.isVerified),
+    isOwner: Boolean(raw.isOwner),
     isActive: raw.isActive !== false,
     studentStaffId: raw.studentStaffId || '',
   }
@@ -75,6 +76,7 @@ function mapUserToRow(raw) {
 
 function ManageUsers() {
   const { user } = useAuth()
+  const currentIsOwner = Boolean(user?.isOwner)
   const displayName = user?.fullName?.trim() || 'there'
   const userInitials =
     displayName === 'there'
@@ -108,6 +110,9 @@ function ManageUsers() {
   // Modals state
   const [detailsModalOpen, setDetailsModalOpen] = useState(false)
   const [addManagerModalOpen, setAddManagerModalOpen] = useState(false)
+  const [addAdminModalOpen, setAddAdminModalOpen] = useState(false)
+  const [adminForm, setAdminForm] = useState({ name: '', email: '', password: '', department: 'Campus Administration', phone: '' })
+  const [adminErrors, setAdminErrors] = useState({})
   const [activeUser, setActiveUser] = useState(null)
 
   // The Manager ID the system allotted to the manager just created.
@@ -232,6 +237,20 @@ function ManageUsers() {
       setToastMessage({ type: 'error', text: err?.message || 'Could not delete this account.' })
     } finally { setBusyId(null) }
   }
+
+  // Owner rule: the owner row can never be edited/deactivated/deleted;
+  // other admin rows only by the owner; nobody manages their own row here.
+  const canManageRow = (row) =>
+    !row.isOwner &&
+    row.id !== user?.id &&
+    row.id !== user?._id &&
+    (row.role !== 'admin' || currentIsOwner)
+  const manageTitle = (row, action) =>
+    row.isOwner
+      ? 'Owner admin account is protected'
+      : row.role === 'admin' && !currentIsOwner
+        ? 'Only the owner admin can manage admin accounts'
+        : action
 
   // Department filter options derived from the real accounts.
   const departments = useMemo(() => {
@@ -371,6 +390,44 @@ function ManageUsers() {
         submit:
           err?.errors?.email || err?.message || 'Could not create the manager. Please try again.',
       })
+    }
+  }
+
+  // Add Admin — owner only (button hidden otherwise, backend enforces 403).
+  const handleOpenAddAdmin = () => {
+    setAdminForm({ name: '', email: '', password: '', department: 'Campus Administration', phone: '' })
+    setAdminErrors({})
+    setAddAdminModalOpen(true)
+  }
+  const handleSaveNewAdmin = async (e) => {
+    e.preventDefault()
+    const errors = {}
+    if (nameError(adminForm.name)) errors.name = nameError(adminForm.name)
+    if (gmailEmailError(adminForm.email)) errors.email = gmailEmailError(adminForm.email)
+    if (passwordError(adminForm.password)) errors.password = passwordError(adminForm.password)
+    if (adminForm.phone?.trim() && phoneError(adminForm.phone)) errors.phone = phoneError(adminForm.phone)
+    if (!adminForm.department.trim()) errors.department = 'Department is required.'
+    if (Object.keys(errors).length > 0) { setAdminErrors(errors); return }
+    setAdminErrors({})
+    try {
+      const response = await createStaffAccount({
+        fullName: adminForm.name.trim(),
+        email: adminForm.email.trim(),
+        password: adminForm.password,
+        role: 'admin',
+        department: adminForm.department.trim(),
+        phone: adminForm.phone.trim() || undefined,
+      })
+      const created = response?.user || {}
+      setAddAdminModalOpen(false)
+      setToastMessage({
+        type: 'success',
+        text: `Admin ${created.fullName || adminForm.name} added — allotted Admin ID: ${created.staffId || ''}. They sign in through the Admin portal with their email and password.`,
+      })
+      setTimeout(() => setToastMessage(null), 8000)
+      setReloadKey((k) => k + 1)
+    } catch (err) {
+      setAdminErrors({ submit: err?.errors?.email || err?.message || 'Could not create the admin. Please try again.' })
     }
   }
 
@@ -522,7 +579,7 @@ function ManageUsers() {
             >{userInitials}</div>
             <div className="sidebar-user__info">
               <span className="sidebar-user__name">{displayName}</span>
-              <span className="sidebar-user__role">Administrator</span>
+              <span className="sidebar-user__role">{currentIsOwner ? 'Owner Administrator' : 'Administrator'}</span>
             </div>
           </div>
         </div>
@@ -561,6 +618,17 @@ function ManageUsers() {
               <Plus size={16} />
               <span>Add Manager</span>
             </button>
+
+            {currentIsOwner && (
+              <button
+                type="button"
+                className="btn-add-tech"
+                onClick={handleOpenAddAdmin}
+              >
+                <ShieldCheck size={16} />
+                <span>Add Admin</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -700,7 +768,7 @@ function ManageUsers() {
               marginBottom: '1rem',
             }}
           >
-            Manage every account here — edit details, activate or deactivate, or delete. New managers can be added with the Add Manager button above; your own admin account is protected.
+            Manage every account here — edit details, activate or deactivate, or delete. The owner admin account is protected: nobody can edit, deactivate or delete it. Only the owner can add or manage other admin accounts.
           </div>
 
           {/* ================================================================
@@ -980,6 +1048,11 @@ function ManageUsers() {
                             </div>
                             <div>
                               <span className="user-name-title">{row.name}</span>
+                              {row.isOwner && (
+                                <span style={{ marginLeft: '0.45rem', fontSize: '0.68rem', fontWeight: 800, letterSpacing: '0.04em', color: '#ffffff', background: 'linear-gradient(135deg, #1d4ed8, #0ea5e9)', borderRadius: '999px', padding: '0.12rem 0.5rem', verticalAlign: 'middle' }}>
+                                  OWNER
+                                </span>
+                              )}
                               <span className="user-email-sub">{row.email}</span>
                               <span style={{ display: 'block', fontSize: '0.74rem', color: 'var(--muted)' }}>
                                 {row.roleLabel}
@@ -1052,15 +1125,15 @@ function ManageUsers() {
                                 </>
                               )}
 
-                            <button type="button" className="btn-action-icon" disabled={row.role === 'admin' || busyId === row.id} title={row.role === 'admin' ? 'Admin account is protected' : 'Edit user'} onClick={() => handleOpenEdit(row)}>
+                            <button type="button" className="btn-action-icon" disabled={!canManageRow(row) || busyId === row.id} title={manageTitle(row, 'Edit user')} onClick={() => handleOpenEdit(row)}>
                               <Edit3 size={14} />
                             </button>
 
-                            <button type="button" className="btn-action-icon" disabled={row.role === 'admin' || busyId === row.id} title={row.role === 'admin' ? 'Admin account is protected' : row.isActive ? 'Deactivate user' : 'Activate user'} style={{ color: row.isActive ? '#d97706' : '#16a34a' }} onClick={() => handleToggleActive(row)}>
+                            <button type="button" className="btn-action-icon" disabled={!canManageRow(row) || busyId === row.id} title={manageTitle(row, row.isActive ? 'Deactivate user' : 'Activate user')} style={{ color: row.isActive ? '#d97706' : '#16a34a' }} onClick={() => handleToggleActive(row)}>
                               <Power size={14} />
                             </button>
 
-                            <button type="button" className="btn-action-icon" disabled={row.role === 'admin' || busyId === row.id} title={row.role === 'admin' ? 'Admin account is protected' : 'Delete user'} style={{ color: '#ef4444' }} onClick={() => handleDelete(row)}>
+                            <button type="button" className="btn-action-icon" disabled={!canManageRow(row) || busyId === row.id} title={manageTitle(row, 'Delete user')} style={{ color: '#ef4444' }} onClick={() => handleDelete(row)}>
                               <Trash2 size={14} />
                             </button>
                           </div>
@@ -1083,6 +1156,11 @@ function ManageUsers() {
                       </div>
                       <div>
                         <span className="user-name-title">{row.name}</span>
+                        {row.isOwner && (
+                          <span style={{ marginLeft: '0.45rem', fontSize: '0.68rem', fontWeight: 800, color: '#ffffff', background: 'linear-gradient(135deg, #1d4ed8, #0ea5e9)', borderRadius: '999px', padding: '0.12rem 0.5rem' }}>
+                            OWNER
+                          </span>
+                        )}
                         <span className="user-email-sub">{row.idCode || row.roleLabel}</span>
                       </div>
                     </div>
@@ -1116,13 +1194,13 @@ function ManageUsers() {
                       <Eye size={13} />
                       <span>Details</span>
                     </button>
-                    <button type="button" className="btn-tech-card-action" disabled={row.role === 'admin' || busyId === row.id} onClick={() => handleOpenEdit(row)}>
+                    <button type="button" className="btn-tech-card-action" disabled={!canManageRow(row) || busyId === row.id} onClick={() => handleOpenEdit(row)}>
                       <Edit3 size={13} /><span>Edit</span>
                     </button>
-                    <button type="button" className="btn-tech-card-action" disabled={row.role === 'admin' || busyId === row.id} onClick={() => handleToggleActive(row)}>
+                    <button type="button" className="btn-tech-card-action" disabled={!canManageRow(row) || busyId === row.id} onClick={() => handleToggleActive(row)}>
                       <Power size={13} /><span>{row.isActive ? 'Deactivate' : 'Activate'}</span>
                     </button>
-                    <button type="button" className="btn-tech-card-action" disabled={row.role === 'admin' || busyId === row.id} style={{ color: '#ef4444' }} onClick={() => handleDelete(row)}>
+                    <button type="button" className="btn-tech-card-action" disabled={!canManageRow(row) || busyId === row.id} style={{ color: '#ef4444' }} onClick={() => handleDelete(row)}>
                       <Trash2 size={13} /><span>Delete</span>
                     </button>
                   </div>
@@ -1459,6 +1537,67 @@ function ManageUsers() {
                 <button type="submit" className="btn-settings-save">
                   Add Manager
                 </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {addAdminModalOpen && currentIsOwner && (
+        <div className="modal-backdrop" onClick={() => setAddAdminModalOpen(false)} role="dialog" aria-modal="true">
+          <div className="assign-modal-card" style={{ maxWidth: '540px' }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>Add New Admin</h3>
+              <button type="button" className="sidebar-close-btn" style={{ display: 'inline-flex' }} onClick={() => setAddAdminModalOpen(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={handleSaveNewAdmin}>
+              <div className="modal-body">
+                <div className="modal-form-grid">
+                  <div className="modal-form-group">
+                    <label className="modal-label"><span>Full Name *</span></label>
+                    <input type="text" className={`modal-input ${adminErrors.name ? 'modal-input--error' : ''}`} placeholder="e.g. Ahmed Raza" value={adminForm.name}
+                      onChange={(e) => setAdminForm({ ...adminForm, name: e.target.value, password: defaultStaffPassword(e.target.value) })} />
+                    {adminErrors.name && <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>{adminErrors.name}</span>}
+                  </div>
+                  <div className="modal-form-group">
+                    <label className="modal-label"><span>Gmail Address *</span></label>
+                    <input type="email" className={`modal-input ${adminErrors.email ? 'modal-input--error' : ''}`} placeholder="ahmed.raza@gmail.com" value={adminForm.email}
+                      onChange={(e) => setAdminForm({ ...adminForm, email: e.target.value })} />
+                    {adminErrors.email && <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>{adminErrors.email}</span>}
+                  </div>
+                  <div className="modal-form-group modal-form-group--full">
+                    <p style={{ fontSize: '0.84rem', color: '#2563eb', background: '#f0f9ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '0.6rem 0.75rem', margin: 0 }}>
+                      Only you, the owner admin, can create admin accounts. The system allots an Admin ID (e.g. ADM-1001) automatically. This admin will have full admin access, but can never edit, deactivate or delete your owner account.
+                    </p>
+                  </div>
+                  <div className="modal-form-group">
+                    <label className="modal-label"><span>Initial Password *</span></label>
+                    <input type="text" className={`modal-input ${adminErrors.password ? 'modal-input--error' : ''}`} placeholder="Auto: first name + 1234" value={adminForm.password} readOnly autoComplete="off" name="admin-initial-password" />
+                    <span style={{ fontSize: '0.74rem', color: '#5b6b82' }}>
+                      Default password: <strong>{adminForm.password || 'first name + 1234'}</strong> — they can change it in Settings after signing in.
+                    </span>
+                    {adminErrors.password && <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>{adminErrors.password}</span>}
+                  </div>
+                  <div className="modal-form-group">
+                    <label className="modal-label"><span>Department *</span></label>
+                    <input type="text" className={`modal-input ${adminErrors.department ? 'modal-input--error' : ''}`} placeholder="Campus Administration" value={adminForm.department}
+                      onChange={(e) => setAdminForm({ ...adminForm, department: e.target.value })} />
+                    {adminErrors.department && <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>{adminErrors.department}</span>}
+                  </div>
+                  <div className="modal-form-group">
+                    <label className="modal-label"><span>Phone Number</span></label>
+                    <input type="tel" className="modal-input" placeholder="03XX XXXXXXX" value={adminForm.phone}
+                      onChange={(e) => setAdminForm({ ...adminForm, phone: e.target.value })} />
+                    {adminErrors.phone && <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>{adminErrors.phone}</span>}
+                  </div>
+                </div>
+                {adminErrors.submit && <p style={{ color: '#dc2626', fontSize: '0.84rem', marginTop: '0.75rem' }}>{adminErrors.submit}</p>}
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="btn-settings-cancel" onClick={() => setAddAdminModalOpen(false)}>Cancel</button>
+                <button type="submit" className="btn-settings-save">Add Admin</button>
               </div>
             </form>
           </div>

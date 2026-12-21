@@ -26,8 +26,10 @@ for (const role of USER_ROLES) {
 }
 
 // Admin-only staff provisioning. This is the ONLY way technician and
-// manager accounts are created: public registration can only create users,
-// and this endpoint refuses the 'admin' and 'user' roles outright.
+// manager accounts are created: public registration can only create users.
+// Admin accounts can be created here ONLY by the owner admin
+// (Waleed Abdullah, OWNER_EMAIL); non-owner admins get 403, and nobody
+// can edit/deactivate/delete the owner account.
 // A technician gets a Technician ID and a manager gets an Employee ID
 // (both stored as staff_id); neither gets a Student ID.
 router.post('/users', protect, authorizeRoles('admin'), createStaffAccount)

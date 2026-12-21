@@ -19,6 +19,8 @@ import {
   findUserById,
   findUsersByRole,
   generateStaffId,
+  isOwnerAccount,
+  ownerEmail,
   setResetToken,
   updateUserPassword,
   updateUserProfile,
@@ -48,6 +50,17 @@ function validateEmailValue(rawEmail, { requireGmail = false } = {}) {
   if (err) return { error: err, normalized: '' }
 
   return { error: null, normalized }
+}
+
+// Default first password for owner-created admins: first name + 1234
+// (same convention as staff; padded to 8 chars). They change it in Settings.
+function defaultAccountPassword(fullName = '') {
+  const first =
+    String(fullName).trim().toLowerCase().replace(/[^a-z]/g, ' ').split(/\s+/)[0] || ''
+  if (!first) return ''
+  let password = `${first}1234`
+  while (password.length < 8) password += '5'
+  return password
 }
 
 function validateNewPasswordValue(rawPassword) {
@@ -484,9 +497,9 @@ export async function registerUser(req, res, next) {
 
 /**
  * POST /api/rbac/users  (admin only — see rbacRoutes.js)
- * An admin creates a technician or manager account. This is the ONLY way
- * those accounts come into existence: public registration can never create
- * them, and this endpoint can never create an admin or a plain user.
+ * An admin creates a technician or manager account; the OWNER admin
+ * (Waleed Abdullah) can also create admin accounts. Public registration
+ * can never create any of these, and this endpoint never creates users.
  *
  * Required: fullName, email, password, role ('technician' | 'manager'),
  * department. The Staff ID is NOT typed by anyone: the system allots it
@@ -502,37 +515,57 @@ export async function createStaffAccount(req, res, next) {
     const payload = req.body && typeof req.body === 'object' ? req.body : {}
     const role = typeof payload.role === 'string' ? payload.role.trim().toLowerCase() : ''
 
-    if (role !== 'technician' && role !== 'manager') {
+    if (role !== 'technician' && role !== 'manager' && role !== 'admin') {
       return next(
         createHttpError(
           400,
-          'Only technician and manager accounts can be created here. Admin accounts are created with the seed script; user accounts use public registration.',
-          { role: 'Role must be technician or manager.' }
+          'Only technician, manager and admin accounts can be created here. User accounts use public registration.',
+          { role: 'Role must be technician, manager or admin.' }
         )
       )
     }
 
+    // OWNER RULE: only the owner admin (Waleed Abdullah) can create
+    // another admin account. A non-owner admin gets 403.
+    if (role === 'admin' && !isOwnerAccount(req.user)) {
+      return next(
+        createHttpError(
+          403,
+          'Only the owner admin can create admin accounts.'
+        )
+      )
+    }
+
+    // Admin password: owner may set one, otherwise first name + 1234.
+    const password =
+      role === 'admin' &&
+      (typeof payload.password !== 'string' || !payload.password.trim())
+        ? defaultAccountPassword(payload.fullName)
+        : payload.password
+    const department =
+      role === 'admin' &&
+      (typeof payload.department !== 'string' || !payload.department.trim())
+        ? 'Campus Administration'
+        : payload.department
+
     const { errors } = validateUserData({
       fullName: payload.fullName,
       email: payload.email,
-      password: payload.password,
+      password,
       role,
       staffId: payload.staffId,
-      department: payload.department,
+      department,
       phone: payload.phone,
     })
-    // validateUserData also flags a Student ID for staff roles — surface it.
     if (payload.studentStaffId) {
       errors.studentStaffId =
         role === 'technician'
           ? 'Technicians do not have a Student ID.'
-          : 'Managers do not have a Student ID.'
+          : role === 'manager'
+            ? 'Managers do not have a Student ID.'
+            : 'Admins do not have a Student ID.'
     }
-
-    // Department is required for staff accounts (the docstring above says
-    // so, and the admin UI always sends one) — validateUserData only checks
-    // its length when present, so enforce presence here.
-    if (typeof payload.department !== 'string' || !payload.department.trim()) {
+    if (typeof department !== 'string' || !department.trim()) {
       errors.department = 'Department is required.'
     }
 
@@ -546,9 +579,6 @@ export async function createStaffAccount(req, res, next) {
       return next(createHttpError(409, message, { email: message }))
     }
 
-    // Staff ID: supplied one must be unique; omitted one is allotted by
-    // the system. The insert is retried on a unique-violation so two
-    // admins creating staff at the same moment can never collide.
     const suppliedStaffId =
       typeof payload.staffId === 'string' && payload.staffId.trim()
         ? payload.staffId.trim()
@@ -566,18 +596,15 @@ export async function createStaffAccount(req, res, next) {
         createdUser = await createUser({
           fullName: String(payload.fullName).trim(),
           email,
-          password: payload.password,
+          password,
           role,
           staffId,
           isVerified: true,
           createdByAdmin: true,
-          department:
-            typeof payload.department === 'string' ? payload.department.trim() : '',
+          department: department.trim(),
           phone: payload.phone,
         })
       } catch (error) {
-        // 23505 = unique_violation. Only retry when the clash is on the
-        // system-allotted Staff ID; a supplied duplicate was checked above.
         if (error?.code === '23505' && !suppliedStaffId) {
           staffId = null
           continue
@@ -592,10 +619,12 @@ export async function createStaffAccount(req, res, next) {
     }
 
     const idLabel =
-      role === 'technician' ? 'Technician ID' : 'Manager ID'
+      role === 'technician' ? 'Technician ID' : role === 'manager' ? 'Manager ID' : 'Admin ID'
+    const roleLabel =
+      role === 'technician' ? 'Technician' : role === 'manager' ? 'Manager' : 'Admin'
     return res.status(201).json({
       success: true,
-      message: `${role === 'technician' ? 'Technician' : 'Manager'} account created successfully. Allotted ${idLabel}: ${createdUser.staffId}.`,
+      message: `${roleLabel} account created successfully. Allotted ${idLabel}: ${createdUser.staffId}.`,
       user: createdUser,
     })
   } catch (error) {
@@ -672,15 +701,21 @@ export async function approveStaffRegistration(req, res, next) {
 
 /**
  * DELETE /api/rbac/users/:id  (admin only)
- * Delete any non-admin account (student/technician/manager) with cascade.
- * The admin account itself can never be deleted here.
+ * Delete an account with cascade. The owner admin can never be deleted;
+ * other admins only by the owner; nobody deletes their own account here.
  */
 export async function deleteUserAccount(req, res, next) {
   try {
     const target = await findUserById(req.params.id)
     if (!target) return next(createHttpError(404, 'Account not found.'))
-    if (target.role === 'admin' || target.id === req.user.id) {
-      return next(createHttpError(403, 'The admin account cannot be deleted.'))
+    if (isOwnerAccount(target)) {
+      return next(createHttpError(403, 'The owner admin account cannot be deleted.'))
+    }
+    if (target.id === req.user.id) {
+      return next(createHttpError(403, 'You cannot delete your own account here.'))
+    }
+    if (target.role === 'admin' && !isOwnerAccount(req.user)) {
+      return next(createHttpError(403, 'Only the owner admin can delete admin accounts.'))
     }
     await deleteUserCascade(target.id)
     return res.status(200).json({
@@ -694,15 +729,21 @@ export async function deleteUserAccount(req, res, next) {
 
 /**
  * PATCH /api/rbac/users/:id  (admin only)
- * Edit any non-admin account: name, email, phone, department,
+ * Edit an account: name, email, phone, department,
  * student ID (students), and isActive (activate/deactivate).
  */
 export async function updateStaffAccount(req, res, next) {
   try {
     const target = await findUserById(req.params.id)
     if (!target) return next(createHttpError(404, 'Account not found.'))
-    if (target.role === 'admin' || target.id === req.user.id) {
-      return next(createHttpError(403, 'The admin account cannot be edited or deactivated here.'))
+    if (isOwnerAccount(target)) {
+      return next(createHttpError(403, 'The owner admin account cannot be edited or deactivated here.'))
+    }
+    if (target.id === req.user.id) {
+      return next(createHttpError(403, 'You cannot edit or deactivate your own account here. Use your profile and settings instead.'))
+    }
+    if (target.role === 'admin' && !isOwnerAccount(req.user)) {
+      return next(createHttpError(403, 'Only the owner admin can edit or deactivate admin accounts.'))
     }
     const payload = req.body && typeof req.body === 'object' ? req.body : {}
     const errors = {}
@@ -750,6 +791,9 @@ export async function updateStaffAccount(req, res, next) {
     }
     if (Object.keys(errors).length > 0) {
       return next(createHttpError(400, 'Validation failed.', errors))
+    }
+    if (updates.email && updates.email === ownerEmail() && !isOwnerAccount(target)) {
+      return next(createHttpError(403, 'That email belongs to the owner admin account.'))
     }
     if (updates.email && updates.email !== target.email) {
       const existing = await findUserByEmail(updates.email)
