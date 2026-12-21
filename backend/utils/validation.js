@@ -68,7 +68,7 @@ export function nameError(raw) {
 export function studentIdError(raw) {
   const id = String(raw || '').trim()
   if (!id) return 'Student ID is required.'
-  if (!/^\d{4,10}$/.test(id)) return 'Student ID must be 4 to 10 digits (numbers only).'
+  if (!/^\d{6}$/.test(id)) return 'Student ID must be exactly 6 digits.'
   return ''
 }
 

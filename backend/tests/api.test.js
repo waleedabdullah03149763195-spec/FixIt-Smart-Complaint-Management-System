@@ -30,11 +30,12 @@ async function api(path, { method = 'GET', body, token } = {}) {
 }
 
 async function registerAndLogin({ fullName, email, password, role }) {
+  registerAndLogin.counter = registerAndLogin.counter || 0
   // Public registration always creates a student/user with a Student ID.
   // Staff roles are never created through this endpoint in the tests
   // either: the account is registered as a user, then promoted by an
   // admin-style SQL update that also swaps the Student ID for a Staff ID.
-  const studentId = `STU-${email.split('@')[0].replace(/[^a-z0-9]/gi, '').toUpperCase()}`
+  const studentId = String(310000 + (++registerAndLogin.counter))
   const registered = await api('/api/auth/register', {
     method: 'POST',
     body: { fullName, email, password, studentStaffId: studentId },
@@ -114,7 +115,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
         fullName: 'Student One',
         email: 'student1@gmail.com',
         password: 'password123',
-        studentStaffId: 'STU-001',
+        studentStaffId: '240001',
         department: 'Computer Science',
       },
     })
@@ -129,7 +130,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
         fullName: 'Student One',
         email: 'student1@gmail.com',
         password: 'password123',
-        studentStaffId: 'STU-001',
+        studentStaffId: '240001',
       },
     })
     assert.equal(duplicate.status, 409)
@@ -147,13 +148,22 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
     assert.equal(noStudentId.status, 400)
     assert.ok(noStudentId.data.errors.studentStaffId)
 
+    for (const badId of ['12345', '1234567']) {
+      const badIdRes = await api('/api/auth/register', {
+        method: 'POST',
+        body: { fullName: 'Bad Id Student', email: `badid${badId}@gmail.com`, password: 'password123', studentStaffId: badId },
+      })
+      assert.equal(badIdRes.status, 400)
+      assert.equal(badIdRes.data.errors.studentStaffId, 'Student ID must be exactly 6 digits.')
+    }
+
     const roleSmuggled = await api('/api/auth/register', {
       method: 'POST',
       body: {
         fullName: 'Sneaky Admin',
         email: 'sneaky@gmail.com',
         password: 'password123',
-        studentStaffId: 'STU-999',
+        studentStaffId: '240999',
         role: 'admin',
         staffId: 'TECH-999',
       },
@@ -598,7 +608,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
           email: `sneaky-${role}@gmail.com`,
           password: 'Sneaky12345',
           role,
-          studentStaffId: `STU-${role.toUpperCase()}`,
+          studentStaffId: role === 'user' ? '240777' : `STU-${role.toUpperCase()}`,
           department: 'Electrical & Electronics Engineering',
           phone: '03001234567',
         },

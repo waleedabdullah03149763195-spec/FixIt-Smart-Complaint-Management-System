@@ -199,7 +199,7 @@ function ManageUsers() {
     if (editEmailErr) errors.email = editEmailErr
     if (editForm.phone.trim() && phoneError(editForm.phone)) errors.phone = phoneError(editForm.phone)
     if (!editForm.department.trim()) errors.department = 'Department is required.'
-    if (editUser.role === 'user' && !/^\d{4,10}$/.test(editForm.studentStaffId.trim())) errors.studentStaffId = 'Student ID must be 4-10 digits.'
+    if (editUser.role === 'user' && !/^\d{6}$/.test(editForm.studentStaffId.trim())) errors.studentStaffId = 'Student ID must be exactly 6 digits.'
     setEditErrors(errors)
     if (Object.keys(errors).length) return
     setBusyId(editUser.id)

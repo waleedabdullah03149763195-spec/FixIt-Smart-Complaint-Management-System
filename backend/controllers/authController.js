@@ -137,8 +137,8 @@ function validateRegistrationInput(body) {
     const trimmedId = payload.studentStaffId.trim()
     if (!trimmedId) {
       errors.studentStaffId = 'Student ID is required.'
-    } else if (trimmedId.length < 3 || trimmedId.length > 50) {
-      errors.studentStaffId = 'Student ID must be between 3 and 50 characters.'
+    } else if (!/^\d{6}$/.test(trimmedId)) {
+      errors.studentStaffId = 'Student ID must be exactly 6 digits.'
     } else {
       normalizedStudentStaffId = trimmedId
     }
@@ -802,8 +802,8 @@ export async function updateStaffAccount(req, res, next) {
     if (payload.studentStaffId !== undefined) {
       if (target.role !== 'user') {
         errors.studentStaffId = 'Only students have a Student ID.'
-      } else if (!/^\d{4,10}$/.test(String(payload.studentStaffId).trim())) {
-        errors.studentStaffId = 'Student ID must be 4-10 digits.'
+      } else if (!/^\d{6}$/.test(String(payload.studentStaffId).trim())) {
+        errors.studentStaffId = 'Student ID must be exactly 6 digits.'
       } else updates.studentStaffId = String(payload.studentStaffId).trim()
     }
     if (payload.isActive !== undefined) {

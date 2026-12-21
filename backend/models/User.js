@@ -100,8 +100,8 @@ export function validateUserData(data = {}) {
   // - admin: created by the seed script, needs neither ID.
   const studentStaffId = normalizeOptionalString(data.studentStaffId)
   const staffId = normalizeOptionalString(data.staffId)
-  if (studentStaffId && (studentStaffId.length < 3 || studentStaffId.length > 50)) {
-    errors.studentStaffId = 'Student ID must be between 3 and 50 characters.'
+  if ((role === 'user' || !USER_ROLES.includes(role)) && studentStaffId && !/^\d{6}$/.test(studentStaffId)) {
+    errors.studentStaffId = 'Student ID must be exactly 6 digits.'
   }
   if (staffId && (staffId.length < 3 || staffId.length > 50)) {
     errors.staffId = 'Staff ID must be between 3 and 50 characters.'

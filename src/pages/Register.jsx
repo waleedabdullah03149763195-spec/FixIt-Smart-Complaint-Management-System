@@ -410,7 +410,7 @@ A better campus, together. Report issues, track progress and get them resolved.
                         id="studentId"
                         name="studentId"
                         type="text"
-                        placeholder="e.g. STU-2024-8842"
+                        placeholder="e.g. 242789" inputMode="numeric"
                         value={values.studentId}
                         onChange={handleChange}
                         aria-invalid={Boolean(errors.studentId)}

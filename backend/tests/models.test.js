@@ -41,7 +41,7 @@ describe('User validation (Postgres model)', () => {
       email: 'test.user@gmail.com',
       password: 'password123',
       role: 'user',
-      studentStaffId: 'STU-001',
+      studentStaffId: '240001',
       phone: '+92 300 1234567',
     })
     assert.deepEqual(errors, {})
@@ -63,7 +63,7 @@ describe('User validation (Postgres model)', () => {
         email: 's@gmail.com',
         password: 'password123',
         role: 'user',
-        studentStaffId: 'STU-001',
+        studentStaffId: '240001',
         staffId: 'TECH-001',
       }).errors.staffId
     )
@@ -95,7 +95,7 @@ describe('User validation (Postgres model)', () => {
         password: 'password123',
         role: 'technician',
         staffId: 'TECH-001',
-        studentStaffId: 'STU-001',
+        studentStaffId: '240001',
       }).errors.studentStaffId
     )
     assert.deepEqual(
@@ -138,7 +138,7 @@ describe('User validation (Postgres model)', () => {
       email: 'test@gmail.com',
       password_hash: 'should-never-leak',
       role: 'user',
-      student_staff_id: 'STU-001',
+      student_staff_id: '240001',
       department: 'Computer Science',
       phone: null,
       created_at: new Date('2026-01-01T00:00:00.000Z'),
@@ -146,7 +146,7 @@ describe('User validation (Postgres model)', () => {
     })
     assert.equal(safe._id, safe.id)
     assert.equal(safe.fullName, 'Test Student')
-    assert.equal(safe.studentStaffId, 'STU-001')
+    assert.equal(safe.studentStaffId, '240001')
     assert.equal(safe.createdAt, '2026-01-01T00:00:00.000Z')
     assert.ok(!('passwordHash' in safe) && !('password_hash' in safe))
     assert.equal(JSON.parse(JSON.stringify(safe)).passwordHash, undefined)
@@ -178,7 +178,7 @@ describe('Complaint / Feedback / Notification row mappers', () => {
       c_email: 'student1@gmail.com',
       c_role: 'user',
       c_department: 'CS',
-      c_student_staff_id: 'STU-001',
+      c_student_staff_id: '240001',
       t_id: null,
       admin_remarks: [
         { id: 'r1', author: 'Admin User', text: 'We are on it.', createdAt: '2026-01-01T01:00:00.000Z' },
@@ -188,7 +188,7 @@ describe('Complaint / Feedback / Notification row mappers', () => {
     })
     assert.equal(complaint._id, complaint.id)
     assert.equal(complaint.createdBy.fullName, 'Student One')
-    assert.equal(complaint.createdBy.studentStaffId, 'STU-001')
+    assert.equal(complaint.createdBy.studentStaffId, '240001')
     assert.equal(complaint.assignedTechnician, null)
     assert.equal(complaint.adminRemarks.length, 1)
     assert.equal(complaint.adminRemarks[0].text, 'We are on it.')
@@ -216,7 +216,7 @@ describe('Complaint / Feedback / Notification row mappers', () => {
       fu_email: 'student1@gmail.com',
       fu_role: 'user',
       fu_department: 'CS',
-      fu_student_staff_id: 'STU-001',
+      fu_student_staff_id: '240001',
       created_at: new Date('2026-01-03T00:00:00.000Z'),
       updated_at: new Date('2026-01-03T00:00:00.000Z'),
     })
