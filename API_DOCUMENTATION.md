@@ -163,6 +163,14 @@ Paginated responses include:
   }
   ```
 
+### `POST /api/auth/google`
+- **Access:** Public
+- **Body:** `{ "credential": "<Google ID token>", "portal": "user" }` (`portal` optional)
+- The ID token is verified server-side with Google's `tokeninfo` endpoint (audience must equal `GOOGLE_CLIENT_ID`, issuer/expiry/verified-email checked).
+- Existing email → signed in with that account's real role. New email → a student/user account is created (role `user` only — never technician/manager/admin). If `portal` is sent, the account role must match it (`403` otherwise; a new Google account on a staff/admin portal is refused, not created).
+- **Response (`200`):** same shape as login — `{ "success": true, "message": "Login successful.", "token": "<JWT_TOKEN>", "user": { ...safeUser }, "isNewUser": false }`
+- **Errors:** `400` missing credential, `401` token could not be verified, `403` portal mismatch / deactivated account, `503` when `GOOGLE_CLIENT_ID` is not configured.
+
 ### `GET /api/auth/me`
 - **Access:** Authenticated (`user`, `admin`, `technician`, `manager`)
 - **Headers:** `Authorization: Bearer <JWT_TOKEN>`

@@ -28,6 +28,7 @@ import {
 } from '../utils/portal'
 import './Login.css'
 import { emailError } from '../utils/validation'
+import GoogleSignInButton from '../components/GoogleSignInButton'
 
 // Login is email + password only. There are no demo accounts: every account
 // must really exist in the database, and the dashboard a user lands on is
@@ -71,7 +72,7 @@ const initialValues = {
 
 function Login() {
   const navigate = useNavigate()
-  const { login, logout } = useAuth()
+  const { login, loginWithGoogle, logout } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   // The portal is DERIVED from the URL (?portal=technician), with
   // sessionStorage as a fallback so a refresh keeps it too. Deriving
@@ -223,6 +224,44 @@ function Login() {
         type: 'error',
         title: 'Sign In Failed',
         message,
+      })
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  // Sign in with Google: same session + same portal enforcement as
+  // email/password login. A brand-new Google account is a student/user,
+  // so on a staff/admin portal the backend refuses and we show why.
+  const handleGoogleCredential = async (response) => {
+    if (!response?.credential) return
+    setIsSubmitting(true)
+    setFeedback(null)
+    try {
+      const result = await loginWithGoogle({
+        credential: response.credential,
+        portal: selectedRole,
+      })
+      const actualRole =
+        typeof result.user?.role === 'string'
+          ? result.user.role.trim().toLowerCase()
+          : ''
+      if (actualRole !== selectedRole) {
+        logout()
+        setFeedback({
+          type: 'error',
+          title: 'Wrong Portal',
+          message: portalMismatchMessage(selectedRole, actualRole),
+        })
+        return
+      }
+      navigate(result.redirectTo, { replace: true })
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        title: 'Google Sign In Failed',
+        message:
+          err?.message || 'Google sign-in failed. Please try again.',
       })
     } finally {
       setIsSubmitting(false)
@@ -466,6 +505,18 @@ function Login() {
               )}
             </button>
           </form>
+
+          <GoogleSignInButton
+            onCredential={handleGoogleCredential}
+            onError={() =>
+              setFeedback({
+                type: 'error',
+                title: 'Google Sign In Failed',
+                message:
+                  'Could not load Google sign-in. Check your connection or sign in with email and password.',
+              })
+            }
+          />
 
           <p className="login-register">
             New to FixIt?{' '}

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   AlertCircle,
   ArrowLeft,
@@ -23,6 +23,7 @@ import './Register.css'
 import { normalizePortal } from '../utils/portal'
 import { emailError, nameError, passwordError, phoneError, studentIdError } from '../utils/validation'
 import PasswordStrengthMeter from '../components/PasswordStrengthMeter'
+import GoogleSignInButton from '../components/GoogleSignInButton'
 
 const DEPARTMENTS = [
   'Computer Science & Engineering',
@@ -49,7 +50,8 @@ const initialValues = {
 }
 
 function Register() {
-  const { register } = useAuth()
+  const { register, loginWithGoogle, logout } = useAuth()
+  const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   // Registration is student-only, but the portal the user came from is
   // carried through so the "Sign in" links return to the same portal
@@ -162,6 +164,44 @@ function Register() {
         type: 'error',
         title: 'Registration Error',
         message: err?.message || 'Unable to create your account. Please try again.',
+      })
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  // Sign up / sign in with Google: creates a student/user account on
+  // first use, then goes straight to the dashboard like a normal login.
+  const handleGoogleCredential = async (response) => {
+    if (!response?.credential) return
+    setIsSubmitting(true)
+    setFeedback(null)
+    try {
+      const result = await loginWithGoogle({
+        credential: response.credential,
+        portal: 'user',
+      })
+      const actualRole =
+        typeof result.user?.role === 'string'
+          ? result.user.role.trim().toLowerCase()
+          : ''
+      if (actualRole !== 'user') {
+        logout()
+        setFeedback({
+          type: 'error',
+          title: 'Wrong Portal',
+          message:
+            'This Google account already belongs to a staff/admin account. Please sign in from the correct portal on the login page.',
+        })
+        return
+      }
+      navigate(result.redirectTo, { replace: true })
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        title: 'Google Sign In Failed',
+        message:
+          err?.message || 'Google sign-in failed. Please try again.',
       })
     } finally {
       setIsSubmitting(false)
@@ -572,6 +612,19 @@ function Register() {
                   )}
                 </button>
               </form>
+
+              <GoogleSignInButton
+                text="signup_with"
+                onCredential={handleGoogleCredential}
+                onError={() =>
+                  setFeedback({
+                    type: 'error',
+                    title: 'Google Sign In Failed',
+                    message:
+                      'Could not load Google sign-in. Check your connection or register with email and password.',
+                  })
+                }
+              />
 
               {/* Link to Login for Existing Users */}
               <p className="register-login-prompt">

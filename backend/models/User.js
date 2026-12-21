@@ -178,12 +178,13 @@ export async function createUser({
   createdByAdmin = false,
   department = '',
   phone,
+  avatar,
 }) {
   const passwordHash = await hashPassword(password)
   const result = await query(
     `INSERT INTO users (full_name, email, password_hash, role, student_staff_id, staff_id,
-                        is_verified, created_by_admin, department, phone)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                        is_verified, created_by_admin, department, phone, avatar_url)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
      RETURNING *`,
     [
       fullName.trim(),
@@ -196,6 +197,7 @@ export async function createUser({
       Boolean(createdByAdmin),
       typeof department === 'string' ? department.trim() : '',
       normalizeOptionalString(phone) ?? null,
+      normalizeOptionalString(avatar) ?? null,
     ]
   )
   return toSafeUser(result.rows[0])

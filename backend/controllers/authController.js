@@ -818,6 +818,175 @@ export async function loginUser(req, res, next) {
 }
 
 /**
+ * POST /api/auth/google
+ * Sign in with Google. The frontend sends the ID token ("credential")
+ * from Google Identity Services; we verify it server-side with Google's
+ * tokeninfo endpoint (no extra dependency) and check audience, issuer,
+ * expiry and verified email before trusting any of it.
+ *
+ * Existing account (same email) -> signed in with its real role.
+ * New email -> a student/user account is created (role 'user' only;
+ * Google sign-in can NEVER create technician/manager/admin accounts).
+ * Optional `portal`: when sent, the account's role must match it,
+ * exactly like the password-login portal check on the frontend.
+ */
+export async function googleAuth(req, res, next) {
+  try {
+    const payload =
+      req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+        ? req.body
+        : {}
+    const credential =
+      typeof payload.credential === 'string' ? payload.credential.trim() : ''
+    if (!credential) {
+      return next(
+        createHttpError(400, 'Validation failed.', {
+          credential: 'Google credential is required.',
+        })
+      )
+    }
+
+    const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim()
+    if (!clientId) {
+      return next(
+        createHttpError(
+          503,
+          'Google sign-in is not configured yet. Please sign in with email and password.'
+        )
+      )
+    }
+
+    const portal =
+      typeof payload.portal === 'string' && payload.portal.trim()
+        ? payload.portal.trim().toLowerCase()
+        : null
+    if (portal && !['user', 'admin', 'technician', 'manager'].includes(portal)) {
+      return next(
+        createHttpError(400, 'Validation failed.', {
+          portal: 'Unknown portal.',
+        })
+      )
+    }
+
+    let info
+    try {
+      const response = await fetch(
+        `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`
+      )
+      if (!response.ok) throw new Error(`tokeninfo ${response.status}`)
+      info = await response.json()
+    } catch {
+      return next(
+        createHttpError(401, 'Google sign-in could not be verified. Please try again.')
+      )
+    }
+
+    const emailVerified =
+      info.email_verified === true || info.email_verified === 'true'
+    const expiresAt = Number(info.exp) * 1000
+    const emailCheck = validateEmailValue(info.email)
+    if (
+      info.aud !== clientId ||
+      !['accounts.google.com', 'https://accounts.google.com'].includes(info.iss) ||
+      !Number.isFinite(expiresAt) ||
+      expiresAt <= Date.now() ||
+      !emailVerified ||
+      emailCheck.error
+    ) {
+      return next(
+        createHttpError(401, 'Google sign-in could not be verified. Please try again.')
+      )
+    }
+    const email = emailCheck.normalized
+
+    let user = await findUserByEmail(email)
+    let isNewUser = false
+
+    if (!user) {
+      // A brand-new Google account is always a student/user. On a staff
+      // or admin portal there is nothing to sign in to — say so plainly
+      // instead of silently creating a student account there.
+      if (portal && portal !== 'user') {
+        return next(
+          createHttpError(
+            403,
+            'No account exists for this Google email on this portal. Google sign-in creates student/user accounts only; technician, manager and admin accounts are created by an admin.'
+          )
+        )
+      }
+      const rawName =
+        typeof info.name === 'string' && info.name.trim()
+          ? info.name.trim()
+          : email.split('@')[0]
+      const fullName = (rawName.length >= 2 ? rawName : `${rawName} User`).slice(0, 100)
+      const picture =
+        typeof info.picture === 'string' &&
+        /^https:\/\//.test(info.picture) &&
+        info.picture.length <= 500
+          ? info.picture
+          : undefined
+      try {
+        user = await createUser({
+          fullName,
+          email,
+          // Random unusable password: Google users sign in with Google.
+          // (Forgot-password can still set a real one later if wanted.)
+          password: crypto.randomBytes(32).toString('hex'),
+          role: 'user',
+          studentStaffId: undefined,
+          isVerified: true,
+          department: 'General',
+          avatar: picture,
+        })
+        isNewUser = true
+      } catch (error) {
+        // Race: the account was created between the lookup and insert.
+        if (error?.code === '23505') {
+          user = await findUserByEmail(email)
+        }
+        if (!user) throw error
+      }
+    }
+
+    if (portal && user.role !== portal) {
+      return next(
+        createHttpError(
+          403,
+          'This Google account belongs to a different portal. Please select the correct portal and try again.'
+        )
+      )
+    }
+    if (user.isActive === false) {
+      return next(
+        createHttpError(403, 'Your account has been deactivated by the admin. Please contact the campus administration.')
+      )
+    }
+    if (
+      (user.role === 'technician' || user.role === 'manager') &&
+      !user.isVerified
+    ) {
+      return next(
+        createHttpError(
+          403,
+          'Your account is waiting for admin approval. Once approved, your Staff ID will be allotted and you can sign in.'
+        )
+      )
+    }
+
+    const token = generateAuthToken(user)
+    return res.status(200).json({
+      success: true,
+      message: 'Login successful.',
+      token,
+      user,
+      isNewUser,
+    })
+  } catch (error) {
+    return next(error)
+  }
+}
+
+/**
  * GET /api/auth/me
  * Returns the currently authenticated user's safe profile from req.user.
  */

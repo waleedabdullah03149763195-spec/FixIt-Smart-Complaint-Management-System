@@ -1,0 +1,26 @@
+.google-signin {
+  margin-top: 1.25rem;
+}
+
+.google-signin__divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  color: #64748b;
+  font-size: 0.85rem;
+}
+
+.google-signin__divider::before,
+.google-signin__divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #e2e8f0;
+}
+
+.google-signin__button {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}

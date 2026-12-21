@@ -48,6 +48,23 @@ export async function loginUser({ email, password }) {
   return data
 }
 
+export async function googleLoginUser({ credential, portal }) {
+  const data = await apiRequest('/auth/google', {
+    method: 'POST',
+    auth: false,
+    body: { credential, portal },
+  })
+
+  if (data?.token) {
+    setAuthToken(data.token)
+  }
+  if (data?.user) {
+    setStoredUser(data.user)
+  }
+
+  return data
+}
+
 export async function getCurrentUser() {
   const data = await apiRequest('/auth/me')
   if (data?.user) {

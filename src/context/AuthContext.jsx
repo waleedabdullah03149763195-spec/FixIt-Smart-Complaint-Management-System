@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { clearAuthSession, getAuthToken, getStoredUser } from '../services/apiClient'
 import {
   getCurrentUser,
+  googleLoginUser,
   loginUser,
   logoutUser,
   registerUser,
@@ -72,6 +73,15 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
+  const loginWithGoogle = useCallback(async ({ credential, portal }) => {
+    const data = await googleLoginUser({ credential, portal })
+    setUser(data?.user || null)
+    return {
+      ...data,
+      redirectTo: getDashboardPathForRole(data?.user?.role),
+    }
+  }, [])
+
   const register = useCallback(async (payload) => {
     return registerUser(payload)
   }, [])
@@ -102,6 +112,7 @@ export function AuthProvider({ children }) {
     isAuthenticated: Boolean(user && getAuthToken()),
     isLoading,
     login,
+    loginWithGoogle,
     register,
     logout,
     refreshUser,

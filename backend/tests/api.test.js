@@ -981,4 +981,67 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
     })
     assert.equal(gone.status, 401)
   })
+
+  it('google sign-in: 400 without credential, 503 unconfigured, creates then reuses a user account', async () => {
+    const missing = await api('/api/auth/google', { method: 'POST', body: {} })
+    assert.equal(missing.status, 400)
+
+    const savedClientId = process.env.GOOGLE_CLIENT_ID
+    delete process.env.GOOGLE_CLIENT_ID
+    const unconfigured = await api('/api/auth/google', {
+      method: 'POST', body: { credential: 'fake-id-token', portal: 'user' },
+    })
+    assert.equal(unconfigured.status, 503)
+
+    // Mock Google's tokeninfo endpoint (the server runs in this same
+    // process); all other fetches go to the real implementation.
+    process.env.GOOGLE_CLIENT_ID = 'test-google-client-id'
+    const realFetch = globalThis.fetch
+    globalThis.fetch = async (url, options) => {
+      if (String(url).startsWith('https://oauth2.googleapis.com/tokeninfo')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            aud: 'test-google-client-id',
+            iss: 'https://accounts.google.com',
+            exp: String(Math.floor(Date.now() / 1000) + 3600),
+            email: 'google.student@gmail.com',
+            email_verified: 'true',
+            name: 'Google Student',
+            picture: 'https://example.com/avatar.png',
+          }),
+        }
+      }
+      return realFetch(url, options)
+    }
+    try {
+      // New Google email on a staff portal: refused, nothing created.
+      const wrongPortal = await api('/api/auth/google', {
+        method: 'POST', body: { credential: 'fake-id-token', portal: 'admin' },
+      })
+      assert.equal(wrongPortal.status, 403)
+
+      const first = await api('/api/auth/google', {
+        method: 'POST', body: { credential: 'fake-id-token', portal: 'user' },
+      })
+      assert.equal(first.status, 200, JSON.stringify(first.data))
+      assert.equal(first.data.isNewUser, true)
+      assert.equal(first.data.user.role, 'user')
+      assert.equal(first.data.user.email, 'google.student@gmail.com')
+      assert.equal(first.data.user.studentStaffId, null)
+      assert.ok(first.data.token)
+
+      const second = await api('/api/auth/google', {
+        method: 'POST', body: { credential: 'fake-id-token', portal: 'user' },
+      })
+      assert.equal(second.status, 200)
+      assert.equal(second.data.isNewUser, false)
+      assert.equal(second.data.user.id, first.data.user.id)
+    } finally {
+      globalThis.fetch = realFetch
+      if (savedClientId === undefined) delete process.env.GOOGLE_CLIENT_ID
+      else process.env.GOOGLE_CLIENT_ID = savedClientId
+    }
+  })
 })
