@@ -432,6 +432,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
     const noPhone = await api('/api/complaints', { method: 'POST', token: user.token, body: { title: 'No phone complaint', description: 'This complaint has no phone number.', category: 'Electrical', location: 'Block A, Room 1', priority: 'low' } })
     assert.equal(noPhone.status, 400)
     assert.match(noPhone.data.errors?.phone || '', /Phone number is required/)
+    assert.match(noPhone.data.message || '', /Please fix the following:.*Phone number is required/)
     const complaintId = created.data.complaint._id
     assert.equal(created.data.complaint.status, 'pending')
     assert.equal(created.data.complaint.createdBy.fullName, 'Complaint Owner')

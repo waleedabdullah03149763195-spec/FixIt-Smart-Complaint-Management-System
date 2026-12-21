@@ -6,11 +6,12 @@ export async function createComplaint({
   category,
   location,
   priority,
+  phone,
   attachments = [],
 }) {
   return apiRequest('/complaints', {
     method: 'POST',
-    body: { title, description, category, location, priority, attachments },
+    body: { title, description, category, location, priority, phone, attachments },
   })
 }
 

@@ -704,3 +704,42 @@
   place-items: center;
   cursor: pointer;
 }
+
+/* Validation error banner: lists every problem by name */
+.submit-error-banner {
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.submit-error-banner ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1.1rem;
+}
+.submit-error-banner li {
+  line-height: 1.5;
+}
+/* Keep the first invalid field clear of the sticky header when scrolled to */
+.submit-field input,
+.submit-field select,
+.submit-field textarea,
+.priority-selector-grid,
+.photo-upload-box {
+  scroll-margin-top: 110px;
+}
+.priority-selector-grid--error,
+.photo-upload-box--error {
+  outline: 2px solid #ef4444;
+  outline-offset: 3px;
+  border-radius: 12px;
+}
+.priority-selector-grid:focus,
+.photo-upload-box:focus {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}

@@ -72,6 +72,46 @@ function initialForm() {
 const MAX_DESC_CHARS = 600
 const MAX_PHOTOS = 3
 
+// Order fields appear on the form, so the banner list and the
+// auto-scroll target follow the visual order.
+const FIELD_ORDER = [
+  'title',
+  'category',
+  'building',
+  'room',
+  'phone',
+  'priority',
+  'description',
+  'photos',
+]
+
+// Backend field names -> form field names.
+const BACKEND_FIELD_MAP = {
+  location: 'building',
+  attachments: 'photos',
+}
+
+function orderedErrorMessages(errors, photoError) {
+  const merged = { ...errors }
+  if (photoError && !merged.photos) merged.photos = photoError
+  return FIELD_ORDER.filter((field) => merged[field]).map((field) => ({
+    field,
+    message: merged[field],
+  }))
+}
+
+function scrollToFirstError(errors, photoError) {
+  const first = orderedErrorMessages(errors, photoError)[0]
+  if (!first) return
+  // Wait a tick so the inline errors/banner have rendered first.
+  setTimeout(() => {
+    const el = document.getElementById(first.field)
+    if (!el) return
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    el.focus({ preventScroll: true })
+  }, 50)
+}
+
 // Compress a chosen photo in the browser (max 1280px, JPEG) so it can be
 // stored with the complaint without a separate file-upload server.
 function compressPhoto(file) {
@@ -144,6 +184,9 @@ function SubmitComplaint() {
 
   const handlePrioritySelect = (level) => {
     setFormData((prev) => ({ ...prev, priority: level }))
+    if (errors.priority) {
+      setErrors((prev) => ({ ...prev, priority: '' }))
+    }
   }
 
   const validate = () => {
@@ -170,6 +213,10 @@ function SubmitComplaint() {
     const phoneErr = phoneError(formData.phone, { required: true })
     if (phoneErr) nextErrors.phone = phoneErr
 
+    if (!PRIORITIES.some((p) => p.level === formData.priority)) {
+      nextErrors.priority = 'Please select a priority level.'
+    }
+
     if (!formData.description.trim()) {
       nextErrors.description = 'Detailed description is required.'
     } else if (formData.description.trim().length < 15) {
@@ -184,11 +231,10 @@ function SubmitComplaint() {
     e.preventDefault()
     const nextErrors = validate()
 
-    if (Object.keys(nextErrors).length > 0) {
+    if (Object.keys(nextErrors).length > 0 || photoError) {
       setErrors(nextErrors)
-      const firstErrorKey = Object.keys(nextErrors)[0]
-      const el = document.getElementById(firstErrorKey)
-      if (el) el.focus()
+      setSubmitError('')
+      scrollToFirstError(nextErrors, photoError)
       return
     }
 
@@ -229,10 +275,20 @@ function SubmitComplaint() {
       setFormData(initialForm())
       setPhotos([])
     } catch (err) {
+      const fieldErrors = {}
       if (err?.errors && typeof err.errors === 'object') {
-        setErrors(err.errors)
+        for (const [key, message] of Object.entries(err.errors)) {
+          if (!message) continue
+          fieldErrors[BACKEND_FIELD_MAP[key] || key] = message
+        }
       }
-      setSubmitError(err?.message || 'Unable to submit complaint. Please try again.')
+      if (Object.keys(fieldErrors).length > 0) {
+        setErrors(fieldErrors)
+        setSubmitError('')
+        scrollToFirstError(fieldErrors, '')
+      } else {
+        setSubmitError(err?.message || 'Unable to submit complaint. Please try again.')
+      }
     } finally {
       setIsSubmitting(false)
     }
@@ -371,23 +427,23 @@ function SubmitComplaint() {
 
               <div className="submit-form-card">
                 <form className="submit-form" onSubmit={handleSubmit} noValidate>
-                {submitError && (
-                  <div
-                    role="alert"
-                    style={{
-                      padding: '0.85rem 1rem',
-                      borderRadius: '12px',
-                      background: '#fef2f2',
-                      border: '1px solid #fecaca',
-                      color: '#b91c1c',
-                      fontSize: '0.9rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.5rem',
-                    }}
-                  >
-                    <AlertCircle size={18} />
-                    <span>{submitError}</span>
+                {(submitError || orderedErrorMessages(errors, photoError).length > 0) && (
+                  <div className="submit-error-banner" role="alert">
+                    <AlertCircle size={18} aria-hidden="true" />
+                    <div>
+                      {orderedErrorMessages(errors, photoError).length > 0 ? (
+                        <>
+                          <strong>Please fix the following:</strong>
+                          <ul>
+                            {orderedErrorMessages(errors, photoError).map(({ field, message }) => (
+                              <li key={field}>{message}</li>
+                            ))}
+                          </ul>
+                        </>
+                      ) : (
+                        <span>{submitError}</span>
+                      )}
+                    </div>
                   </div>
                 )}
                   {/* Section 1: Issue Overview */}
@@ -540,9 +596,15 @@ function SubmitComplaint() {
                     </h2>
 
                     <div
-                      className="priority-selector-grid"
+                      id="priority"
+                      tabIndex={-1}
+                      className={`priority-selector-grid${
+                        errors.priority ? ' priority-selector-grid--error' : ''
+                      }`}
                       role="radiogroup"
                       aria-label="Select priority level"
+                      aria-invalid={Boolean(errors.priority)}
+                      aria-describedby={errors.priority ? 'priority-error' : undefined}
                     >
                       {PRIORITIES.map((p) => {
                         const isSelected = formData.priority === p.level
@@ -572,6 +634,12 @@ function SubmitComplaint() {
                         )
                       })}
                     </div>
+                    {errors.priority && (
+                      <p id="priority-error" className="submit-field-error">
+                        <AlertCircle size={14} />
+                        <span>{errors.priority}</span>
+                      </p>
+                    )}
                   </div>
 
                   {/* Section 4: Detailed Description */}
@@ -622,26 +690,33 @@ function SubmitComplaint() {
                       <span>6. Attach Photos (Optional)</span>
                     </h2>
                     <div className="submit-field">
-                      <label htmlFor="photos">
+                      <label htmlFor="photo-files">
                         Photos of the problem (up to {MAX_PHOTOS})
                       </label>
-                      <label className="photo-upload-box" htmlFor="photos">
+                      <label
+                        id="photos"
+                        tabIndex={-1}
+                        className={`photo-upload-box${
+                          photoError || errors.photos ? ' photo-upload-box--error' : ''
+                        }`}
+                        htmlFor="photo-files"
+                      >
                         <ImagePlus size={22} aria-hidden="true" />
                         <span>Click to choose photos</span>
                         <small>JPG, PNG or WebP. Photos are compressed automatically.</small>
                       </label>
                       <input
-                        id="photos"
+                        id="photo-files"
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
                         multiple
                         hidden
                         onChange={handlePhotoSelect}
                       />
-                      {photoError ? (
-                        <p className="submit-field-error">
+                      {photoError || errors.photos ? (
+                        <p id="photos-error" className="submit-field-error">
                           <AlertCircle size={14} />
-                          <span>{photoError}</span>
+                          <span>{photoError || errors.photos}</span>
                         </p>
                       ) : null}
                       {photos.length > 0 ? (

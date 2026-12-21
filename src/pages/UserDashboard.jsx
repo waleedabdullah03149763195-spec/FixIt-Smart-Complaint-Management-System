@@ -36,6 +36,8 @@ import {
 } from '../services/complaintService'
 import { getMyNotifications, markAllNotificationsAsRead } from '../services/notificationService'
 import { BarChart, DonutChart, HorizontalBars } from '../components/Charts'
+import { phoneError } from '../utils/validation'
+import { getStoredUser } from '../services/apiClient'
 
 // Short display label derived from the real complaint id (a UUID).
 function ticketLabel(id) {
@@ -219,8 +221,10 @@ function UserDashboard() {
     department: 'Computer Science',
     location: '',
     priority: 'Medium',
+    phone: getStoredUser()?.phone || '',
     description: '',
   })
+  const [modalErrors, setModalErrors] = useState({})
 
   // Statistics computed from the user's real complaints
   const stats = {
@@ -294,7 +298,24 @@ function UserDashboard() {
 
   const handleCreateComplaint = async (e) => {
     e.preventDefault()
-    if (!newComplaint.title.trim() || isSubmitting) return
+    if (isSubmitting) return
+    const nextErrors = {}
+    if (!newComplaint.title.trim()) nextErrors.title = 'Complaint title is required.'
+    if (!newComplaint.location.trim())
+      nextErrors.location = 'Building / location is required.'
+    const phoneErr = phoneError(newComplaint.phone, { required: true })
+    if (phoneErr) nextErrors.phone = phoneErr
+    if (Object.keys(nextErrors).length > 0) {
+      setModalErrors(nextErrors)
+      const firstField = ['title', 'location', 'phone'].find((f) => nextErrors[f])
+      setTimeout(() => {
+        const el = document.getElementById(`complaint-${firstField === 'title' ? 'title' : firstField === 'location' ? 'loc' : 'phone'}`)
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        el?.focus({ preventScroll: true })
+      }, 50)
+      return
+    }
+    setModalErrors({})
 
     setIsSubmitting(true)
     try {
@@ -306,6 +327,7 @@ function UserDashboard() {
         category: newComplaint.department,
         location: newComplaint.location.trim() || 'Main Campus Facility',
         priority: newComplaint.priority.toLowerCase(),
+        phone: newComplaint.phone.trim(),
       })
       const created = normalizeComplaintForUI(data?.complaint)
       if (created) {
@@ -327,6 +349,7 @@ function UserDashboard() {
         department: 'Computer Science',
         location: '',
         priority: 'Medium',
+        phone: getStoredUser()?.phone || '',
         description: '',
       })
       setToastMessage(
@@ -334,6 +357,9 @@ function UserDashboard() {
       )
       setTimeout(() => setToastMessage(null), 6000)
     } catch (error) {
+      if (error?.errors && typeof error.errors === 'object') {
+        setModalErrors(error.errors)
+      }
       setToastMessage(
         error?.message || 'Could not submit the complaint. Please try again.'
       )
@@ -1172,20 +1198,23 @@ function UserDashboard() {
               </button>
             </div>
 
-            <form onSubmit={handleCreateComplaint}>
+            <form onSubmit={handleCreateComplaint} noValidate>
               <div className="modal-body">
                 <div className="modal-form-group">
                   <label htmlFor="complaint-title">Issue Title *</label>
                   <input
                     id="complaint-title"
                     type="text"
-                    required
+                    aria-invalid={Boolean(modalErrors.title)}
                     placeholder="e.g. Broken Water Tap in Restroom"
                     value={newComplaint.title}
                     onChange={(e) =>
                       setNewComplaint({ ...newComplaint, title: e.target.value })
                     }
                   />
+                  {modalErrors.title && (
+                    <p className="submit-field-error">{modalErrors.title}</p>
+                  )}
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
@@ -1228,13 +1257,33 @@ function UserDashboard() {
                   <input
                     id="complaint-loc"
                     type="text"
-                    required
+                    aria-invalid={Boolean(modalErrors.location)}
                     placeholder="e.g. Science Block C, Room 204"
                     value={newComplaint.location}
                     onChange={(e) =>
                       setNewComplaint({ ...newComplaint, location: e.target.value })
                     }
                   />
+                  {modalErrors.location && (
+                    <p className="submit-field-error">{modalErrors.location}</p>
+                  )}
+                </div>
+
+                <div className="modal-form-group">
+                  <label htmlFor="complaint-phone">Contact Phone Number *</label>
+                  <input
+                    id="complaint-phone"
+                    type="tel"
+                    placeholder="e.g. 03001234567"
+                    aria-invalid={Boolean(modalErrors.phone)}
+                    value={newComplaint.phone}
+                    onChange={(e) =>
+                      setNewComplaint({ ...newComplaint, phone: e.target.value })
+                    }
+                  />
+                  {modalErrors.phone && (
+                    <p className="submit-field-error">{modalErrors.phone}</p>
+                  )}
                 </div>
 
                 <div className="modal-form-group">

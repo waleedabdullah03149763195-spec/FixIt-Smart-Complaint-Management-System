@@ -357,7 +357,13 @@ export async function createComplaint(req, res, next) {
     const { errors, sanitized } = validateCreateComplaintInput(req.body)
 
     if (Object.keys(errors).length > 0) {
-      return next(createHttpError(400, 'Validation failed.', errors))
+      return next(
+        createHttpError(
+          400,
+          `Please fix the following: ${Object.values(errors).join(' ')}`,
+          errors
+        )
+      )
     }
 
     // Always bind createdBy to req.user._id and enforce initial status = "pending"
