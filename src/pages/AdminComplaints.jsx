@@ -98,6 +98,7 @@ function AdminComplaints() {
   const [assignModalOpen, setAssignModalOpen] = useState(false)
   const [selectedTicket, setSelectedTicket] = useState(null)
   const [chosenTechId, setChosenTechId] = useState('')
+  const [isAssigning, setIsAssigning] = useState(false)
   const [availableTechnicians, setAvailableTechnicians] = useState([])
   const [reloadKey, setReloadKey] = useState(0)
 
@@ -256,14 +257,15 @@ function AdminComplaints() {
   }
 
   // Confirm Assign Technician — real API call (PATCH /api/complaints/:id/assign)
-  const handleConfirmAssignment = async () => {
-    if (!selectedTicket || !chosenTechId) return
+  const handleConfirmAssignment = async (techId = chosenTechId) => {
+    if (!selectedTicket || !techId || isAssigning) return
 
     const chosenTech = availableTechnicians.find(
-      (t) => (t._id || t.id) === chosenTechId
+      (t) => (t._id || t.id) === techId
     )
     try {
-      await assignTechnician(selectedTicket.id, chosenTechId)
+      setIsAssigning(true)
+      await assignTechnician(selectedTicket.id, techId)
       setAssignModalOpen(false)
       setToastMessage({
         type: 'success',
@@ -277,6 +279,8 @@ function AdminComplaints() {
         text: err.message || 'Failed to assign technician. Please try again.',
       })
       setTimeout(() => setToastMessage(null), 3500)
+    } finally {
+      setIsAssigning(false)
     }
   }
 
@@ -1160,7 +1164,7 @@ function AdminComplaints() {
                     marginBottom: '0.65rem',
                   }}
                 >
-                  Select Available Campus Technician
+                  Click a technician to assign this complaint
                 </label>
                 <div className="tech-select-list">
                   {availableTechnicians.length === 0 ? (
@@ -1177,7 +1181,7 @@ function AdminComplaints() {
                           className={`tech-select-option ${
                             chosenTechId === techId ? 'tech-select-option--active' : ''
                           }`}
-                          onClick={() => setChosenTechId(techId)}
+                          onClick={() => { setChosenTechId(techId); handleConfirmAssignment(techId) }}
                           role="button"
                           tabIndex={0}
                         >
@@ -1220,8 +1224,8 @@ function AdminComplaints() {
               <button
                 type="button"
                 className="btn-settings-save"
-                onClick={handleConfirmAssignment}
-                disabled={!chosenTechId}
+                onClick={() => handleConfirmAssignment()}
+                disabled={!chosenTechId || isAssigning}
               >
                 {selectedTicket.assignedTech ? 'Confirm Reassignment' : 'Dispatch Technician'}
               </button>

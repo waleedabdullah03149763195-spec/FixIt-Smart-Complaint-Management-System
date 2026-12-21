@@ -372,8 +372,9 @@ function ManageTechnicians() {
     }
   }
 
-  const handleConfirmAssignComplaint = async () => {
-    if (!activeTech || !selectedComplaintId) {
+  const handleConfirmAssignComplaint = async (complaintId = selectedComplaintId) => {
+    if (isAssigning) return
+    if (!activeTech || !complaintId) {
       setToastMessage({
         type: 'error',
         text: 'Please select a complaint to assign.',
@@ -386,20 +387,20 @@ function ManageTechnicians() {
       setIsAssigning(true)
       setAssignError(null)
       // Call the real API to assign technician
-      await assignTechnician(selectedComplaintId, activeTech.id)
+      await assignTechnician(complaintId, activeTech.id)
       
       // Refresh the directory so the workload counts come from the server
       setReloadKey((k) => k + 1)
 
       // Remove the assigned complaint from unassigned list
       setUnassignedComplaints((prev) =>
-        prev.filter((complaint) => complaint.id !== selectedComplaintId)
+        prev.filter((complaint) => complaint.id !== complaintId)
       )
 
       setAssignModalOpen(false)
       setToastMessage({
         type: 'success',
-        text: `Complaint #${selectedComplaintId} assigned to ${activeTech.name}. Work order dispatched successfully.`,
+        text: `Complaint assigned to ${activeTech.name}. Work order dispatched successfully.`,
       })
       setTimeout(() => setToastMessage(null), 3500)
     } catch (err) {
@@ -1379,7 +1380,7 @@ function ManageTechnicians() {
                     marginBottom: '0.65rem',
                   }}
                 >
-                  Select Pending Campus Complaint
+                  Click a complaint to assign it to {activeTech.name}
                 </label>
                 <div className="tech-select-list">
                   {unassignedComplaints.length === 0 ? (
@@ -1394,7 +1395,7 @@ function ManageTechnicians() {
                         className={`tech-select-option ${
                           selectedComplaintId === c.id ? 'tech-select-option--active' : ''
                         }`}
-                        onClick={() => { setSelectedComplaintId(c.id); setAssignError(null) }}
+                        onClick={() => { setSelectedComplaintId(c.id); setAssignError(null); handleConfirmAssignComplaint(c.id) }}
                         role="button"
                         tabIndex={0}
                       >
@@ -1433,7 +1434,7 @@ function ManageTechnicians() {
                 type="button"
                 className="btn-settings-save"
                 disabled={isAssigning}
-                onClick={handleConfirmAssignComplaint}
+                onClick={() => handleConfirmAssignComplaint()}
               >
                 {isAssigning ? 'Assigning…' : 'Confirm Dispatch'}
               </button>

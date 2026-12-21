@@ -332,15 +332,15 @@ function AdminDashboard() {
   }
 
   // Confirm technician assignment through the real API, then reload.
-  const handleConfirmAssignment = async () => {
-    if (!selectedTicket || !chosenTechId) return
+  const handleConfirmAssignment = async (techId = chosenTechId) => {
+    if (!selectedTicket || !techId || isAssigning) return
     setIsAssigning(true)
     try {
-      await assignTechnician(selectedTicket.id, chosenTechId)
+      await assignTechnician(selectedTicket.id, techId)
       const res = await getAllComplaints()
       const list = Array.isArray(res?.complaints) ? res.complaints : []
       setComplaints(list.map(normalizeComplaintForUI).filter(Boolean))
-      const tech = technicians.find((t) => (t._id || t.id) === chosenTechId)
+      const tech = technicians.find((t) => (t._id || t.id) === techId)
       setAssignModalOpen(false)
       setToastMessage({
         type: 'success',
@@ -1351,7 +1351,7 @@ function AdminDashboard() {
                           className={`tech-select-option ${
                             chosenTechId === techId ? 'tech-select-option--active' : ''
                           }`}
-                          onClick={() => setChosenTechId(techId)}
+                          onClick={() => { setChosenTechId(techId); handleConfirmAssignment(techId) }}
                           role="button"
                           tabIndex={0}
                         >
