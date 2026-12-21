@@ -35,6 +35,7 @@ import {
   normalizeComplaintForUI,
 } from '../services/complaintService'
 import { getMyNotifications, markAllNotificationsAsRead } from '../services/notificationService'
+import { BarChart, DonutChart, HorizontalBars } from '../components/Charts'
 
 // Short display label derived from the real complaint id (a UUID).
 function ticketLabel(id) {
@@ -230,6 +231,35 @@ function UserDashboard() {
     ).length,
     resolved: complaints.filter((item) => item.status === 'Resolved').length,
   }
+
+  // Chart data from the user's real complaints.
+  const statusSegments = [
+    { label: 'Pending', color: '#f59e0b', value: complaints.filter((i) => i.status === 'Pending').length },
+    { label: 'Approved', color: '#38bdf8', value: complaints.filter((i) => i.status === 'Approved').length },
+    { label: 'Assigned', color: '#2563eb', value: complaints.filter((i) => i.status === 'Assigned').length },
+    { label: 'In Progress', color: '#1d4ed8', value: complaints.filter((i) => i.status === 'In Progress').length },
+    { label: 'Resolved', color: '#059669', value: complaints.filter((i) => i.status === 'Resolved').length },
+    { label: 'Rejected', color: '#dc2626', value: complaints.filter((i) => i.status === 'Rejected').length },
+  ]
+  const categoryBars = Object.entries(
+    complaints.reduce((acc, item) => {
+      const name = item.category || item.department || 'Uncategorized'
+      acc[name] = (acc[name] || 0) + 1
+      return acc
+    }, {})
+  )
+    .map(([label, value]) => ({ label, value }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 6)
+  const priorityBars = [
+    { label: 'Urgent', color: '#dc2626' },
+    { label: 'High', color: '#f59e0b' },
+    { label: 'Medium', color: '#38bdf8' },
+    { label: 'Low', color: '#5b6b82' },
+  ].map((entry) => ({
+    ...entry,
+    value: complaints.filter((i) => i.priority === entry.label).length,
+  }))
 
   const activities = buildActivities(notifications, complaints)
   const unreadNotifications = notifications.filter((item) => !item.isRead)
@@ -462,7 +492,7 @@ function UserDashboard() {
               <Menu size={20} />
             </button>
             <div className="header-greeting">
-              <h1>Welcome back, {firstName} 👋</h1>
+              <h1>Welcome back, {firstName}</h1>
               <p>Here&apos;s what&apos;s happening with your campus complaints today.</p>
             </div>
           </div>
@@ -512,7 +542,7 @@ function UserDashboard() {
                       )}
                     </div>
                     {notifications.length === 0 ? (
-                      <p style={{ fontSize: '0.82rem', color: '#64748b', padding: '0.5rem 0' }}>
+                      <p style={{ fontSize: '0.82rem', color: '#5b6b82', padding: '0.5rem 0' }}>
                         No new notifications.
                       </p>
                     ) : (
@@ -625,7 +655,7 @@ function UserDashboard() {
           {/* Loading / Error States */}
           {isLoading && (
             <div className="section-card" role="status" aria-live="polite">
-              <p style={{ padding: '1rem', color: '#64748b' }}>
+              <p style={{ padding: '1rem', color: '#5b6b82' }}>
                 Loading your complaints and notifications…
               </p>
             </div>
@@ -711,6 +741,44 @@ function UserDashboard() {
               </div>
             </div>
           </section>
+
+          {/* Charts from my real complaints */}
+          <div className="fx-charts-grid">
+            <div className="fx-chart-card">
+              <div className="fx-chart-card__header">
+                <h2 className="fx-chart-card__title">My Complaints by Status</h2>
+                <span className="fx-chart-card__sub">{stats.total} total</span>
+              </div>
+              <DonutChart
+                title="My complaints by status"
+                data={statusSegments}
+                centerLabel="Complaints"
+                emptyText="You have not submitted any complaints yet."
+              />
+            </div>
+            <div className="fx-chart-card">
+              <div className="fx-chart-card__header">
+                <h2 className="fx-chart-card__title">My Complaints by Category</h2>
+                <span className="fx-chart-card__sub">Top categories</span>
+              </div>
+              <HorizontalBars
+                title="My complaints by category"
+                data={categoryBars}
+                emptyText="You have not submitted any complaints yet."
+              />
+            </div>
+            <div className="fx-chart-card fx-chart-card--wide">
+              <div className="fx-chart-card__header">
+                <h2 className="fx-chart-card__title">My Complaints by Priority</h2>
+                <span className="fx-chart-card__sub">Urgent to low</span>
+              </div>
+              <BarChart
+                title="My complaints by priority"
+                data={priorityBars}
+                emptyText="You have not submitted any complaints yet."
+              />
+            </div>
+          </div>
 
           {/* ================================================================
               Quick Action Cards
@@ -940,14 +1008,14 @@ function UserDashboard() {
                 <div className="section-card__title-wrap">
                   <h2>Recent Activity</h2>
                 </div>
-                <span className="sidebar-badge" style={{ background: '#3b82f6' }}>
+                <span className="sidebar-badge" style={{ background: '#38bdf8' }}>
                   Live
                 </span>
               </div>
 
               <div className="activity-timeline">
                 {activities.length === 0 ? (
-                  <p style={{ fontSize: '0.85rem', color: '#64748b' }}>
+                  <p style={{ fontSize: '0.85rem', color: '#5b6b82' }}>
                     No recent activity yet. Activity from your complaints and notifications will appear here.
                   </p>
                 ) : (

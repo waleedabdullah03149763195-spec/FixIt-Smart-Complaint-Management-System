@@ -14,8 +14,8 @@
   padding: 2.5rem;
   color: var(--white);
   background:
-    radial-gradient(circle at top right, rgba(59, 130, 246, 0.35), transparent 42%),
-    linear-gradient(145deg, #0f172a 0%, #1e3a8a 55%, #2563eb 100%);
+    radial-gradient(circle at top right, rgba(14, 165, 233, 0.35), transparent 42%),
+    linear-gradient(145deg, #081733 0%, #1e3a8a 55%, #2563eb 100%);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -127,14 +127,14 @@
   gap: 0.85rem;
   padding: 0.8rem 0.95rem;
   border-radius: 12px;
-  background: rgba(15, 23, 42, 0.24);
+  background: rgba(8, 23, 51, 0.24);
 }
 
 .register-visual__icon {
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background: rgba(59, 130, 246, 0.25);
+  background: rgba(14, 165, 233, 0.25);
   display: grid;
   place-items: center;
   color: #93c5fd;
@@ -171,7 +171,7 @@
   display: grid;
   place-items: center;
   padding: 2.5rem 1.75rem;
-  background: linear-gradient(180deg, #f8fbff 0%, #ffffff 50%);
+  background: linear-gradient(180deg, #f5f9ff 0%, #ffffff 50%);
   overflow-y: auto;
 }
 
@@ -267,7 +267,7 @@
   font: inherit;
   font-size: 0.93rem;
   color: var(--slate);
-  background: #fcfdff;
+  background: #fbfdff;
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
@@ -502,7 +502,7 @@
 }
 
 .register-success-details {
-  background: #f8fafc;
+  background: #f4f8ff;
   border: 1px solid var(--border);
   border-radius: 14px;
   padding: 1.1rem;
@@ -518,7 +518,7 @@
   align-items: center;
   font-size: 0.88rem;
   padding-bottom: 0.45rem;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid #eaf2fe;
 }
 
 .register-success-row:last-child {
@@ -604,11 +604,11 @@
 }
 .register-account-type {
   padding: 0.7rem 0.5rem;
-  border: 1.5px solid var(--border, #e2e8f0);
+  border: 1.5px solid var(--border, #dbe7f5);
   border-radius: 12px;
   background: #fff;
   font-weight: 600;
-  color: var(--slate, #334155);
+  color: var(--slate, #24365e);
   cursor: pointer;
   transition: all 0.2s ease;
 }
@@ -620,5 +620,5 @@
 .register-hint {
   margin-top: 0.45rem;
   font-size: 0.82rem;
-  color: var(--muted, #64748b);
+  color: var(--muted, #5b6b82);
 }

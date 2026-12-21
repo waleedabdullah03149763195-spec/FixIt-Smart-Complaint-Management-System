@@ -95,10 +95,12 @@ CREATE TABLE IF NOT EXISTS complaints (
   created_by          UUID NOT NULL REFERENCES users (id),
   assigned_technician UUID REFERENCES users (id),
   attachments         JSONB NOT NULL DEFAULT '[]'::jsonb,
+  admin_remarks       JSONB NOT NULL DEFAULT '[]'::jsonb,
   created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 ALTER TABLE complaints ADD COLUMN IF NOT EXISTS attachments JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE complaints ADD COLUMN IF NOT EXISTS admin_remarks JSONB NOT NULL DEFAULT '[]'::jsonb;
 CREATE INDEX IF NOT EXISTS idx_complaints_created_by_created_at
   ON complaints (created_by, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_complaints_status_priority
@@ -120,6 +122,8 @@ CREATE TABLE IF NOT EXISTS feedback (
   rating       SMALLINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
   comments     TEXT NOT NULL DEFAULT '' CHECK (char_length(comments) <= 1000),
   suggestion   TEXT NOT NULL DEFAULT '' CHECK (char_length(suggestion) <= 1000),
+  admin_note   TEXT NOT NULL DEFAULT '' CHECK (char_length(admin_note) <= 1000),
+  reviewed     BOOLEAN NOT NULL DEFAULT FALSE,
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (complaint_id, user_id)   -- one feedback per user per complaint
@@ -132,6 +136,33 @@ DROP TRIGGER IF EXISTS trg_feedback_updated_at ON feedback;
 CREATE TRIGGER trg_feedback_updated_at
   BEFORE UPDATE ON feedback
   FOR EACH ROW EXECUTE FUNCTION fixit_set_updated_at();
+
+ALTER TABLE feedback ADD COLUMN IF NOT EXISTS admin_note TEXT NOT NULL DEFAULT '' CHECK (char_length(admin_note) <= 1000);
+ALTER TABLE feedback ADD COLUMN IF NOT EXISTS reviewed BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- ---------------------------------------------------------------------------
+-- system_settings  (single-row table: the admin System Settings page)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS system_settings (
+  id         INTEGER PRIMARY KEY CHECK (id = 1),
+  settings   JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- ---------------------------------------------------------------------------
+-- contact_messages  (public Contact page form submissions)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS contact_messages (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  full_name  VARCHAR(100) NOT NULL CHECK (char_length(full_name) >= 2),
+  email      VARCHAR(254) NOT NULL
+             CHECK (email ~* '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'),
+  subject    VARCHAR(150) NOT NULL CHECK (char_length(subject) >= 3),
+  message    TEXT NOT NULL CHECK (char_length(message) >= 10 AND char_length(message) <= 2000),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_contact_messages_created_at
+  ON contact_messages (created_at DESC);
 
 -- ---------------------------------------------------------------------------
 -- notifications  (was Mongo collection: notifications)

@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import {
+  addAdminRemark,
   assignTechnicianToComplaint,
   createComplaint,
   deleteComplaint,
@@ -27,6 +28,7 @@ router.get(
   authorizeRoles('user', 'admin', 'manager', 'technician'),
   getComplaintById
 )
+router.post('/:id/remarks', protect, authorizeRoles('admin'), addAdminRemark)
 router.patch('/:id', protect, authorizeRoles('admin'), updateComplaint)
 router.patch('/:id/reopen', protect, authorizeRoles('user'), reopenComplaint)
 router.delete('/:id', protect, authorizeRoles('admin'), deleteComplaint)

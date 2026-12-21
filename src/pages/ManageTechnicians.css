@@ -6,7 +6,7 @@
 .manage-tech-layout {
   display: flex;
   min-height: 100vh;
-  background: #f4f6fa;
+  background: #eef5ff;
   color: var(--slate);
   position: relative;
 }
@@ -69,7 +69,7 @@
 
 .tech-stat-card:hover {
   transform: translateY(-1px);
-  border-color: #cbd5e1;
+  border-color: #c3d7f2;
 }
 
 .tech-stat-card--active {
@@ -173,10 +173,10 @@
 .view-mode-toggle {
   display: inline-flex;
   align-items: center;
-  background: #f1f5f9;
+  background: #eaf2fe;
   padding: 0.25rem;
   border-radius: 10px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #dbe7f5;
 }
 
 .view-mode-btn {
@@ -244,7 +244,7 @@
 }
 
 .tech-card:hover {
-  border-color: #cbd5e1;
+  border-color: #c3d7f2;
   transform: translateY(-2px);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
 }
@@ -266,7 +266,7 @@
   width: 48px;
   height: 48px;
   border-radius: 12px;
-  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+  background: linear-gradient(135deg, #1e7fe0 0%, #2563eb 100%);
   color: #ffffff;
   font-family: var(--font-display);
   font-size: 1.15rem;
@@ -291,7 +291,7 @@
   font-size: 0.74rem;
   font-weight: 600;
   color: var(--muted);
-  background: #f1f5f9;
+  background: #eaf2fe;
   padding: 0.15rem 0.45rem;
   border-radius: 4px;
 }
@@ -322,9 +322,9 @@
 }
 
 .badge-status-pill--unavailable {
-  background: #f1f5f9;
-  color: #64748b;
-  border: 1px solid #e2e8f0;
+  background: #eaf2fe;
+  color: #5b6b82;
+  border: 1px solid #dbe7f5;
 }
 
 .tech-card__info {
@@ -356,8 +356,8 @@
 
 /* Tasks Statistics Box */
 .tech-tasks-box {
-  background: #f8fafc;
-  border: 1px solid #f1f5f9;
+  background: #f4f8ff;
+  border: 1px solid #eaf2fe;
   border-radius: 10px;
   padding: 0.75rem 1rem;
   display: flex;
@@ -388,7 +388,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-top: 1px solid #f1f5f9;
+  border-top: 1px solid #eaf2fe;
   padding-top: 0.85rem;
   gap: 0.5rem;
 }
@@ -411,9 +411,9 @@
 }
 
 .btn-tech-card-action:hover {
-  background: #f1f5f9;
+  background: #eaf2fe;
   color: var(--navy);
-  border-color: #cbd5e1;
+  border-color: #c3d7f2;
 }
 
 .btn-tech-card-assign {
@@ -451,14 +451,14 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--muted);
-  background: #f8fafc;
+  background: #f4f8ff;
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
 }
 
 .tech-table td {
   padding: 1rem 1.25rem;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid #eaf2fe;
   color: var(--slate);
   vertical-align: middle;
 }
@@ -468,7 +468,7 @@
 }
 
 .tech-table tbody tr:hover {
-  background-color: #fafcff;
+  background-color: #fbfdff;
 }
 
 /* ==========================================================================
@@ -528,8 +528,8 @@
   align-items: center;
   gap: 1.25rem;
   padding: 1.25rem;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: #f4f8ff;
+  border: 1px solid #dbe7f5;
   border-radius: 12px;
 }
 
@@ -541,7 +541,7 @@
 
 .tech-detail-box {
   background: #ffffff;
-  border: 1px solid #f1f5f9;
+  border: 1px solid #eaf2fe;
   border-radius: 10px;
   padding: 0.75rem 1rem;
   display: flex;

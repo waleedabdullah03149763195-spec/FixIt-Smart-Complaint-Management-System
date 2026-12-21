@@ -1,5 +1,5 @@
 import { logoutUser } from '../services/authService'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AlertCircle,
@@ -36,9 +36,11 @@ import {
 import './AdminSettings.css'
 import { useAuth } from '../context/AuthContext'
 import { emailError } from '../utils/validation'
+import { getSystemSettings, saveSystemSettings } from '../services/settingsService'
+import { getContactMessages } from '../services/contactService'
 
-// Default system settings shown on this page until a server settings
-// API exists. Nothing here is read from or written to the server.
+// Built-in defaults. Saved settings from the server (GET /api/settings)
+// are merged over these on load; Save/Reset write back (PUT /api/settings).
 const DEFAULT_ADMIN_SETTINGS = {
   // 1. General System Settings
   appName: 'FixIt – Smart Campus Maintenance',
@@ -78,10 +80,30 @@ const ALL_PRIORITY_OPTIONS = [
   { name: 'Urgent', color: '#dc2626', hint: 'Critical safety or power outages' },
   { name: 'High', color: '#f59e0b', hint: 'Major classroom or lab disruption' },
   { name: 'Medium', color: '#2563eb', hint: 'Standard facility repair request' },
-  { name: 'Low', color: '#64748b', hint: 'Minor cosmetic or scheduled task' },
+  { name: 'Low', color: '#5b6b82', hint: 'Minor cosmetic or scheduled task' },
 ]
 
 const STATUS_OPTIONS = ['Pending', 'In Review', 'Assigned']
+
+// Merge stored settings over the defaults, keeping only values whose
+// type matches the default (so a stale/foreign stored shape can never
+// break the form, e.g. appName.trim() on a non-string).
+function mergeWithDefaults(stored) {
+  const merged = { ...DEFAULT_ADMIN_SETTINGS }
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return merged
+  for (const [key, defaultValue] of Object.entries(DEFAULT_ADMIN_SETTINGS)) {
+    const value = stored[key]
+    if (value === undefined) continue
+    if (Array.isArray(defaultValue)) {
+      if (Array.isArray(value) && value.every((item) => typeof item === 'string')) {
+        merged[key] = value
+      }
+    } else if (typeof value === typeof defaultValue) {
+      merged[key] = value
+    }
+  }
+  return merged
+}
 
 function AdminSettings() {
   const { user } = useAuth()
@@ -99,13 +121,21 @@ function AdminSettings() {
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false)
   const [activeSection, setActiveSection] = useState('all') // 'all' | 'general' | 'complaints' | 'notifications' | 'users' | 'appearance'
 
-  // Working settings state. There is no server endpoint for system
-  // settings yet, so these values are only an editable preview — the
-  // Save button stays disabled until the backend exists.
+  // Working settings state, loaded from the server on mount and saved
+  // back with PUT /api/settings. `savedSettings` is the last state the
+  // server confirmed, so the unsaved-changes indicator stays truthful.
   const [settings, setSettings] = useState(DEFAULT_ADMIN_SETTINGS)
+  const [savedSettings, setSavedSettings] = useState(DEFAULT_ADMIN_SETTINGS)
+  const [isLoadingSettings, setIsLoadingSettings] = useState(true)
+  const [isSavingSettings, setIsSavingSettings] = useState(false)
   const [newCategoryInput, setNewCategoryInput] = useState('')
   const [errors, setErrors] = useState({})
   const [toastMessage, setToastMessage] = useState(null)
+
+  // Contact page messages (admin inbox, GET /api/contact)
+  const [contactMessages, setContactMessages] = useState([])
+  const [isLoadingContact, setIsLoadingContact] = useState(true)
+  const [contactError, setContactError] = useState('')
 
   const showToast = (type, text) => {
     setToastMessage({ type, text })
@@ -113,14 +143,58 @@ function AdminSettings() {
   }
 
   const hasUnsavedChanges = useMemo(
-    () => JSON.stringify(settings) !== JSON.stringify(DEFAULT_ADMIN_SETTINGS),
-    [settings]
+    () => JSON.stringify(settings) !== JSON.stringify(savedSettings),
+    [settings, savedSettings]
   )
 
   const isDefaultState = useMemo(
-    () => JSON.stringify(settings) === JSON.stringify(DEFAULT_ADMIN_SETTINGS),
-    [settings]
+    () =>
+      JSON.stringify(settings) === JSON.stringify(DEFAULT_ADMIN_SETTINGS) &&
+      JSON.stringify(savedSettings) === JSON.stringify(DEFAULT_ADMIN_SETTINGS),
+    [settings, savedSettings]
   )
+
+  // Load saved settings + contact messages on mount.
+  useEffect(() => {
+    let cancelled = false
+    const loadSettings = async () => {
+      try {
+        const response = await getSystemSettings()
+        if (cancelled) return
+        const merged = mergeWithDefaults(response?.settings)
+        setSettings(merged)
+        setSavedSettings(merged)
+      } catch (err) {
+        if (!cancelled) {
+          showToast(
+            'error',
+            err.message || 'Could not load saved system settings. Showing defaults.'
+          )
+        }
+      } finally {
+        if (!cancelled) setIsLoadingSettings(false)
+      }
+    }
+    const loadContactMessages = async () => {
+      try {
+        const response = await getContactMessages()
+        if (!cancelled) {
+          setContactMessages(Array.isArray(response?.messages) ? response.messages : [])
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setContactError(err.message || 'Could not load contact messages.')
+        }
+      } finally {
+        if (!cancelled) setIsLoadingContact(false)
+      }
+    }
+    loadSettings()
+    loadContactMessages()
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   // Field update helpers
   const updateField = (field, value) => {
@@ -180,27 +254,61 @@ function AdminSettings() {
     }))
   }
 
-  // There is no backend for system settings, so there is nothing real
-  // to save. The Save button is disabled; this handler only guards
-  // against Enter-key submits and says so.
-  const handleSave = (event) => {
-    event.preventDefault()
+  const validateSettings = (candidate) => {
     const nextErrors = {}
-    if (settings.appName.trim().length < 3) nextErrors.appName = 'App name must be at least 3 characters.'
-    if (emailError(settings.supportEmail)) nextErrors.supportEmail = emailError(settings.supportEmail)
-    if (Object.keys(nextErrors).length > 0) { setErrors(nextErrors); return }
-    showToast(
-      'info',
-      'System settings are not yet connected to the server — changes here are not saved.'
-    )
+    if (candidate.appName.trim().length < 3) nextErrors.appName = 'App name must be at least 3 characters.'
+    if (emailError(candidate.supportEmail)) nextErrors.supportEmail = emailError(candidate.supportEmail)
+    if (!Array.isArray(candidate.priorityLevels) || candidate.priorityLevels.length === 0) {
+      nextErrors.priorityLevels = 'Select at least one priority level.'
+    }
+    if (!Array.isArray(candidate.complaintCategories) || candidate.complaintCategories.length === 0) {
+      nextErrors.complaintCategories = 'Keep at least one complaint category.'
+    }
+    return nextErrors
   }
 
-  // Reset handler (restore system defaults)
-  const handleReset = () => {
+  // Save — real API call (PUT /api/settings).
+  const handleSave = async (event) => {
+    event.preventDefault()
+    if (isSavingSettings || isLoadingSettings) return
+    const nextErrors = validateSettings(settings)
+    if (Object.keys(nextErrors).length > 0) { setErrors(nextErrors); return }
+    setIsSavingSettings(true)
+    try {
+      const response = await saveSystemSettings(settings)
+      const saved = mergeWithDefaults(response?.settings || settings)
+      setSettings(saved)
+      setSavedSettings(saved)
+      setErrors({})
+      showToast('success', 'System settings saved successfully.')
+    } catch (err) {
+      showToast('error', err.message || 'Failed to save system settings. Please try again.')
+    } finally {
+      setIsSavingSettings(false)
+    }
+  }
+
+  // Reset handler (restore defaults and save them to the server)
+  const handleReset = async () => {
+    if (isSavingSettings || isLoadingSettings) return
     setSettings(DEFAULT_ADMIN_SETTINGS)
     setErrors({})
     setNewCategoryInput('')
-    showToast('info', 'Form restored to default values. These are not saved to the server.')
+    setIsSavingSettings(true)
+    try {
+      const response = await saveSystemSettings(DEFAULT_ADMIN_SETTINGS)
+      const saved = mergeWithDefaults(response?.settings || DEFAULT_ADMIN_SETTINGS)
+      setSettings(saved)
+      setSavedSettings(saved)
+      showToast('success', 'Settings reset to defaults and saved.')
+    } catch (err) {
+      showToast(
+        'error',
+        err.message || 'Reset values are shown but could not be saved. Press Save Changes to retry.'
+      )
+    } finally {
+      setIsSavingSettings(false)
+    }
   }
 
   const showSection = (sectionKey) =>
@@ -230,7 +338,7 @@ function AdminSettings() {
       >
         <div className="sidebar-header">
           <Link to="/" className="sidebar-logo">
-            <span className="sidebar-logo__icon" style={{ background: '#0284c7' }}>
+            <span className="sidebar-logo__icon" style={{ background: '#1e7fe0' }}>
               <ShieldCheck size={20} strokeWidth={2.4} />
             </span>
             <span>
@@ -341,7 +449,7 @@ function AdminSettings() {
           <div className="sidebar-user">
             <div
               className="sidebar-avatar"
-              style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
+              style={{ background: 'linear-gradient(135deg, #1e7fe0, #2563eb)' }}
             >{userInitials}</div>
             <div className="sidebar-user__info">
               <span className="sidebar-user__name">{displayName}</span>
@@ -387,12 +495,12 @@ function AdminSettings() {
               >
                 <div
                   className="profile-avatar-thumb"
-                  style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
+                  style={{ background: 'linear-gradient(135deg, #1e7fe0, #2563eb)' }}
                 >
                   {userInitials}
                 </div>
                 <span className="profile-menu-name">{displayName}</span>
-                <ChevronDown size={14} color="#64748b" />
+                <ChevronDown size={14} color="#5b6b82" />
               </button>
 
               {profileDropdownOpen && (
@@ -433,13 +541,20 @@ function AdminSettings() {
 
         {/* Settings Form Workspace */}
         <main className="admin-settings-content">
-          {/* Not Connected Banner */}
+          {/* Saved-on-server Banner */}
           <div className="admin-settings-demo-banner">
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
               <Info size={17} />
               <span>
-                <strong>System settings are not yet connected to the server — changes here are not saved.</strong>{' '}
-                The values below are the built-in defaults shown for reference until a settings API exists.
+                {isLoadingSettings ? (
+                  <strong>Loading your saved system settings...</strong>
+                ) : (
+                  <>
+                    <strong>System settings are saved on the server.</strong>{' '}
+                    Your saved values load automatically when you open this page — press
+                    Save Changes after editing.
+                  </>
+                )}
               </span>
             </div>
           </div>
@@ -659,7 +774,7 @@ function AdminSettings() {
                 <div className="admin-settings-card__header">
                   <div>
                     <h2 className="admin-settings-card__title">
-                      <ClipboardList size={18} style={{ color: '#7c3aed' }} />
+                      <ClipboardList size={18} style={{ color: '#1e7fe0' }} />
                       <span>2. Complaint Settings</span>
                     </h2>
                     <p className="admin-settings-card__desc">
@@ -1001,7 +1116,7 @@ function AdminSettings() {
                         </option>
                       </select>
                       <span className="admin-settings-hint">
-                        This setting is not connected to the server yet.
+                        Saved with your system settings when you press Save Changes.
                       </span>
                     </div>
                   </div>
@@ -1017,7 +1132,7 @@ function AdminSettings() {
                 <div className="admin-settings-card__header">
                   <div>
                     <h2 className="admin-settings-card__title">
-                      <Palette size={18} style={{ color: '#0284c7' }} />
+                      <Palette size={18} style={{ color: '#1e7fe0' }} />
                       <span>5. Appearance</span>
                     </h2>
                     <p className="admin-settings-card__desc">
@@ -1124,19 +1239,19 @@ function AdminSettings() {
             )}
 
             {/* ==============================================================
-                Sticky Action Footer (Save disabled — no server endpoint)
+                Sticky Action Footer
                 ============================================================== */}
             <div className="admin-settings-action-bar">
               <div>
                 {hasUnsavedChanges ? (
                   <span className="dirty-indicator">
                     <AlertCircle size={14} />
-                    Edits are not saved — system settings are not connected to the server yet
+                    You have unsaved changes — press Save Changes to store them.
                   </span>
                 ) : (
                   <span className="synced-indicator">
                     <CheckCircle2 size={15} />
-                    Showing built-in default values
+                    All settings are saved on the server.
                   </span>
                 )}
               </div>
@@ -1146,7 +1261,7 @@ function AdminSettings() {
                   type="button"
                   className="btn-admin-secondary"
                   onClick={handleReset}
-                  disabled={isDefaultState}
+                  disabled={isDefaultState || isSavingSettings || isLoadingSettings}
                 >
                   <RotateCcw size={15} />
                   <span>Reset</span>
@@ -1155,15 +1270,100 @@ function AdminSettings() {
                 <button
                   type="submit"
                   className="btn-admin-primary"
-                  disabled
-                  title="System settings are not yet connected to the server — saving is unavailable."
+                  disabled={isSavingSettings || isLoadingSettings}
                 >
                   <Save size={15} />
-                  <span>Save Changes</span>
+                  <span>{isSavingSettings ? 'Saving...' : 'Save Changes'}</span>
                 </button>
               </div>
             </div>
           </form>
+
+          {/* ==============================================================
+              Contact Messages (public Contact page submissions)
+              ============================================================== */}
+          <section
+            className="admin-settings-card"
+            aria-label="Contact Messages"
+            style={{ marginTop: '1.5rem' }}
+          >
+            <div className="admin-settings-card__header">
+              <div>
+                <h2 className="admin-settings-card__title">
+                  <Mail size={18} style={{ color: '#1e7fe0' }} />
+                  <span>Contact Messages ({contactMessages.length})</span>
+                </h2>
+                <p className="admin-settings-card__desc">
+                  Messages submitted from the public Contact page, newest first.
+                </p>
+              </div>
+            </div>
+            <div className="admin-settings-card__body">
+              {isLoadingContact ? (
+                <p style={{ fontSize: '0.88rem', color: 'var(--muted)' }}>
+                  Loading contact messages...
+                </p>
+              ) : contactError ? (
+                <p style={{ fontSize: '0.88rem', color: '#b91c1c' }}>{contactError}</p>
+              ) : contactMessages.length === 0 ? (
+                <p style={{ fontSize: '0.88rem', color: 'var(--muted)' }}>
+                  No contact messages yet. Messages sent from the Contact page will appear here.
+                </p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                  {contactMessages.map((msg) => (
+                    <article
+                      key={msg.id}
+                      style={{
+                        border: '1px solid #dbe7f5',
+                        borderRadius: '10px',
+                        padding: '0.85rem 1rem',
+                        background: '#f8fbff',
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          gap: '1rem',
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <strong style={{ color: 'var(--navy)', fontSize: '0.92rem' }}>
+                          {msg.subject}
+                        </strong>
+                        <span style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
+                          {msg.createdAt
+                            ? new Date(msg.createdAt).toLocaleString('en-US', {
+                                month: 'short',
+                                day: 'numeric',
+                                year: 'numeric',
+                                hour: 'numeric',
+                                minute: '2-digit',
+                              })
+                            : ''}
+                        </span>
+                      </div>
+                      <p style={{ fontSize: '0.82rem', color: 'var(--muted)', margin: '0.25rem 0' }}>
+                        {msg.fullName} • {msg.email}
+                      </p>
+                      <p
+                        style={{
+                          fontSize: '0.88rem',
+                          color: 'var(--slate)',
+                          margin: 0,
+                          lineHeight: 1.5,
+                          whiteSpace: 'pre-wrap',
+                        }}
+                      >
+                        {msg.message}
+                      </p>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
         </main>
       </div>
     </div>

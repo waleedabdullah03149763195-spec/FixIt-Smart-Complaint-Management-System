@@ -28,6 +28,7 @@ import {
   X,
 } from 'lucide-react'
 import {
+  addAdminRemark,
   assignTechnician,
   getAllComplaints,
   getAvailableTechnicians,
@@ -103,6 +104,9 @@ function AdminComplaints() {
   // Remarks Modal State
   const [remarksModalOpen, setRemarksModalOpen] = useState(false)
   const [remarkTicket, setRemarkTicket] = useState(null)
+  const [remarkText, setRemarkText] = useState('')
+  const [remarkError, setRemarkError] = useState('')
+  const [isSavingRemark, setIsSavingRemark] = useState(false)
 
   // Status Change Confirmation Modal State
   const [statusConfirmModalOpen, setStatusConfirmModalOpen] = useState(false)
@@ -279,7 +283,45 @@ function AdminComplaints() {
   // 2. Open Remarks Modal
   const handleOpenRemarksModal = (ticket) => {
     setRemarkTicket(ticket)
+    setRemarkText('')
+    setRemarkError('')
     setRemarksModalOpen(true)
+  }
+
+  // Save a new admin remark — real API call
+  // (POST /api/complaints/:id/remarks). The student sees it on their
+  // Complaint Details page.
+  const handleSaveRemark = async () => {
+    if (!remarkTicket || isSavingRemark) return
+    const text = remarkText.trim()
+    if (text.length < 3 || text.length > 1000) {
+      setRemarkError('Remark must be between 3 and 1000 characters.')
+      return
+    }
+    setIsSavingRemark(true)
+    setRemarkError('')
+    try {
+      const response = await addAdminRemark(remarkTicket.id, text)
+      const savedRemarks = Array.isArray(response?.complaint?.adminRemarks)
+        ? response.complaint.adminRemarks
+        : [...(remarkTicket.adminRemarks || []), response?.remark].filter(Boolean)
+      setRemarkTicket((prev) => (prev ? { ...prev, adminRemarks: savedRemarks } : prev))
+      setComplaints((prev) =>
+        prev.map((c) => (c.id === remarkTicket.id ? { ...c, adminRemarks: savedRemarks } : c))
+      )
+      setRemarkText('')
+      setToastMessage({ type: 'success', text: 'Admin remark saved successfully.' })
+      setReloadKey((k) => k + 1)
+    } catch (err) {
+      setRemarkError(err.message || 'Failed to save remark. Please try again.')
+      setToastMessage({
+        type: 'error',
+        text: err.message || 'Failed to save remark. Please try again.',
+      })
+    } finally {
+      setIsSavingRemark(false)
+      setTimeout(() => setToastMessage(null), 3500)
+    }
   }
 
 
@@ -375,7 +417,7 @@ function AdminComplaints() {
       >
         <div className="sidebar-header">
           <Link to="/" className="sidebar-logo">
-            <span className="sidebar-logo__icon" style={{ background: '#0284c7' }}>
+            <span className="sidebar-logo__icon" style={{ background: '#1e7fe0' }}>
               <ShieldCheck size={20} strokeWidth={2.4} />
             </span>
             <span>
@@ -486,7 +528,7 @@ function AdminComplaints() {
           <div className="sidebar-user">
             <div
               className="sidebar-avatar"
-              style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
+              style={{ background: 'linear-gradient(135deg, #1e7fe0, #2563eb)' }}
             >{userInitials}</div>
             <div className="sidebar-user__info">
               <span className="sidebar-user__name">{displayName}</span>
@@ -556,12 +598,12 @@ function AdminComplaints() {
               >
                 <div
                   className="profile-avatar-thumb"
-                  style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
+                  style={{ background: 'linear-gradient(135deg, #1e7fe0, #2563eb)' }}
                 >
                   {userInitials}
                 </div>
                 <span className="profile-menu-name">{displayName}</span>
-                <ChevronDown size={14} color="#64748b" />
+                <ChevronDown size={14} color="#5b6b82" />
               </button>
 
               {profileDropdownOpen && (
@@ -938,7 +980,7 @@ function AdminComplaints() {
                                   width: '24px',
                                   height: '24px',
                                   borderRadius: '50%',
-                                  background: '#e2e8f0',
+                                  background: '#dbe7f5',
                                   fontSize: '0.65rem',
                                   fontWeight: 700,
                                   display: 'grid',
@@ -1150,7 +1192,7 @@ function AdminComplaints() {
                           <span
                             style={{
                               fontSize: '0.75rem',
-                              background: '#f1f5f9',
+                              background: '#eaf2fe',
                               color: '#475569',
                               fontWeight: 700,
                               padding: '0.2rem 0.5rem',
@@ -1233,16 +1275,26 @@ function AdminComplaints() {
                     marginBottom: '0.5rem',
                   }}
                 >
-                  Previous Remarks ({remarkTicket.remarks?.length || 0})
+                  Previous Remarks ({remarkTicket.adminRemarks?.length || 0})
                 </label>
 
-                {remarkTicket.remarks && remarkTicket.remarks.length > 0 ? (
+                {remarkTicket.adminRemarks && remarkTicket.adminRemarks.length > 0 ? (
                   <div className="modal-remarks-history">
-                    {remarkTicket.remarks.map((r) => (
-                      <div key={r.id} className="remark-bubble">
+                    {remarkTicket.adminRemarks.map((r, index) => (
+                      <div key={r.id || index} className="remark-bubble">
                         <div className="remark-meta">
-                          <span className="remark-author">{r.author}</span>
-                          <span>{r.time}</span>
+                          <span className="remark-author">{r.author || 'Admin'}</span>
+                          <span>
+                            {r.createdAt
+                              ? new Date(r.createdAt).toLocaleString('en-US', {
+                                  month: 'short',
+                                  day: 'numeric',
+                                  year: 'numeric',
+                                  hour: 'numeric',
+                                  minute: '2-digit',
+                                })
+                              : ''}
+                          </span>
                         </div>
                         <p style={{ margin: 0, color: 'var(--slate)', lineHeight: 1.4 }}>{r.text}</p>
                       </div>
@@ -1255,20 +1307,48 @@ function AdminComplaints() {
                 )}
               </div>
 
-              {/* No backend endpoint stores remarks yet — coming soon. */}
-              <p
-                style={{
-                  fontSize: '0.82rem',
-                  color: 'var(--muted)',
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '8px',
-                  padding: '0.6rem 0.75rem',
-                }}
-              >
-                Admin remarks are coming soon — remarks are not saved to the
-                server yet, so nothing entered here would be kept.
-              </p>
+              {/* Add a new remark — saved to the server and shown to the student */}
+              <div>
+                <label
+                  htmlFor="admin-remark-text"
+                  style={{
+                    display: 'block',
+                    fontSize: '0.82rem',
+                    fontWeight: 700,
+                    color: 'var(--navy)',
+                    marginBottom: '0.5rem',
+                  }}
+                >
+                  Add Admin Remark
+                </label>
+                <textarea
+                  id="admin-remark-text"
+                  rows="3"
+                  maxLength={1000}
+                  placeholder="Write a remark for this ticket (the student will see it)..."
+                  value={remarkText}
+                  onChange={(e) => {
+                    setRemarkText(e.target.value)
+                    setRemarkError('')
+                  }}
+                  aria-invalid={Boolean(remarkError)}
+                  style={{
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    border: remarkError ? '1px solid #dc2626' : '1px solid #dbe7f5',
+                    borderRadius: '8px',
+                    padding: '0.6rem 0.75rem',
+                    fontSize: '0.88rem',
+                    fontFamily: 'inherit',
+                    resize: 'vertical',
+                  }}
+                />
+                {remarkError && (
+                  <p style={{ fontSize: '0.8rem', color: '#b91c1c', marginTop: '0.35rem' }}>
+                    {remarkError}
+                  </p>
+                )}
+              </div>
             </div>
 
             <div className="modal-footer">
@@ -1278,6 +1358,14 @@ function AdminComplaints() {
                 onClick={() => setRemarksModalOpen(false)}
               >
                 Close
+              </button>
+              <button
+                type="button"
+                className="btn-settings-save"
+                onClick={handleSaveRemark}
+                disabled={isSavingRemark}
+              >
+                {isSavingRemark ? 'Saving...' : 'Save Remark'}
               </button>
             </div>
           </div>

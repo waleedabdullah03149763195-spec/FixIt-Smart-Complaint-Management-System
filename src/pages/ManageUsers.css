@@ -6,7 +6,7 @@
 .manage-users-layout {
   display: flex;
   min-height: 100vh;
-  background: #f4f6fa;
+  background: #eef5ff;
   color: var(--slate);
   position: relative;
 }
@@ -69,7 +69,7 @@
 
 .user-stat-card:hover {
   transform: translateY(-1px);
-  border-color: #cbd5e1;
+  border-color: #c3d7f2;
 }
 
 .user-stat-card--active {
@@ -200,14 +200,14 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--muted);
-  background: #f8fafc;
+  background: #f4f8ff;
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
 }
 
 .manage-users-table td {
   padding: 1rem 1.25rem;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid #eaf2fe;
   color: var(--slate);
   vertical-align: middle;
 }
@@ -217,7 +217,7 @@
 }
 
 .manage-users-table tbody tr:hover {
-  background-color: #fafcff;
+  background-color: #fbfdff;
 }
 
 /* User cell elements */
@@ -250,7 +250,7 @@
 .student-id-code {
   font-family: monospace;
   font-weight: 600;
-  background: #f1f5f9;
+  background: #eaf2fe;
   padding: 0.2rem 0.5rem;
   border-radius: 6px;
   font-size: 0.82rem;
@@ -276,9 +276,9 @@
 }
 
 .badge-user-status--inactive {
-  background: #f1f5f9;
-  color: #64748b;
-  border: 1px solid #e2e8f0;
+  background: #eaf2fe;
+  color: #5b6b82;
+  border: 1px solid #dbe7f5;
 }
 
 .badge-user-status--pending {
@@ -325,7 +325,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: 0.5rem;
-  border-top: 1px solid #f1f5f9;
+  border-top: 1px solid #eaf2fe;
   padding-top: 0.75rem;
 }
 
@@ -337,8 +337,8 @@
   align-items: center;
   gap: 1.25rem;
   padding: 1.25rem;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: #f4f8ff;
+  border: 1px solid #dbe7f5;
   border-radius: 12px;
 }
 
@@ -365,7 +365,7 @@
 
 .user-detail-tile {
   background: #ffffff;
-  border: 1px solid #f1f5f9;
+  border: 1px solid #eaf2fe;
   border-radius: 10px;
   padding: 0.75rem 1rem;
   display: flex;

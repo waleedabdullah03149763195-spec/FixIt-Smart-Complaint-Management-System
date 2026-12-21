@@ -3,7 +3,7 @@
   position: relative;
   padding: 4.5rem 0 3.5rem;
   overflow: hidden;
-  background: linear-gradient(180deg, #f8fbff 0%, #ffffff 75%);
+  background: linear-gradient(180deg, #f5f9ff 0%, #ffffff 75%);
   text-align: center;
 }
 
@@ -157,7 +157,7 @@
   padding: 0.85rem 1rem;
   font: inherit;
   color: var(--slate);
-  background: #fcfdff;
+  background: #fbfdff;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
   resize: vertical;
 }

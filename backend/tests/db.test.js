@@ -14,7 +14,7 @@ const hasDb = Boolean(
 
 async function resetSchema() {
   await query(
-    'DROP TABLE IF EXISTS notifications, feedback, complaints, users CASCADE'
+    'DROP TABLE IF EXISTS notifications, feedback, complaints, contact_messages, system_settings, users CASCADE'
   )
   const schemaPath = path.join(
     path.dirname(fileURLToPath(import.meta.url)),
@@ -34,7 +34,7 @@ describe('Postgres schema', { skip: !hasDb }, () => {
     await pool.end()
   })
 
-  it('creates all four tables', async () => {
+  it('creates all core tables', async () => {
     const result = await query(
       `SELECT table_name FROM information_schema.tables
         WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
@@ -45,6 +45,8 @@ describe('Postgres schema', { skip: !hasDb }, () => {
     assert.ok(tables.includes('complaints'))
     assert.ok(tables.includes('feedback'))
     assert.ok(tables.includes('notifications'))
+    assert.ok(tables.includes('system_settings'))
+    assert.ok(tables.includes('contact_messages'))
   })
 
   it('enforces unique email and unique student/staff id', async () => {

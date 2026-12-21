@@ -174,14 +174,14 @@ function ComplaintDetails() {
                 width: '64px',
                 height: '64px',
                 borderRadius: '50%',
-                background: '#f8fafc',
-                color: '#3b82f6',
+                background: '#f4f8ff',
+                color: '#38bdf8',
                 display: 'grid',
                 placeItems: 'center',
                 margin: '0 auto 1.5rem',
               }}
             >
-              <div className="spinner" style={{ width: '32px', height: '32px', border: '3px solid #e5e7eb', borderTop: '3px solid #3b82f6', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
+              <div className="spinner" style={{ width: '32px', height: '32px', border: '3px solid #e5e7eb', borderTop: '3px solid #38bdf8', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
             </div>
             <h2>Loading Complaint Details</h2>
             <p>
@@ -504,7 +504,7 @@ function ComplaintDetails() {
                       Close
                     </button>
                   </div>
-                  <p style={{ fontSize: '0.82rem', color: '#64748b' }}>
+                  <p style={{ fontSize: '0.82rem', color: '#5b6b82' }}>
                     Status update on {complaint.id} was recorded.
                   </p>
                 </div>
@@ -762,19 +762,38 @@ function ComplaintDetails() {
               </div>
 
               {/* Administrative Remarks */}
-              {complaint.adminRemarks && (
-                <div className="detail-card">
-                  <div className="detail-card__header">
-                    <h2 className="detail-card__title">
-                      <Sparkles size={18} style={{ color: 'var(--primary)' }} />
-                      <span>Campus Administration Remarks</span>
-                    </h2>
+              {Array.isArray(complaint.adminRemarks) &&
+                complaint.adminRemarks.length > 0 && (
+                  <div className="detail-card">
+                    <div className="detail-card__header">
+                      <h2 className="detail-card__title">
+                        <Sparkles size={18} style={{ color: 'var(--primary)' }} />
+                        <span>Campus Administration Remarks</span>
+                      </h2>
+                    </div>
+                    {complaint.adminRemarks.map((remark, index) => (
+                      <div
+                        key={remark.id || index}
+                        className="remarks-box remarks-box--admin"
+                        style={index > 0 ? { marginTop: '0.6rem' } : undefined}
+                      >
+                        <p style={{ margin: 0 }}>{remark.text}</p>
+                        <p
+                          style={{
+                            margin: '0.4rem 0 0',
+                            fontSize: '0.78rem',
+                            color: 'var(--muted)',
+                          }}
+                        >
+                          {remark.author || 'Admin'}
+                          {remark.createdAt
+                            ? ` • ${formatUserDate(remark.createdAt, { withTime: true })}`
+                            : ''}
+                        </p>
+                      </div>
+                    ))}
                   </div>
-                  <div className="remarks-box remarks-box--admin">
-                    {complaint.adminRemarks}
-                  </div>
-                </div>
-              )}
+                )}
 
               {/* Technician Remarks */}
               {complaint.technicianRemarks && (
@@ -856,7 +875,7 @@ function ComplaintDetails() {
                         <div className="timeline-dot" aria-hidden="true">
                           {event.status === 'completed' && <Check size={16} />}
                           {event.status === 'current' && <Clock size={16} />}
-                          {event.status === 'upcoming' && <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#cbd5e1' }} />}
+                          {event.status === 'upcoming' && <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#c3d7f2' }} />}
                         </div>
                         <div className="timeline-body">
                           <div className="timeline-body-header">
@@ -963,7 +982,7 @@ function ComplaintDetails() {
               {/* Maintenance Hotline Support Help Card */}
               <div
                 className="detail-card"
-                style={{ background: 'linear-gradient(145deg, #0f172a, #1e3a8a)', color: '#ffffff', border: 'none' }}
+                style={{ background: 'linear-gradient(145deg, #081733, #1e3a8a)', color: '#ffffff', border: 'none' }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                   <HelpCircle size={22} style={{ color: '#93c5fd' }} />
@@ -976,7 +995,7 @@ function ComplaintDetails() {
                 <a
                   href="tel:+18005553494"
                   className="btn btn-primary"
-                  style={{ background: '#ffffff', color: '#0f172a', fontWeight: '700', width: 'fit-content' }}
+                  style={{ background: '#ffffff', color: '#081733', fontWeight: '700', width: 'fit-content' }}
                 >
                   <Phone size={14} />
                   <span>Call Maintenance (Ext 404)</span>
@@ -1055,7 +1074,7 @@ function ComplaintDetails() {
                     disabled={isSubmittingFeedback || hasSubmittedFeedback}
                     maxLength={1000}
                   />
-                  <div style={{ fontSize: '0.75rem', color: '#64748b', textAlign: 'right', marginTop: '0.25rem' }}>
+                  <div style={{ fontSize: '0.75rem', color: '#5b6b82', textAlign: 'right', marginTop: '0.25rem' }}>
                     {feedbackComment.length}/1000 characters
                   </div>
                 </div>

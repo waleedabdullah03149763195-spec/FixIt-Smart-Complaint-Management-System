@@ -16,7 +16,7 @@ function ProtectedRoute({ allowedRoles, children }) {
           display: 'grid',
           placeItems: 'center',
           fontFamily: 'var(--font-sans, system-ui, sans-serif)',
-          color: 'var(--navy, #0f172a)',
+          color: 'var(--navy, #081733)',
         }}
       >
         <span>Verifying session...</span>

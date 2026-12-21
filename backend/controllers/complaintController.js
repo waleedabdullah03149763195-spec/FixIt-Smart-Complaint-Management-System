@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import {
   COMPLAINT_PRIORITIES,
   COMPLAINT_STATUSES,
@@ -7,6 +8,7 @@ import {
   findComplaints,
   findTechnicians,
   updateComplaintById,
+  appendAdminRemark,
 } from '../models/Complaint.js'
 import { findUserById } from '../models/User.js'
 import { isUuid } from '../models/helpers.js'
@@ -782,6 +784,49 @@ export async function removeTechnicianAssignment(req, res, next) {
     return res.status(200).json({
       success: true,
       message: 'Technician assignment removed successfully.',
+      complaint,
+    })
+  } catch (error) {
+    return next(error)
+  }
+}
+
+/**
+ * POST /api/complaints/:id/remarks
+ * Appends an admin remark to a complaint (admin only). The remark is
+ * stored on the complaint and shown to the student on Complaint Details.
+ */
+export async function addAdminRemark(req, res, next) {
+  try {
+    const { id } = req.params
+    if (!isUuid(id)) {
+      return next(createHttpError(400, 'Invalid complaint ID.'))
+    }
+    const payload =
+      req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {}
+    const text = typeof payload.text === 'string' ? payload.text.trim() : ''
+    if (text.length < 3 || text.length > 1000) {
+      return next(
+        createHttpError(400, 'Validation failed.', {
+          text: 'Remark must be between 3 and 1000 characters.',
+        })
+      )
+    }
+    const remark = {
+      id: randomUUID(),
+      author: req.user.fullName || 'Admin',
+      authorId: req.user._id,
+      text,
+      createdAt: new Date().toISOString(),
+    }
+    const complaint = await appendAdminRemark(id, remark)
+    if (!complaint) {
+      return next(createHttpError(404, 'Complaint not found.'))
+    }
+    return res.status(201).json({
+      success: true,
+      message: 'Admin remark saved successfully.',
+      remark,
       complaint,
     })
   } catch (error) {

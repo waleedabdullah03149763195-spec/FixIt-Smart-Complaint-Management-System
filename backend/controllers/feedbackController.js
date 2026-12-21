@@ -4,6 +4,7 @@ import {
   findFeedback,
   findFeedbackByComplaintAndUser,
   findFeedbackById,
+  updateFeedbackReview,
 } from '../models/Feedback.js'
 import { isUuid } from '../models/helpers.js'
 import { createHttpError } from '../middleware/errorHandler.js'
@@ -304,6 +305,67 @@ export async function getFeedbackById(req, res, next) {
 
     return res.status(200).json({
       success: true,
+      feedback,
+    })
+  } catch (error) {
+    return next(error)
+  }
+}
+
+/**
+ * PATCH /api/feedback/:id/review
+ * Saves the admin's internal note and/or reviewed flag (admin only).
+ */
+export async function reviewFeedback(req, res, next) {
+  try {
+    const { id } = req.params
+    if (!isUuid(id)) {
+      return next(createHttpError(400, 'Invalid feedback ID.'))
+    }
+    const payload =
+      req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {}
+    const errors = {}
+    const updates = {}
+
+    for (const key of Object.keys(payload)) {
+      if (key !== 'adminNote' && key !== 'reviewed') {
+        errors[key] = `Protected or unsupported field: ${key}.`
+      }
+    }
+    if (payload.adminNote !== undefined) {
+      if (typeof payload.adminNote !== 'string') {
+        errors.adminNote = 'Admin note must be a valid string.'
+      } else if (payload.adminNote.trim().length > 1000) {
+        errors.adminNote = 'Admin note cannot exceed 1000 characters.'
+      } else {
+        updates.adminNote = payload.adminNote.trim()
+      }
+    }
+    if (payload.reviewed !== undefined) {
+      if (typeof payload.reviewed !== 'boolean') {
+        errors.reviewed = 'Reviewed must be true or false.'
+      } else {
+        updates.reviewed = payload.reviewed
+      }
+    }
+    if (Object.keys(errors).length > 0) {
+      return next(createHttpError(400, 'Validation failed.', errors))
+    }
+    if (Object.keys(updates).length === 0) {
+      return next(
+        createHttpError(400, 'Validation failed.', {
+          adminNote: 'Provide an admin note and/or the reviewed flag.',
+        })
+      )
+    }
+
+    const feedback = await updateFeedbackReview(id, updates)
+    if (!feedback) {
+      return next(createHttpError(404, 'Feedback not found.'))
+    }
+    return res.status(200).json({
+      success: true,
+      message: 'Feedback review saved successfully.',
       feedback,
     })
   } catch (error) {

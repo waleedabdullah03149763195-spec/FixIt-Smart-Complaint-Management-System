@@ -31,12 +31,14 @@ import {
 } from 'lucide-react'
 import './AdminReports.css'
 import { useAuth } from '../context/AuthContext'
+import { BarChart, DonutChart, HorizontalBars } from '../components/Charts'
+import { datedFilename, downloadCsv, downloadPdfReport } from '../utils/exportReport'
 
 // Department definitions
 const DEPARTMENTS = [
   { id: 'Electrical', name: 'Electrical & Power', color: '#2563eb' },
   { id: 'Plumbing', name: 'Plumbing Services', color: '#0891b2' },
-  { id: 'IT Support', name: 'IT Support', color: '#7c3aed' },
+  { id: 'IT Support', name: 'IT Support', color: '#1e7fe0' },
   { id: 'Civil Maintenance', name: 'Civil Maintenance', color: '#d97706' },
   { id: 'Cleaning', name: 'Cleaning & Custodial', color: '#059669' },
   { id: 'General Maintenance', name: 'General Maintenance', color: '#475569' },
@@ -153,7 +155,10 @@ function AdminReports() {
     return {
       totalComplaints: overviewData.totalComplaints || 0,
       resolvedComplaints: overviewData.resolvedComplaints || 0,
-      unresolvedComplaints: overviewData.pendingComplaints + overviewData['in-progressComplaints'] + overviewData.assignedComplaints || 0,
+      unresolvedComplaints:
+        (overviewData.pendingComplaints || 0) +
+        (overviewData.inProgressComplaints || 0) +
+        (overviewData.assignedComplaints || 0),
       resolutionRate: overviewData.totalComplaints > 0 
         ? Math.round((overviewData.resolvedComplaints / overviewData.totalComplaints) * 100)
         : 0,
@@ -192,68 +197,79 @@ function AdminReports() {
 
   // Export the loaded report data as a real CSV download
   const handleExportCSV = () => {
-    const esc = (value) => {
-      const text = value === null || value === undefined ? '' : String(value)
-      return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
-    }
-    const lines = []
-    lines.push('FixIt Report')
-    lines.push(`Generated,${new Date().toISOString()}`)
-    lines.push(`Date Range,${activeDateRangeLabel}`)
-    lines.push('')
-    lines.push('Summary')
-    lines.push('Metric,Value')
-    lines.push(`Total Complaints,${summaryStats.totalComplaints}`)
-    lines.push(`Resolved Complaints,${summaryStats.resolvedComplaints}`)
-    lines.push(`Unresolved Complaints,${summaryStats.unresolvedComplaints}`)
-    lines.push(`Resolution Rate %,${summaryStats.resolutionRate}`)
-    lines.push(`Avg Resolution Hours,${summaryStats.avgResolutionHours}`)
-    lines.push(`Total Users,${summaryStats.totalUsers}`)
-    lines.push(`Total Technicians,${summaryStats.totalTechnicians}`)
-    lines.push('')
-    lines.push('Complaints by Status')
-    lines.push('Status,Count')
-    for (const [status, count] of Object.entries(processedData.byStatus || {})) {
-      lines.push(`${esc(status)},${count}`)
-    }
-    lines.push('')
-    lines.push('Complaints by Category')
-    lines.push('Category,Count')
-    for (const row of processedData.categories || []) {
-      lines.push(`${esc(row.category)},${row.count || 0}`)
-    }
-    lines.push('')
-    lines.push('Complaints by Month')
-    lines.push('Month,Count')
-    for (const row of processedData.monthly || []) {
-      lines.push(`${esc(row.label)},${row.count || 0}`)
-    }
-    lines.push('')
-    lines.push('Technicians')
-    lines.push('Name,Department,Total Assigned,Assigned,In Progress,Resolved,Active Workload')
-    for (const tech of processedTechnicians) {
-      lines.push(
-        [
-          esc(tech.name),
-          esc(tech.department),
-          tech.totalAssigned,
-          tech.assignedCount,
-          tech.inProgressCount,
-          tech.resolvedCount,
-          tech.activeWorkload,
-        ].join(',')
-      )
-    }
-    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `fixit-report-${new Date().toISOString().split('T')[0]}.csv`
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    URL.revokeObjectURL(url)
-    showToast('success', 'Report exported as CSV.')
+    const rows = [
+      ['FixIt Report'],
+      ['Generated', new Date().toISOString()],
+      ['Date Range', activeDateRangeLabel],
+      [],
+      ['Summary'],
+      ['Metric', 'Value'],
+      ['Total Complaints', summaryStats.totalComplaints],
+      ['Resolved Complaints', summaryStats.resolvedComplaints],
+      ['Unresolved Complaints', summaryStats.unresolvedComplaints],
+      ['Resolution Rate %', summaryStats.resolutionRate],
+      ['Avg Resolution Hours', summaryStats.avgResolutionHours],
+      ['Total Users', summaryStats.totalUsers],
+      ['Total Technicians', summaryStats.totalTechnicians],
+      [],
+      ['Complaints by Status'],
+      ['Status', 'Count'],
+      ...Object.entries(processedData.byStatus || {}).map(([status, count]) => [status, count]),
+      [],
+      ['Complaints by Category'],
+      ['Category', 'Count'],
+      ...(processedData.categories || []).map((row) => [row.category, row.count || 0]),
+      [],
+      ['Complaints by Month'],
+      ['Month', 'Count'],
+      ...(processedData.monthly || []).map((row) => [row.label, row.count || 0]),
+      [],
+      ['Technicians'],
+      ['Name', 'Department', 'Total Assigned', 'Assigned', 'In Progress', 'Resolved', 'Active Workload'],
+      ...processedTechnicians.map((tech) => [
+        tech.name,
+        tech.department,
+        tech.totalAssigned,
+        tech.assignedCount,
+        tech.inProgressCount,
+        tech.resolvedCount,
+        tech.activeWorkload,
+      ]),
+    ]
+    const filename = downloadCsv(datedFilename('fixit-report', 'csv'), rows)
+    showToast('success', `Report exported as CSV (${filename}).`)
+  }
+
+  // Download the same live report as a real multi-page PDF
+  const handleExportPDF = () => {
+    const statusLine = Object.entries(processedData.byStatus || {})
+      .map(([status, count]) => `${status} ${count}`)
+      .join(', ')
+    const categoryLine = (processedData.categories || [])
+      .map((row) => `${row.category} ${row.count || 0}`)
+      .join(', ')
+    const filename = downloadPdfReport({
+      filename: datedFilename('fixit-report', 'pdf'),
+      title: 'Reports & Analytics',
+      subtitle: activeDateRangeLabel,
+      summary: [
+        `Total complaints: ${summaryStats.totalComplaints}  |  Resolved: ${summaryStats.resolvedComplaints} (${summaryStats.resolutionRate}%)  |  Unresolved: ${summaryStats.unresolvedComplaints}`,
+        `Average resolution time: ${summaryStats.avgResolutionHours}h  |  Users: ${summaryStats.totalUsers}  |  Technicians: ${summaryStats.totalTechnicians}`,
+        statusLine ? `By status: ${statusLine}` : 'By status: no data yet',
+        categoryLine ? `By category: ${categoryLine}` : 'By category: no data yet',
+      ],
+      headers: ['Technician', 'Department', 'Total Assigned', 'Assigned', 'In Progress', 'Resolved', 'Active Workload'],
+      rows: processedTechnicians.map((tech) => [
+        tech.name,
+        tech.department,
+        tech.totalAssigned,
+        tech.assignedCount,
+        tech.inProgressCount,
+        tech.resolvedCount,
+        tech.activeWorkload,
+      ]),
+    })
+    showToast('success', `Report downloaded as PDF (${filename}).`)
   }
 
   // Handle print
@@ -279,7 +295,7 @@ function AdminReports() {
       >
         <div className="sidebar-header">
           <Link to="/" className="sidebar-logo">
-            <span className="sidebar-logo__icon" style={{ background: '#0284c7' }}>
+            <span className="sidebar-logo__icon" style={{ background: '#1e7fe0' }}>
               <ShieldCheck size={20} strokeWidth={2.4} />
             </span>
             <span>
@@ -390,7 +406,7 @@ function AdminReports() {
           <div className="sidebar-user">
             <div
               className="sidebar-avatar"
-              style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
+              style={{ background: 'linear-gradient(135deg, #1e7fe0, #2563eb)' }}
             >{userInitials}</div>
             <div className="sidebar-user__info">
               <span className="sidebar-user__name">{displayName}</span>
@@ -437,6 +453,17 @@ function AdminReports() {
 
             <button
               type="button"
+              className="btn-report-outline"
+              onClick={handleExportPDF}
+              title="Download report as PDF"
+              disabled={isLoading}
+            >
+              <FileText size={16} />
+              <span>Download PDF</span>
+            </button>
+
+            <button
+              type="button"
               className="btn-report-primary"
               onClick={handleExportCSV}
               title="Download filtered report as CSV"
@@ -470,12 +497,12 @@ function AdminReports() {
               >
                 <div
                   className="profile-avatar-thumb"
-                  style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
+                  style={{ background: 'linear-gradient(135deg, #1e7fe0, #2563eb)' }}
                 >
                   {userInitials}
                 </div>
                 <span className="profile-menu-name">{displayName}</span>
-                <ChevronDown size={14} color="#64748b" />
+                <ChevronDown size={14} color="#5b6b82" />
               </button>
 
               {profileDropdownOpen && (
@@ -756,9 +783,66 @@ function AdminReports() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
                   <AlertCircle size={17} />
                   <span>
-                    <strong>Live Analytics Data:</strong> Showing real backend API data. Some charts and detailed breakdowns are simplified in this version.
+                    <strong>Live Analytics Data:</strong> Showing real backend API data with status, category and monthly breakdowns.
                   </span>
                 </div>
+              </div>
+
+              {/* Charts from the live report data */}
+              <div className="fx-charts-grid">
+                <div className="fx-chart-card">
+                  <div className="fx-chart-card__header">
+                    <h2 className="fx-chart-card__title">Complaints by Status</h2>
+                    <span className="fx-chart-card__sub">{summaryStats.resolutionRate}% resolved</span>
+                  </div>
+                  <DonutChart
+                    title="Complaints by status"
+                    centerLabel="Complaints"
+                    data={[
+                      ['pending', 'Pending', '#f59e0b'],
+                      ['approved', 'Approved', '#38bdf8'],
+                      ['assigned', 'Assigned', '#2563eb'],
+                      ['in-progress', 'In Progress', '#1d4ed8'],
+                      ['resolved', 'Resolved', '#059669'],
+                      ['rejected', 'Rejected', '#dc2626'],
+                    ].map(([key, label, color]) => ({
+                      label,
+                      color,
+                      value: processedData.byStatus?.[key] || 0,
+                    }))}
+                    emptyText="No complaints reported yet."
+                  />
+                </div>
+                <div className="fx-chart-card">
+                  <div className="fx-chart-card__header">
+                    <h2 className="fx-chart-card__title">Complaints by Category</h2>
+                    <span className="fx-chart-card__sub">Volume</span>
+                  </div>
+                  <HorizontalBars
+                    title="Complaints by category"
+                    data={(processedData.categories || []).map((row) => ({
+                      label: row.category,
+                      value: row.count || 0,
+                    }))}
+                    emptyText="No category data yet."
+                  />
+                </div>
+                {(processedData.monthly || []).length > 0 && (
+                  <div className="fx-chart-card fx-chart-card--wide">
+                    <div className="fx-chart-card__header">
+                      <h2 className="fx-chart-card__title">Monthly Complaint Volume</h2>
+                      <span className="fx-chart-card__sub">Logged per month</span>
+                    </div>
+                    <BarChart
+                      title="Monthly complaint volume"
+                      data={processedData.monthly.map((row) => ({
+                        label: row.label || row.month || '',
+                        value: row.count || 0,
+                      }))}
+                      emptyText="No monthly data yet."
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Data Summary */}
@@ -794,7 +878,7 @@ function AdminReports() {
                     <div className="data-availability-note">
                       <p>
                         <strong>Note:</strong> The reports system is connected to live backend APIs. 
-                        Advanced charts and detailed breakdowns would be implemented with complete data processing.
+                        Use Export CSV or Download PDF above to save this report.
                       </p>
                     </div>
                   </div>

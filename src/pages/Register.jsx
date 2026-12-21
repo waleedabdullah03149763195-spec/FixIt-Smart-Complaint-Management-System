@@ -15,7 +15,9 @@ import {
   ShieldCheck,
   Sparkles,
   User,
+  UserPlus,
   Wrench,
+  Zap,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import './Register.css'
@@ -224,16 +226,21 @@ function Register() {
             <Wrench size={18} strokeWidth={2.4} />
           </span>
           <span>FixIt</span>
+          <span className="auth-tagline">Report · Track · Resolve</span>
         </Link>
 
         <div className="register-branding__content">
           <p className="register-branding__eyebrow">Smart Maintenance Platform</p>
-          <h1>Join FixIt Today</h1>
+          <h1>Smart Complaint &amp; Maintenance Management</h1>
           <p className="register-branding__description">
-            Register to report campus maintenance issues, monitor technician progress in real time,
-            and keep our campus environment safe and functional.
+A better campus, together. Report issues, track progress and get them resolved.
           </p>
 
+          <ul className="auth-features">
+            <li><span className="auth-features__icon"><Zap size={17} /></span>Fast Complaint Submission</li>
+            <li><span className="auth-features__icon"><ShieldCheck size={17} /></span>Real-Time Tracking</li>
+            <li><span className="auth-features__icon"><CheckCircle2 size={17} /></span>Transparent Process</li>
+          </ul>
           <div className="register-visual" aria-hidden="true">
             <div className="register-visual__card">
               <div className="register-visual__header">
@@ -347,8 +354,9 @@ function Register() {
           ) : (
             <>
               <div className="register-panel__header">
-                <h2>Create an Account</h2>
-                <p>Fill in your student information to get started with FixIt.</p>
+                <div className="auth-avatar-badge" aria-hidden="true"><UserPlus size={26} /></div>
+                <h2>Create Account</h2>
+                <p>Join FixIt and get started</p>
               </div>
 
               <form className="register-form" onSubmit={handleSubmit} noValidate>

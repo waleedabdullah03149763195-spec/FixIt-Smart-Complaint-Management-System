@@ -27,7 +27,7 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import { getAllFeedback } from '../services/feedbackService'
+import { getAllFeedback, reviewFeedback } from '../services/feedbackService'
 import './AdminFeedback.css'
 import { useAuth } from '../context/AuthContext'
 
@@ -57,6 +57,8 @@ function normalizeAdminFeedbackForUI(raw) {
     rating: raw.rating || 0,
     comment: raw.comments || '',
     suggestion: raw.suggestion || '',
+    adminNote: raw.adminNote || '',
+    reviewed: Boolean(raw.reviewed),
     submittedDate,
     displayDate,
   }
@@ -104,6 +106,10 @@ function AdminFeedback() {
 
   // View / Admin Notes Modal state
   const [selectedFeedback, setSelectedFeedback] = useState(null)
+  const [adminNoteInput, setAdminNoteInput] = useState('')
+  const [reviewedInput, setReviewedInput] = useState(false)
+  const [isSavingReview, setIsSavingReview] = useState(false)
+  const [reviewError, setReviewError] = useState('')
 
   // Fetch feedback data
   useEffect(() => {
@@ -248,6 +254,43 @@ function AdminFeedback() {
   // Open full feedback modal
   const handleOpenModal = (item) => {
     setSelectedFeedback(item)
+    setAdminNoteInput(item.adminNote || '')
+    setReviewedInput(Boolean(item.reviewed))
+    setReviewError('')
+  }
+
+  // Save the internal note + reviewed flag — real API call
+  // (PATCH /api/feedback/:id/review).
+  const handleSaveReview = async () => {
+    if (!selectedFeedback || isSavingReview) return
+    const adminNote = adminNoteInput.trim()
+    if (adminNote.length > 1000) {
+      setReviewError('Admin note cannot exceed 1000 characters.')
+      return
+    }
+    setIsSavingReview(true)
+    setReviewError('')
+    try {
+      const response = await reviewFeedback(selectedFeedback.id, {
+        adminNote,
+        reviewed: reviewedInput,
+      })
+      const saved = normalizeAdminFeedbackForUI(response?.feedback) || {
+        ...selectedFeedback,
+        adminNote,
+        reviewed: reviewedInput,
+      }
+      setFeedbackList((prev) =>
+        prev.map((item) => (item.id === saved.id ? { ...item, ...saved } : item))
+      )
+      setSelectedFeedback((prev) => (prev ? { ...prev, ...saved } : prev))
+      showToast('success', 'Feedback review saved successfully.')
+    } catch (err) {
+      setReviewError(err.message || 'Failed to save review. Please try again.')
+      showToast('error', err.message || 'Failed to save review. Please try again.')
+    } finally {
+      setIsSavingReview(false)
+    }
   }
 
   const renderStars = (rating) => {
@@ -259,7 +302,7 @@ function AdminFeedback() {
             key={star}
             size={15}
             fill={star <= rating ? (isLow ? '#ef4444' : '#f59e0b') : 'none'}
-            color={star <= rating ? (isLow ? '#ef4444' : '#f59e0b') : '#cbd5e1'}
+            color={star <= rating ? (isLow ? '#ef4444' : '#f59e0b') : '#c3d7f2'}
           />
         ))}
         <span
@@ -296,7 +339,7 @@ function AdminFeedback() {
       >
         <div className="sidebar-header">
           <Link to="/" className="sidebar-logo">
-            <span className="sidebar-logo__icon" style={{ background: '#0284c7' }}>
+            <span className="sidebar-logo__icon" style={{ background: '#1e7fe0' }}>
               <ShieldCheck size={20} strokeWidth={2.4} />
             </span>
             <span>
@@ -407,7 +450,7 @@ function AdminFeedback() {
           <div className="sidebar-user">
             <div
               className="sidebar-avatar"
-              style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
+              style={{ background: 'linear-gradient(135deg, #1e7fe0, #2563eb)' }}
             >{userInitials}</div>
             <div className="sidebar-user__info">
               <span className="sidebar-user__name">{displayName}</span>
@@ -467,12 +510,12 @@ function AdminFeedback() {
               >
                 <div
                   className="profile-avatar-thumb"
-                  style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
+                  style={{ background: 'linear-gradient(135deg, #1e7fe0, #2563eb)' }}
                 >
                   {userInitials}
                 </div>
                 <span className="profile-menu-name">{displayName}</span>
-                <ChevronDown size={14} color="#64748b" />
+                <ChevronDown size={14} color="#5b6b82" />
               </button>
 
               {profileDropdownOpen && (
@@ -799,6 +842,28 @@ function AdminFeedback() {
                               <p className="feedback-comment-excerpt" title={item.comment}>
                                 {item.comment}
                               </p>
+                              <span
+                                className={`review-status-badge ${
+                                  item.reviewed
+                                    ? 'review-status-badge--reviewed'
+                                    : 'review-status-badge--pending'
+                                }`}
+                                style={{ marginTop: 4, display: 'inline-block' }}
+                              >
+                                {item.reviewed ? 'Reviewed' : 'Pending Review'}
+                              </span>
+                              {item.adminNote && (
+                                <p
+                                  style={{
+                                    fontSize: '0.78rem',
+                                    color: 'var(--muted)',
+                                    marginTop: '0.3rem',
+                                  }}
+                                  title={item.adminNote}
+                                >
+                                  Admin note: {item.adminNote}
+                                </p>
+                              )}
                             </td>
 
                             <td style={{ whiteSpace: 'nowrap', fontSize: '0.82rem' }}>
@@ -866,6 +931,11 @@ function AdminFeedback() {
                         </div>
 
                         <p className="feedback-comment-excerpt">{item.comment}</p>
+                        {item.adminNote && (
+                          <p style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>
+                            Admin note: {item.adminNote}
+                          </p>
+                        )}
 
                         <div className="feedback-mobile-meta">
                           <span>
@@ -1059,7 +1129,7 @@ function AdminFeedback() {
                 {selectedFeedback.suggestion && (
                   <div
                     style={{
-                      borderTop: '1px solid #e2e8f0',
+                      borderTop: '1px solid #dbe7f5',
                       paddingTop: '0.6rem',
                     }}
                   >
@@ -1077,21 +1147,67 @@ function AdminFeedback() {
                 )}
               </div>
 
-              {/* Review status and internal notes are coming soon — no
-                  backend endpoint stores them yet. */}
-              <p
-                style={{
-                  fontSize: '0.84rem',
-                  color: 'var(--muted)',
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '8px',
-                  padding: '0.6rem 0.75rem',
-                }}
-              >
-                Review status and internal notes are coming soon — they are
-                not saved to the server yet.
-              </p>
+              {/* Internal admin note + reviewed flag — saved to the server */}
+              <div>
+                <label
+                  htmlFor="feedback-admin-note"
+                  style={{
+                    display: 'block',
+                    fontSize: '0.82rem',
+                    fontWeight: 700,
+                    color: 'var(--navy)',
+                    marginBottom: '0.5rem',
+                  }}
+                >
+                  Internal Admin Note
+                </label>
+                <textarea
+                  id="feedback-admin-note"
+                  rows="3"
+                  maxLength={1000}
+                  placeholder="Write an internal note about this feedback..."
+                  value={adminNoteInput}
+                  onChange={(e) => {
+                    setAdminNoteInput(e.target.value)
+                    setReviewError('')
+                  }}
+                  aria-invalid={Boolean(reviewError)}
+                  style={{
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    border: reviewError ? '1px solid #dc2626' : '1px solid #dbe7f5',
+                    borderRadius: '8px',
+                    padding: '0.6rem 0.75rem',
+                    fontSize: '0.88rem',
+                    fontFamily: 'inherit',
+                    resize: 'vertical',
+                  }}
+                />
+                {reviewError && (
+                  <p style={{ fontSize: '0.8rem', color: '#b91c1c', marginTop: '0.35rem' }}>
+                    {reviewError}
+                  </p>
+                )}
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                    marginTop: '0.75rem',
+                    fontSize: '0.88rem',
+                    fontWeight: 600,
+                    color: 'var(--navy)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={reviewedInput}
+                    onChange={(e) => setReviewedInput(e.target.checked)}
+                  />
+                  Mark as reviewed
+                </label>
+              </div>
             </div>
 
             <div className="modal-footer" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
@@ -1101,6 +1217,14 @@ function AdminFeedback() {
                 onClick={() => setSelectedFeedback(null)}
               >
                 Close
+              </button>
+              <button
+                type="button"
+                className="btn-feedback-action btn-feedback-action--mark"
+                onClick={handleSaveReview}
+                disabled={isSavingReview}
+              >
+                {isSavingReview ? 'Saving...' : 'Save Review'}
               </button>
             </div>
           </div>

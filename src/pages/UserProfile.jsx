@@ -463,7 +463,7 @@ function UserProfile() {
               <Menu size={20} />
             </button>
             <div className="header-greeting">
-              <h1>My Profile 👤</h1>
+              <h1>My Profile</h1>
               <p>Manage your student credentials and campus maintenance contact details.</p>
             </div>
           </div>
@@ -490,7 +490,7 @@ function UserProfile() {
                     )}
                   </div>
                   <span className="profile-menu-name">{userProfile.fullName.split(' ')[0]}</span>
-                  <ChevronDown size={14} color="#64748b" />
+                  <ChevronDown size={14} color="#5b6b82" />
                 </button>
 
                 {profileDropdownOpen && (
@@ -1025,7 +1025,7 @@ function UserProfile() {
 
                     <Link to="/user/notifications" className="security-link-item">
                       <div className="security-link-info">
-                        <Bell size={15} color="#0284c7" />
+                        <Bell size={15} color="#1e7fe0" />
                         <span>Notification Preferences</span>
                       </div>
                       <ChevronDown size={14} style={{ transform: 'rotate(-90deg)' }} />

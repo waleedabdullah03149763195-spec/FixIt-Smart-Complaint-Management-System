@@ -399,7 +399,7 @@ function CompletedTasks() {
                   {userInitials}
                 </div>
                 <span className="profile-menu-name">{displayName}</span>
-                <ChevronDown size={14} color="#64748b" />
+                <ChevronDown size={14} color="#5b6b82" />
               </button>
 
               {profileDropdownOpen && (
@@ -497,7 +497,7 @@ function CompletedTasks() {
               <div className="completed-stat-top">
                 <div>
                   <span className="completed-stat-label">Completed This Week</span>
-                  <div className="completed-stat-val" style={{ color: '#7c3aed' }}>
+                  <div className="completed-stat-val" style={{ color: '#1e7fe0' }}>
                     {stats.thisWeekCount}
                   </div>
                 </div>
@@ -680,7 +680,7 @@ function CompletedTasks() {
 
                           <td>
                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.84rem' }}>
-                              <Building2 size={14} color="#64748b" />
+                              <Building2 size={14} color="#5b6b82" />
                               {task.department}
                             </span>
                           </td>

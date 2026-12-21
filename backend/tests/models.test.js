@@ -180,6 +180,9 @@ describe('Complaint / Feedback / Notification row mappers', () => {
       c_department: 'CS',
       c_student_staff_id: 'STU-001',
       t_id: null,
+      admin_remarks: [
+        { id: 'r1', author: 'Admin User', text: 'We are on it.', createdAt: '2026-01-01T01:00:00.000Z' },
+      ],
       created_at: new Date('2026-01-01T00:00:00.000Z'),
       updated_at: new Date('2026-01-01T00:00:00.000Z'),
     })
@@ -187,6 +190,8 @@ describe('Complaint / Feedback / Notification row mappers', () => {
     assert.equal(complaint.createdBy.fullName, 'Student One')
     assert.equal(complaint.createdBy.studentStaffId, 'STU-001')
     assert.equal(complaint.assignedTechnician, null)
+    assert.equal(complaint.adminRemarks.length, 1)
+    assert.equal(complaint.adminRemarks[0].text, 'We are on it.')
   })
 
   it('maps feedback and notification rows', () => {
@@ -197,6 +202,8 @@ describe('Complaint / Feedback / Notification row mappers', () => {
       rating: 5,
       comments: 'Great work',
       suggestion: 'Faster response',
+      admin_note: 'Checked with the technician.',
+      reviewed: true,
       fc_id: '22222222-2222-4222-8222-222222222222',
       fc_title: 'Broken AC',
       fc_category: 'HVAC',
@@ -215,6 +222,8 @@ describe('Complaint / Feedback / Notification row mappers', () => {
     })
     assert.equal(feedback.rating, 5)
     assert.equal(feedback.suggestion, 'Faster response')
+    assert.equal(feedback.adminNote, 'Checked with the technician.')
+    assert.equal(feedback.reviewed, true)
     assert.equal(feedback.complaint.title, 'Broken AC')
     assert.equal(feedback.user.fullName, 'Student One')
 

@@ -475,7 +475,7 @@ function AssignedTasks() {
                   {userInitials}
                 </div>
                 <span className="profile-menu-name">{displayName}</span>
-                <ChevronDown size={14} color="#64748b" />
+                <ChevronDown size={14} color="#5b6b82" />
               </button>
 
               {profileDropdownOpen && (
@@ -708,14 +708,14 @@ function AssignedTasks() {
 
                           <td>
                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.84rem' }}>
-                              <Building2 size={14} color="#64748b" />
+                              <Building2 size={14} color="#5b6b82" />
                               {task.department}
                             </span>
                           </td>
 
                           <td style={{ whiteSpace: 'nowrap', fontSize: '0.83rem' }}>
                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                              <Calendar size={13} color="#64748b" />
+                              <Calendar size={13} color="#5b6b82" />
                               {task.displayDate}
                             </span>
                           </td>

@@ -405,7 +405,7 @@ function ManageUsers() {
       >
         <div className="sidebar-header">
           <Link to="/" className="sidebar-logo">
-            <span className="sidebar-logo__icon" style={{ background: '#0284c7' }}>
+            <span className="sidebar-logo__icon" style={{ background: '#1e7fe0' }}>
               <ShieldCheck size={20} strokeWidth={2.4} />
             </span>
             <span>
@@ -516,7 +516,7 @@ function ManageUsers() {
           <div className="sidebar-user">
             <div
               className="sidebar-avatar"
-              style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
+              style={{ background: 'linear-gradient(135deg, #1e7fe0, #2563eb)' }}
             >{userInitials}</div>
             <div className="sidebar-user__info">
               <span className="sidebar-user__name">{displayName}</span>
@@ -587,12 +587,12 @@ function ManageUsers() {
               >
                 <div
                   className="profile-avatar-thumb"
-                  style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
+                  style={{ background: 'linear-gradient(135deg, #1e7fe0, #2563eb)' }}
                 >
                   {userInitials}
                 </div>
                 <span className="profile-menu-name">{displayName}</span>
-                <ChevronDown size={14} color="#64748b" />
+                <ChevronDown size={14} color="#5b6b82" />
               </button>
 
               {profileDropdownOpen && (
@@ -690,16 +690,15 @@ function ManageUsers() {
           <div
             style={{
               fontSize: '0.84rem',
-              color: '#0369a1',
+              color: '#2563eb',
               background: '#f0f9ff',
-              border: '1px solid #bae6fd',
+              border: '1px solid #bfdbfe',
               borderRadius: '10px',
               padding: '0.6rem 0.75rem',
               marginBottom: '1rem',
             }}
           >
-            Coming soon — user editing is not available yet. This directory is read-only
-            for now; new managers can be added with the Add Manager button above.
+            Manage every account here — edit details, activate or deactivate, or delete. New managers can be added with the Add Manager button above; your own admin account is protected.
           </div>
 
           {/* ================================================================
@@ -749,11 +748,11 @@ function ManageUsers() {
             >
               <div>
                 <span className="user-stat-label">Inactive / Disabled</span>
-                <div className="user-stat-val" style={{ color: '#64748b' }}>
+                <div className="user-stat-val" style={{ color: '#5b6b82' }}>
                   {stats.inactive}
                 </div>
               </div>
-              <div className="user-stat-icon" style={{ background: '#f1f5f9', color: '#64748b' }}>
+              <div className="user-stat-icon" style={{ background: '#eaf2fe', color: '#5b6b82' }}>
                 <Power size={20} />
               </div>
             </div>
@@ -795,11 +794,11 @@ function ManageUsers() {
                 style={{
                   padding: '0.55rem 1.1rem',
                   borderRadius: '999px',
-                  border: '1px solid #cbd5e1',
+                  border: '1px solid #c3d7f2',
                   cursor: 'pointer',
                   fontWeight: 600,
                   background: roleFilter === value ? '#2563eb' : '#ffffff',
-                  color: roleFilter === value ? '#ffffff' : '#334155',
+                  color: roleFilter === value ? '#ffffff' : '#24365e',
                 }}
               >
                 {label} ({value === 'all' ? users.length : users.filter((u) => u.role === value).length})
@@ -1375,9 +1374,9 @@ function ManageUsers() {
                     <p
                       style={{
                         fontSize: '0.84rem',
-                        color: '#0369a1',
+                        color: '#2563eb',
                         background: '#f0f9ff',
-                        border: '1px solid #bae6fd',
+                        border: '1px solid #bfdbfe',
                         borderRadius: '10px',
                         padding: '0.6rem 0.75rem',
                         margin: 0,
@@ -1402,7 +1401,7 @@ function ManageUsers() {
                       autoComplete="off"
                       name="staff-initial-password"
                     />
-                    <span style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                    <span style={{ fontSize: '0.74rem', color: '#5b6b82' }}>
                       Default password: <strong>{managerForm.password || 'first name + 1234'}</strong> — they can change it in Settings after signing in.
                     </span>
                     {managerErrors.password && (

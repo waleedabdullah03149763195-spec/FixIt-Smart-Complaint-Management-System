@@ -5,6 +5,7 @@ import {
   listAllUsers,
   deleteUserAccount,
   updateStaffAccount,
+  renameDepartment,
 } from '../controllers/authController.js'
 import { removeDemoData, seedDemoData } from '../controllers/demoSeedController.js'
 import { authorizeRoles, protect } from '../middleware/authMiddleware.js'
@@ -36,6 +37,7 @@ router.get('/users', protect, authorizeRoles('admin'), listAllUsers)
 router.patch('/users/:id/approve', protect, authorizeRoles('admin'), approveStaffRegistration)
 router.patch('/users/:id', protect, authorizeRoles('admin'), updateStaffAccount)
 router.delete('/users/:id', protect, authorizeRoles('admin'), deleteUserAccount)
+router.patch('/departments', protect, authorizeRoles('admin'), renameDepartment)
 
 export default router
 

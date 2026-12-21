@@ -50,6 +50,14 @@ export async function deleteComplaint(complaintId) {
   })
 }
 
+/** Append an admin remark to a complaint (admin only). */
+export async function addAdminRemark(complaintId, text) {
+  return apiRequest(`/complaints/${encodeURIComponent(complaintId)}/remarks`, {
+    method: 'POST',
+    body: { text },
+  })
+}
+
 export async function getAvailableTechnicians() {
   return apiRequest('/complaints/technicians')
 }
@@ -117,6 +125,11 @@ export function normalizeComplaintForUI(raw) {
       : null,
     technicianLabel: raw.assignedTechnician?.fullName || 'Awaiting Dispatch',
     attachments: Array.isArray(raw.attachments) ? raw.attachments : [],
+    adminRemarks: Array.isArray(raw.adminRemarks)
+      ? raw.adminRemarks
+      : typeof raw.adminRemarks === 'string' && raw.adminRemarks.trim()
+        ? [{ id: 'legacy-remark', author: 'Admin', text: raw.adminRemarks, createdAt: null }]
+        : [],
     timeline: Array.isArray(raw.timeline) ? raw.timeline : [],
   }
 }

@@ -105,12 +105,12 @@
   background:
     radial-gradient(720px 340px at 85% -10%, rgba(37, 99, 235, 0.14), transparent 60%),
     radial-gradient(560px 300px at -5% 90%, rgba(14, 165, 233, 0.1), transparent 60%),
-    linear-gradient(180deg, #eef4ff 0%, #f8fbff 45%, #ffffff 100%);
+    linear-gradient(180deg, #eef4ff 0%, #f5f9ff 45%, #ffffff 100%);
 }
 
 /* Gradient accent word shared by the Home and About hero titles. */
 .title-accent {
-  background: linear-gradient(92deg, var(--primary) 10%, #0ea5e9 55%, #6366f1 95%);
+  background: linear-gradient(92deg, var(--primary) 10%, #38bdf8 55%, #1e7fe0 95%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -263,7 +263,7 @@
   border: 1px solid var(--border);
   border-radius: 24px;
   padding: 1.5rem 1.4rem 1.4rem;
-  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.16), 0 4px 14px rgba(37, 99, 235, 0.08);
+  box-shadow: 0 24px 60px rgba(8, 23, 51, 0.16), 0 4px 14px rgba(37, 99, 235, 0.08);
   position: relative;
   z-index: 1;
   overflow: hidden;
@@ -275,12 +275,12 @@
   position: absolute;
   inset: 0 0 auto;
   height: 4px;
-  background: linear-gradient(90deg, var(--primary), #0ea5e9, #6366f1);
+  background: linear-gradient(90deg, var(--primary), #38bdf8, #1e7fe0);
 }
 
 .dashboard-card:hover {
   transform: translateY(-3px);
-  box-shadow: 0 30px 70px rgba(15, 23, 42, 0.18), 0 6px 18px rgba(37, 99, 235, 0.1);
+  box-shadow: 0 30px 70px rgba(8, 23, 51, 0.18), 0 6px 18px rgba(37, 99, 235, 0.1);
 }
 
 .dashboard-card__header {
@@ -391,7 +391,7 @@
   padding: 0.9rem 1rem;
   border-radius: 14px;
   border: 1px solid var(--border);
-  background: #fcfdff;
+  background: #fbfdff;
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
@@ -497,7 +497,7 @@
   height: 4px;
   margin: 1.1rem auto 0;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--primary), #0ea5e9);
+  background: linear-gradient(90deg, var(--primary), #38bdf8);
 }
 
 .icon-wrap {
@@ -525,7 +525,7 @@
 }
 
 .how {
-  background: linear-gradient(180deg, #f8fafc 0%, #eef4ff 100%);
+  background: linear-gradient(180deg, #f4f8ff 0%, #eef4ff 100%);
 }
 
 .trust__grid,
@@ -572,7 +572,7 @@
   position: absolute;
   inset: 0 0 auto;
   height: 3px;
-  background: linear-gradient(90deg, var(--primary), #0ea5e9);
+  background: linear-gradient(90deg, var(--primary), #38bdf8);
   opacity: 0;
   transition: opacity 0.25s ease;
 }
@@ -582,7 +582,7 @@
 .feature-card:hover,
 .role-card:hover {
   transform: translateY(-6px);
-  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.12);
+  box-shadow: 0 18px 40px rgba(8, 23, 51, 0.12);
   border-color: #bfdbfe;
 }
 
@@ -632,7 +632,7 @@
   font-family: var(--font-display);
   font-size: 1.05rem;
   font-weight: 800;
-  background: linear-gradient(135deg, var(--primary), #0ea5e9);
+  background: linear-gradient(135deg, var(--primary), #38bdf8);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -640,7 +640,7 @@
 
 .role-card {
   text-align: left;
-  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #f5f9ff 100%);
 }
 
 .role-card__icon {
@@ -677,11 +677,11 @@
   border-radius: 28px;
   border: 1px solid rgba(147, 197, 253, 0.35);
   background:
-    radial-gradient(circle at top right, rgba(59, 130, 246, 0.4), transparent 45%),
+    radial-gradient(circle at top right, rgba(14, 165, 233, 0.4), transparent 45%),
     radial-gradient(circle at bottom left, rgba(14, 165, 233, 0.28), transparent 50%),
-    linear-gradient(135deg, #0f172a 0%, #1e3a8a 55%, #2563eb 100%);
+    linear-gradient(135deg, #081733 0%, #1e3a8a 55%, #2563eb 100%);
   color: var(--white);
-  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+  box-shadow: 0 24px 60px rgba(8, 23, 51, 0.28);
 }
 
 .cta__content {
@@ -851,7 +851,7 @@
     display: block;
     position: fixed;
     inset: 0;
-    background: rgba(15, 23, 42, 0.35);
+    background: rgba(8, 23, 51, 0.35);
     border: none;
     z-index: 1000;
   }

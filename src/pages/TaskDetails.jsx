@@ -471,7 +471,7 @@ function TaskDetails() {
                   {userInitials}
                 </div>
                 <span className="profile-menu-name">{displayName}</span>
-                <ChevronDown size={14} color="#64748b" />
+                <ChevronDown size={14} color="#5b6b82" />
               </button>
 
               {profileDropdownOpen && (
@@ -663,7 +663,7 @@ function TaskDetails() {
               <section className="task-card" aria-label="User contact information">
                 <div className="task-card__header">
                   <h3 className="task-card__title">
-                    <User size={17} color="#0284c7" />
+                    <User size={17} color="#1e7fe0" />
                     <span>Reporter Contact Information</span>
                   </h3>
                 </div>

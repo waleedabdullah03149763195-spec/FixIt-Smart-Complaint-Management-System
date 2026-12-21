@@ -32,6 +32,7 @@ import TaskHistory from './pages/TaskHistory'
 import DepartmentPerformance from './pages/DepartmentPerformance'
 import TechnicianPerformance from './pages/TechnicianPerformance'
 import NotFound from './pages/NotFound'
+import './design-system.css'
 
 function App() {
   return (

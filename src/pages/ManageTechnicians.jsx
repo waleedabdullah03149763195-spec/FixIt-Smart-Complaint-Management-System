@@ -428,7 +428,7 @@ function ManageTechnicians() {
       >
         <div className="sidebar-header">
           <Link to="/" className="sidebar-logo">
-            <span className="sidebar-logo__icon" style={{ background: '#0284c7' }}>
+            <span className="sidebar-logo__icon" style={{ background: '#1e7fe0' }}>
               <ShieldCheck size={20} strokeWidth={2.4} />
             </span>
             <span>
@@ -539,7 +539,7 @@ function ManageTechnicians() {
           <div className="sidebar-user">
             <div
               className="sidebar-avatar"
-              style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
+              style={{ background: 'linear-gradient(135deg, #1e7fe0, #2563eb)' }}
             >{userInitials}</div>
             <div className="sidebar-user__info">
               <span className="sidebar-user__name">{displayName}</span>
@@ -607,12 +607,12 @@ function ManageTechnicians() {
               >
                 <div
                   className="profile-avatar-thumb"
-                  style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
+                  style={{ background: 'linear-gradient(135deg, #1e7fe0, #2563eb)' }}
                 >
                   {userInitials}
                 </div>
                 <span className="profile-menu-name">{displayName}</span>
-                <ChevronDown size={14} color="#64748b" />
+                <ChevronDown size={14} color="#5b6b82" />
               </button>
 
               {profileDropdownOpen && (
@@ -718,16 +718,14 @@ function ManageTechnicians() {
             style={{
               fontSize: '0.84rem',
               color: 'var(--muted)',
-              background: '#f8fafc',
-              border: '1px solid #e2e8f0',
+              background: '#f4f8ff',
+              border: '1px solid #dbe7f5',
               borderRadius: '8px',
               padding: '0.6rem 0.75rem',
               marginBottom: '1rem',
             }}
           >
-            Technician records are read-only for now — editing and deleting
-            staff accounts is coming soon. You can add new technicians or
-            managers and assign complaints to them.
+            Add technicians, edit their details from their card, and dispatch complaints to them. Managers are managed from the Manage Managers page.
           </div>
 
           {/* ================================================================
@@ -781,11 +779,11 @@ function ManageTechnicians() {
             >
               <div>
                 <span className="tech-stat-label">Completed Jobs</span>
-                <div className="tech-stat-val" style={{ color: '#7c3aed' }}>
+                <div className="tech-stat-val" style={{ color: '#1e7fe0' }}>
                   {stats.totalJobs}
                 </div>
               </div>
-              <div className="tech-stat-icon" style={{ background: '#f5f3ff', color: '#7c3aed' }}>
+              <div className="tech-stat-icon" style={{ background: '#f4f8ff', color: '#1e7fe0' }}>
                 <CheckCircle2 size={20} />
               </div>
             </div>
@@ -911,19 +909,19 @@ function ManageTechnicians() {
                     {/* Technician Info */}
                     <div className="tech-card__info" style={{ marginTop: '1rem' }}>
                       <div className="tech-info-row">
-                        <Building2 size={14} color="#64748b" />
+                        <Building2 size={14} color="#5b6b82" />
                         <span>{tech.department}</span>
                       </div>
 
                       <div className="tech-info-row">
-                        <Mail size={14} color="#64748b" />
+                        <Mail size={14} color="#5b6b82" />
                         <span style={{ fontSize: '0.8rem', color: 'var(--slate)' }}>
                           {tech.email}
                         </span>
                       </div>
 
                       <div className="tech-info-row">
-                        <Phone size={14} color="#64748b" />
+                        <Phone size={14} color="#5b6b82" />
                         <span style={{ fontSize: '0.8rem', color: 'var(--slate)' }}>
                           {tech.phone}
                         </span>
@@ -940,7 +938,7 @@ function ManageTechnicians() {
                       <div className="task-stat-label">Active Tasks</div>
                     </div>
 
-                    <div style={{ width: '1px', height: '24px', background: '#e2e8f0' }} />
+                    <div style={{ width: '1px', height: '24px', background: '#dbe7f5' }} />
 
                     <div className="task-stat-col">
                       <div className="task-stat-num" style={{ color: '#059669' }}>
@@ -1041,7 +1039,7 @@ function ManageTechnicians() {
                         <span
                           style={{
                             fontWeight: 700,
-                            color: tech.assignedTasks > 0 ? '#2563eb' : '#64748b',
+                            color: tech.assignedTasks > 0 ? '#2563eb' : '#5b6b82',
                             fontSize: '0.9rem',
                           }}
                         >
@@ -1152,9 +1150,9 @@ function ManageTechnicians() {
                     <p
                       style={{
                         fontSize: '0.84rem',
-                        color: '#0369a1',
+                        color: '#2563eb',
                         background: '#f0f9ff',
-                        border: '1px solid #bae6fd',
+                        border: '1px solid #bfdbfe',
                         borderRadius: '10px',
                         padding: '0.6rem 0.75rem',
                         margin: 0,
@@ -1179,7 +1177,7 @@ function ManageTechnicians() {
                       autoComplete="off"
                       name="staff-initial-password"
                     />
-                    <span style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                    <span style={{ fontSize: '0.74rem', color: '#5b6b82' }}>
                       Default password: <strong>{formData.password || 'first name + 1234'}</strong> — they can change it in Settings after signing in.
                     </span>
                     {formErrors.password && (

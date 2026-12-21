@@ -27,11 +27,11 @@ import {
 } from 'lucide-react'
 import './ManageDepartments.css'
 import { useAuth } from '../context/AuthContext'
-import { listUsers } from '../services/adminService'
+import { listUsers, renameDepartment } from '../services/adminService'
 import { getAllComplaints, normalizeComplaintForUI } from '../services/complaintService'
 
 // Presentation-only palette for department cards (not data).
-const DEPT_COLORS = ['#2563eb', '#0891b2', '#f59e0b', '#7c3aed', '#10b981', '#ec4899', '#0284c7', '#ea580c']
+const DEPT_COLORS = ['#2563eb', '#0891b2', '#f59e0b', '#1e7fe0', '#10b981', '#0ea5e9', '#1e7fe0', '#ea580c']
 
 const OPEN_STATUSES = ['Pending', 'Approved', 'Assigned', 'In Progress']
 
@@ -69,6 +69,8 @@ function ManageDepartments() {
   // Modals state (details only — departments are read-only).
   const [detailsModalOpen, setDetailsModalOpen] = useState(false)
   const [activeDept, setActiveDept] = useState(null)
+  const [renameValue, setRenameValue] = useState('')
+  const [isRenaming, setIsRenaming] = useState(false)
 
   useEffect(() => {
     const fetchDepartments = async () => {
@@ -187,7 +189,28 @@ function ManageDepartments() {
   // 1. View Department Details
   const handleOpenDetails = (dept) => {
     setActiveDept(dept)
+    setRenameValue(dept.name)
     setDetailsModalOpen(true)
+  }
+
+  const handleRenameDepartment = async () => {
+    const to = renameValue.trim()
+    if (!activeDept || to.length < 3) {
+      setToastMessage({ type: 'error', text: 'Enter a complete new department name (at least 3 characters).' })
+      setTimeout(() => setToastMessage(null), 3500)
+      return
+    }
+    setIsRenaming(true)
+    try {
+      const res = await renameDepartment(activeDept.name, to)
+      setDetailsModalOpen(false)
+      setReloadKey((k) => k + 1)
+      setToastMessage({ type: 'success', text: res?.message || `Department renamed to ${to}.` })
+      setTimeout(() => setToastMessage(null), 4000)
+    } catch (err) {
+      setToastMessage({ type: 'error', text: err?.message || 'Could not rename the department.' })
+      setTimeout(() => setToastMessage(null), 4000)
+    } finally { setIsRenaming(false) }
   }
 
   // Render department category icon (presentation only).
@@ -222,7 +245,7 @@ function ManageDepartments() {
       >
         <div className="sidebar-header">
           <Link to="/" className="sidebar-logo">
-            <span className="sidebar-logo__icon" style={{ background: '#0284c7' }}>
+            <span className="sidebar-logo__icon" style={{ background: '#1e7fe0' }}>
               <ShieldCheck size={20} strokeWidth={2.4} />
             </span>
             <span>
@@ -333,7 +356,7 @@ function ManageDepartments() {
           <div className="sidebar-user">
             <div
               className="sidebar-avatar"
-              style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
+              style={{ background: 'linear-gradient(135deg, #1e7fe0, #2563eb)' }}
             >{userInitials}</div>
             <div className="sidebar-user__info">
               <span className="sidebar-user__name">{displayName}</span>
@@ -395,12 +418,12 @@ function ManageDepartments() {
               >
                 <div
                   className="profile-avatar-thumb"
-                  style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
+                  style={{ background: 'linear-gradient(135deg, #1e7fe0, #2563eb)' }}
                 >
                   {userInitials}
                 </div>
                 <span className="profile-menu-name">{displayName}</span>
-                <ChevronDown size={14} color="#64748b" />
+                <ChevronDown size={14} color="#5b6b82" />
               </button>
 
               {profileDropdownOpen && (
@@ -471,15 +494,15 @@ function ManageDepartments() {
           <div
             style={{
               fontSize: '0.84rem',
-              color: '#0369a1',
+              color: '#2563eb',
               background: '#f0f9ff',
-              border: '1px solid #bae6fd',
+              border: '1px solid #bfdbfe',
               borderRadius: '10px',
               padding: '0.6rem 0.75rem',
               marginBottom: '1rem',
             }}
           >
-            Departments are derived from user accounts — department management is coming soon.
+            Departments come from user accounts. Open a department to rename it for all its members at once.
           </div>
 
           {isLoading ? (
@@ -548,11 +571,11 @@ function ManageDepartments() {
             <div className="dept-stat-card">
               <div>
                 <span className="dept-stat-label">Assigned Technicians</span>
-                <div className="dept-stat-val" style={{ color: '#0284c7' }}>
+                <div className="dept-stat-val" style={{ color: '#1e7fe0' }}>
                   {stats.totalTechs}
                 </div>
               </div>
-              <div className="dept-stat-icon" style={{ background: '#f0f9ff', color: '#0284c7' }}>
+              <div className="dept-stat-icon" style={{ background: '#f0f9ff', color: '#1e7fe0' }}>
                 <HardHat size={20} />
               </div>
             </div>
@@ -717,7 +740,7 @@ function ManageDepartments() {
                       {/* Metrics Box */}
                       <div className="dept-metrics-box">
                         <div className="dept-metric-item">
-                          <span className="dept-metric-num" style={{ color: '#0284c7' }}>
+                          <span className="dept-metric-num" style={{ color: '#1e7fe0' }}>
                             {dept.techniciansCount}
                           </span>
                           <span className="dept-metric-label">Technicians</span>
@@ -811,7 +834,7 @@ function ManageDepartments() {
                         </td>
 
                         <td>
-                          <span style={{ fontWeight: 700, color: '#0284c7' }}>
+                          <span style={{ fontWeight: 700, color: '#1e7fe0' }}>
                             {dept.techniciansCount} Techs
                           </span>
                         </td>
@@ -840,7 +863,7 @@ function ManageDepartments() {
                               style={{
                                 width: '48px',
                                 height: '6px',
-                                background: '#f1f5f9',
+                                background: '#eaf2fe',
                                 borderRadius: '4px',
                                 overflow: 'hidden',
                               }}
@@ -937,7 +960,7 @@ function ManageDepartments() {
 
                 <div className="tech-detail-box">
                   <label>Assigned Technicians</label>
-                  <span style={{ color: '#0284c7' }}>{activeDept.techniciansCount} Specialists</span>
+                  <span style={{ color: '#1e7fe0' }}>{activeDept.techniciansCount} Specialists</span>
                 </div>
 
                 <div className="tech-detail-box">
@@ -966,9 +989,14 @@ function ManageDepartments() {
                 </div>
               </div>
 
-              <p style={{ fontSize: '0.8rem', color: 'var(--muted)', marginTop: '0.85rem' }}>
-                Departments are derived from user accounts — department management is coming soon.
-              </p>
+              <div style={{ marginTop: '1rem' }}>
+                <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--navy)' }}>Rename department</label>
+                <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.4rem' }}>
+                  <input value={renameValue} onChange={(e) => setRenameValue(e.target.value)} maxLength={120} style={{ flex: 1, padding: '0.6rem 0.75rem', border: '1px solid var(--border)', borderRadius: '10px' }} aria-label="New department name" />
+                  <button type="button" className="btn-settings-cancel" disabled={isRenaming} onClick={handleRenameDepartment}>{isRenaming ? 'Renaming…' : 'Rename'}</button>
+                </div>
+                <p style={{ fontSize: '0.78rem', color: 'var(--muted)', marginTop: '0.4rem' }}>Renaming updates every account in this department.</p>
+              </div>
             </div>
 
             <div className="modal-footer">

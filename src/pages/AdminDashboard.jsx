@@ -38,15 +38,17 @@ import {
   getAvailableTechnicians,
   assignTechnician,
 } from '../services/complaintService'
+import { BarChart, DonutChart, HorizontalBars, TrendChart } from '../components/Charts'
+import { datedFilename, downloadCsv, downloadPdfReport } from '../utils/exportReport'
 
 // Presentation-only palette for the category chart (not data).
-const CHART_COLORS = ['#2563eb', '#0891b2', '#f59e0b', '#7c3aed', '#10b981', '#ec4899']
+const CHART_COLORS = ['#2563eb', '#38bdf8', '#1d4ed8', '#0ea5e9', '#93c5fd', '#081733']
 
 const PRIORITY_ORDER = [
   { key: 'Urgent', color: '#dc2626' },
   { key: 'High', color: '#f59e0b' },
-  { key: 'Medium', color: '#3b82f6' },
-  { key: 'Low', color: '#64748b' },
+  { key: 'Medium', color: '#38bdf8' },
+  { key: 'Low', color: '#5b6b82' },
 ]
 
 const IN_PROGRESS_STATUSES = ['Pending', 'Approved', 'Assigned', 'In Progress']
@@ -257,6 +259,23 @@ function AdminDashboard() {
     return counts
   }, [complaints])
 
+  // Status donut segments, from the real complaint list.
+  const statusSegments = useMemo(() => {
+    const meta = [
+      ['Pending', '#f59e0b'],
+      ['Approved', '#38bdf8'],
+      ['Assigned', '#2563eb'],
+      ['In Progress', '#1d4ed8'],
+      ['Resolved', '#059669'],
+      ['Rejected', '#dc2626'],
+    ]
+    return meta.map(([label, color]) => ({
+      label,
+      color,
+      value: complaints.filter((c) => c.status === label).length,
+    }))
+  }, [complaints])
+
   // Activity feed derived from real complaint data — recent submissions,
   // dispatches and resolutions. Never invented names or events.
   const activities = useMemo(() => {
@@ -339,13 +358,52 @@ function AdminDashboard() {
     }
   }
 
-  // Report export is not wired to a backend endpoint yet — say so honestly.
+  // Real client-side exports of the loaded complaints (CSV + PDF).
+  const complaintExportRows = () =>
+    displayComplaints.map((c) => [
+      c.shortId,
+      c.title,
+      c.category || 'Uncategorized',
+      c.priority,
+      c.status,
+      c.location || '',
+      c.studentName,
+      c.assignedTech || 'Unassigned',
+      c.displayDate || '',
+    ])
+
   const handleExportReport = () => {
+    const filename = downloadCsv(datedFilename('fixit-admin-complaints', 'csv'), [
+      ['ID', 'Title', 'Category', 'Priority', 'Status', 'Location', 'Reporter', 'Technician', 'Date'],
+      ...complaintExportRows(),
+    ])
     setToastMessage({
-      type: 'info',
-      text: 'Report export is not available yet.',
+      type: 'success',
+      text: `Exported ${displayComplaints.length} complaints to ${filename}.`,
     })
-    setTimeout(() => setToastMessage(null), 3500)
+    setTimeout(() => setToastMessage(null), 4000)
+  }
+
+  const handleExportPdfReport = () => {
+    const filename = downloadPdfReport({
+      filename: datedFilename('fixit-admin-report', 'pdf'),
+      title: 'Admin Operations Report',
+      subtitle: trendRangeLabel,
+      summary: [
+        `Total complaints: ${kpis.total}  |  Pending: ${kpis.pending}  |  In progress: ${kpis.inProgress}  |  Resolved: ${kpis.resolved} (${kpis.resolutionRate}%)`,
+        `Urgent unassigned: ${kpis.urgentUnassigned}  |  Technicians: ${kpis.totalTechnicians}`,
+        `By status: ${statusSegments.map((seg) => `${seg.label} ${seg.value}`).join(', ')}`,
+        `By priority: ${PRIORITY_ORDER.map(({ key }) => `${key} ${priorityCounts[key] || 0}`).join(', ')}`,
+        `Top categories: ${categoryBreakdown.map((c) => `${c.name} ${c.count}`).join(', ') || 'None yet'}`,
+      ],
+      headers: ['ID', 'Title', 'Category', 'Priority', 'Status', 'Location', 'Reporter', 'Technician', 'Date'],
+      rows: complaintExportRows(),
+    })
+    setToastMessage({
+      type: 'success',
+      text: `Downloaded PDF report (${filename}).`,
+    })
+    setTimeout(() => setToastMessage(null), 4000)
   }
 
   // Priority color helper
@@ -378,7 +436,6 @@ function AdminDashboard() {
     }
   }
 
-  const trendMax = Math.max(1, ...monthlyTrend.map((m) => Math.max(m.logged, m.resolved)))
   const trendRangeLabel =
     monthlyTrend.length > 0
       ? `${monthlyTrend[0].label} – ${monthlyTrend[monthlyTrend.length - 1].label} ${new Date().getFullYear()}`
@@ -404,7 +461,7 @@ function AdminDashboard() {
       >
         <div className="sidebar-header">
           <Link to="/" className="sidebar-logo">
-            <span className="sidebar-logo__icon" style={{ background: '#0284c7' }}>
+            <span className="sidebar-logo__icon" style={{ background: '#1e7fe0' }}>
               <ShieldCheck size={20} strokeWidth={2.4} />
             </span>
             <span>
@@ -515,7 +572,7 @@ function AdminDashboard() {
           <div className="sidebar-user">
             <div
               className="sidebar-avatar"
-              style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
+              style={{ background: 'linear-gradient(135deg, #1e7fe0, #2563eb)' }}
             >{userInitials}</div>
             <div className="sidebar-user__info">
               <span className="sidebar-user__name">{displayName}</span>
@@ -566,15 +623,24 @@ function AdminDashboard() {
 
 
 
-            {/* Quick Export Button */}
+            {/* Quick Export Buttons: real CSV + PDF downloads */}
             <button
               type="button"
               className="admin-btn-action"
               onClick={handleExportReport}
-              title="Export operational summary"
+              title="Download complaints as CSV"
             >
               <Download size={15} />
-              <span>Export Report</span>
+              <span>Export CSV</span>
+            </button>
+            <button
+              type="button"
+              className="admin-btn-action"
+              onClick={handleExportPdfReport}
+              title="Download operations report as PDF"
+            >
+              <FileText size={15} />
+              <span>PDF Report</span>
             </button>
 
             {/* Notifications Icon */}
@@ -618,12 +684,12 @@ function AdminDashboard() {
               >
                 <div
                   className="profile-avatar-thumb"
-                  style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
+                  style={{ background: 'linear-gradient(135deg, #1e7fe0, #2563eb)' }}
                 >
                   {userInitials}
                 </div>
                 <span className="profile-menu-name">{displayName}</span>
-                <ChevronDown size={14} color="#64748b" />
+                <ChevronDown size={14} color="#5b6b82" />
               </button>
 
               {profileDropdownOpen && (
@@ -882,150 +948,106 @@ function AdminDashboard() {
             <button
               type="button"
               className="quick-action-tile"
-              onClick={handleExportReport}
+              onClick={handleExportPdfReport}
             >
               <div className="quick-action-icon">
                 <FileSpreadsheet size={20} />
               </div>
               <div>
                 <span className="quick-action-title">Generate Report</span>
-                <span className="quick-action-sub">Download monthly analytics</span>
+                <span className="quick-action-sub">Download PDF analytics report</span>
               </div>
             </button>
           </div>
 
           {/* ================================================================
-              3. Visual Analytics & Charts Section
+              3. Visual Analytics & Charts Section (real complaint data)
               ================================================================ */}
-          <div className="admin-analytics-grid">
-            {/* Left Column: Complaint Trends Bar Chart */}
+          <div className="fx-charts-grid">
             <div className="analytics-card">
               <div className="analytics-card__header">
                 <h3 className="analytics-card__title">
                   <TrendingUp size={18} style={{ color: 'var(--primary)' }} />
                   <span>Complaint Influx & Resolution Trends</span>
                 </h3>
-                <span style={{ fontSize: '0.8rem', color: 'var(--muted)', fontWeight: 600 }}>
-                  {trendRangeLabel}
-                </span>
+                <span className="fx-chart-card__sub">{trendRangeLabel}</span>
               </div>
-
               <div className="analytics-card__body">
-                <div className="chart-container">
-                  <div className="chart-bars-wrap">
-                    {monthlyTrend.map((item) => {
-                      const loggedHeight = `${(item.logged / trendMax) * 100}%`
-                      const resolvedHeight = `${(item.resolved / trendMax) * 100}%`
-
-                      return (
-                        <div key={item.label} className="chart-bar-col">
-                          <div className="bar-tooltip">
-                            {item.label}: {item.logged} logged, {item.resolved} resolved
-                          </div>
-                          <div className="chart-bar-group">
-                            <div
-                              className="bar-pill bar-pill--logged"
-                              style={{ height: loggedHeight }}
-                              title={`Logged: ${item.logged}`}
-                            />
-                            <div
-                              className="bar-pill bar-pill--resolved"
-                              style={{ height: resolvedHeight }}
-                              title={`Resolved: ${item.resolved}`}
-                            />
-                          </div>
-                          <span className="chart-bar-label">{item.label}</span>
-                        </div>
-                      )
-                    })}
-                  </div>
-
-                  <div className="chart-legend">
-                    <div className="legend-item">
-                      <span className="legend-dot" style={{ background: '#2563eb' }} />
-                      <span>Complaints Logged</span>
-                    </div>
-                    <div className="legend-item">
-                      <span className="legend-dot" style={{ background: '#059669' }} />
-                      <span>Complaints Resolved</span>
-                    </div>
-                  </div>
-                </div>
+                <TrendChart
+                  title="Complaints logged vs resolved, last 6 months"
+                  data={monthlyTrend.map((m) => ({
+                    label: m.label,
+                    values: [m.logged, m.resolved],
+                  }))}
+                  series={[
+                    { label: 'Complaints Logged', color: '#2563eb' },
+                    { label: 'Complaints Resolved', color: '#059669' },
+                  ]}
+                  emptyText="No complaints logged in the last 6 months."
+                />
               </div>
             </div>
 
-            {/* Right Column: Complaints by Category & Priority Distribution */}
             <div className="analytics-card">
               <div className="analytics-card__header">
                 <h3 className="analytics-card__title">
-                  <Building2 size={18} style={{ color: '#7c3aed' }} />
+                  <BarChart3 size={18} style={{ color: 'var(--primary)' }} />
+                  <span>Complaints by Status</span>
+                </h3>
+                <span className="fx-chart-card__sub">{kpis.resolutionRate}% resolved</span>
+              </div>
+              <div className="analytics-card__body">
+                <DonutChart
+                  title="Complaints by status"
+                  data={statusSegments}
+                  centerLabel="Complaints"
+                  emptyText="No complaints logged yet."
+                />
+              </div>
+            </div>
+
+            <div className="analytics-card">
+              <div className="analytics-card__header">
+                <h3 className="analytics-card__title">
+                  <Building2 size={18} style={{ color: '#1e7fe0' }} />
                   <span>Complaints by Category</span>
                 </h3>
-                <span style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>Volume Share</span>
+                <span className="fx-chart-card__sub">Volume share</span>
               </div>
-
               <div className="analytics-card__body">
-                {categoryBreakdown.length === 0 ? (
-                  <p style={{ fontSize: '0.86rem', color: 'var(--muted)', padding: '1rem 0' }}>
-                    No complaints logged yet.
-                  </p>
-                ) : (
-                  <div className="dept-bars-list">
-                    {categoryBreakdown.map((dept) => (
-                      <div key={dept.name} className="dept-bar-item">
-                        <div className="dept-bar-meta">
-                          <span className="dept-bar-name">{dept.name}</span>
-                          <span className="dept-bar-stats">
-                            {dept.count} tickets ({dept.percent}%)
-                          </span>
-                        </div>
-                        <div className="dept-progress-track">
-                          <div
-                            className="dept-progress-fill"
-                            style={{
-                              width: `${dept.percent}%`,
-                              background: dept.color,
-                            }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <HorizontalBars
+                  title="Complaints by category"
+                  data={categoryBreakdown.map((dept) => ({
+                    label: dept.name,
+                    value: dept.count,
+                    color: dept.color,
+                    detail: `(${dept.percent}%)`,
+                  }))}
+                  emptyText="No complaints logged yet."
+                />
+              </div>
+            </div>
 
-                {/* Priority Distribution Segmented Bar */}
-                <div className="priority-distribution-box">
-                  <div className="priority-distribution-title">Priority Distribution</div>
-                  <div className="priority-segmented-bar">
-                    {PRIORITY_ORDER.map(({ key, color }) => {
-                      const count = priorityCounts[key] || 0
-                      const width = kpis.total > 0 ? (count / kpis.total) * 100 : 0
-                      return (
-                        <div
-                          key={key}
-                          className="p-segment"
-                          style={{ width: `${width}%`, background: color }}
-                          title={`${key}: ${width.toFixed(0)}%`}
-                        />
-                      )
-                    })}
-                  </div>
-
-                  <div className="priority-legend-chips">
-                    {PRIORITY_ORDER.map(({ key, color }) => {
-                      const count = priorityCounts[key] || 0
-                      const percent = kpis.total > 0 ? Math.round((count / kpis.total) * 100) : 0
-                      return (
-                        <div key={key} className="priority-chip">
-                          <span className="priority-chip-name" style={{ color }}>
-                            ● {key}
-                          </span>
-                          <span className="priority-chip-val">{percent}% ({count})</span>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
+            <div className="analytics-card">
+              <div className="analytics-card__header">
+                <h3 className="analytics-card__title">
+                  <AlertTriangle size={18} style={{ color: '#d97706' }} />
+                  <span>Priority Distribution</span>
+                </h3>
+                <span className="fx-chart-card__sub">
+                  {kpis.urgentUnassigned} urgent unassigned
+                </span>
+              </div>
+              <div className="analytics-card__body">
+                <BarChart
+                  title="Complaints by priority"
+                  data={PRIORITY_ORDER.map(({ key, color }) => ({
+                    label: key,
+                    value: priorityCounts[key] || 0,
+                    color,
+                  }))}
+                  emptyText="No complaints logged yet."
+                />
               </div>
             </div>
           </div>
@@ -1239,8 +1261,8 @@ function AdminDashboard() {
                         iconColor = '#2563eb'
                       } else if (act.type === 'submission') {
                         icon = <FileText size={16} />
-                        iconBg = '#f5f3ff'
-                        iconColor = '#7c3aed'
+                        iconBg = '#f4f8ff'
+                        iconColor = '#1e7fe0'
                       }
 
                       return (
@@ -1344,7 +1366,7 @@ function AdminDashboard() {
                           <span
                             style={{
                               fontSize: '0.75rem',
-                              background: '#f1f5f9',
+                              background: '#eaf2fe',
                               color: '#475569',
                               fontWeight: 700,
                               padding: '0.2rem 0.5rem',

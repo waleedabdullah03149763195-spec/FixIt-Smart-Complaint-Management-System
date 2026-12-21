@@ -6,7 +6,7 @@
 .task-details-layout {
   display: flex;
   min-height: 100vh;
-  background: #f4f6fa;
+  background: #eef5ff;
   color: var(--slate);
   position: relative;
 }
@@ -55,8 +55,8 @@
 }
 
 .btn-back-tasks:hover {
-  background: #f8fafc;
-  border-color: #cbd5e1;
+  background: #f4f8ff;
+  border-color: #c3d7f2;
 }
 
 .task-top-actions {
@@ -100,7 +100,7 @@
   border: 1px solid var(--border);
   border-radius: 16px;
   padding: 1.5rem 1.75rem;
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.03);
+  box-shadow: 0 4px 16px rgba(8, 23, 51, 0.03);
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -175,14 +175,14 @@
   background: #ffffff;
   border: 1px solid var(--border);
   border-radius: 16px;
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.03);
+  box-shadow: 0 4px 16px rgba(8, 23, 51, 0.03);
   overflow: hidden;
 }
 
 .task-card__header {
   padding: 1.1rem 1.45rem;
   border-bottom: 1px solid var(--border);
-  background: #fafbfc;
+  background: #fbfdff;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -243,8 +243,8 @@
 }
 
 .task-info-tile {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: #f4f8ff;
+  border: 1px solid #dbe7f5;
   border-radius: 11px;
   padding: 0.85rem 1rem;
   display: flex;
@@ -277,7 +277,7 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   overflow: hidden;
-  background: #f8fafc;
+  background: #f4f8ff;
   cursor: pointer;
   transition: all 0.2s ease;
   text-align: left;
@@ -295,7 +295,7 @@
   height: 150px;
   object-fit: cover;
   display: block;
-  background: #e2e8f0;
+  background: #dbe7f5;
 }
 
 .task-image-caption {
@@ -317,8 +317,8 @@
 }
 
 .tech-note-item {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: #f4f8ff;
+  border: 1px solid #dbe7f5;
   border-radius: 10px;
   padding: 0.8rem 1rem;
   display: flex;
@@ -407,7 +407,7 @@
   flex-direction: column;
   align-items: center;
   gap: 1rem;
-  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 10px 30px rgba(8, 23, 51, 0.05);
 }
 
 .task-not-found-card h2 {

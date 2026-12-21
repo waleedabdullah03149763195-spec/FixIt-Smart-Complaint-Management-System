@@ -52,6 +52,7 @@ export function toComplaintJSON(row) {
     createdBy: row.c_id ? userFromPrefixed(row, 'c') : row.created_by,
     assignedTechnician: row.t_id ? userFromPrefixed(row, 't') : null,
     attachments: Array.isArray(row.attachments) ? row.attachments : [],
+    adminRemarks: Array.isArray(row.admin_remarks) ? row.admin_remarks : [],
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
   }
@@ -175,6 +176,19 @@ export async function updateComplaintById(id, updates) {
   return findComplaintById(id)
 }
 
+/** Append one admin remark atomically; returns the complaint or null. */
+export async function appendAdminRemark(id, remark) {
+  const result = await query(
+    `UPDATE complaints
+        SET admin_remarks = COALESCE(admin_remarks, '[]'::jsonb) || $2::jsonb
+      WHERE id = $1
+      RETURNING id`,
+    [id, JSON.stringify([remark])]
+  )
+  if (!result.rows[0]) return null
+  return findComplaintById(id)
+}
+
 export async function deleteComplaintById(id) {
   const result = await query(
     'DELETE FROM complaints WHERE id = $1 RETURNING id',
@@ -199,6 +213,7 @@ export default {
   findComplaintById,
   findComplaints,
   updateComplaintById,
+  appendAdminRemark,
   deleteComplaintById,
   findTechnicians,
 }

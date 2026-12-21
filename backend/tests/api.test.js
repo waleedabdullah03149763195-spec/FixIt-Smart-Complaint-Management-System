@@ -65,7 +65,7 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
     // Fallback secret only for tests; real deployments use .env.
     process.env.JWT_SECRET ||= 'test-only-jwt-secret-do-not-use-in-production'
     await query(
-      'DROP TABLE IF EXISTS notifications, feedback, complaints, users CASCADE'
+      'DROP TABLE IF EXISTS notifications, feedback, complaints, contact_messages, system_settings, users CASCADE'
     )
     const schemaPath = path.join(
       path.dirname(fileURLToPath(import.meta.url)),
@@ -1044,4 +1044,219 @@ describe('FixIt API (Postgres)', { skip: !hasDb }, () => {
       else process.env.GOOGLE_CLIENT_ID = savedClientId
     }
   })
+  it('admin remarks: only admin appends, validation, student can read them', async () => {
+    const student = await registerAndLogin({
+      fullName: 'Remark Student', email: 'remark-student@campus.edu', password: 'password123',
+    })
+    const admin = await registerAndLogin({
+      fullName: 'Remark Admin', email: 'remark-admin@campus.edu', password: 'password123', role: 'admin',
+    })
+    const created = await api('/api/complaints', {
+      method: 'POST', token: student.token,
+      body: {
+        title: 'Projector not working',
+        description: 'The projector in the lecture hall shows no display.',
+        category: 'IT Support', location: 'Block A, Hall 2', priority: 'medium',
+      },
+    })
+    assert.equal(created.status, 201, JSON.stringify(created.data))
+    const complaintId = created.data.complaint._id
+    assert.deepEqual(created.data.complaint.adminRemarks, [])
+
+    const forbidden = await api(`/api/complaints/${complaintId}/remarks`, {
+      method: 'POST', token: student.token, body: { text: 'Student remark attempt' },
+    })
+    assert.equal(forbidden.status, 403)
+
+    const tooShort = await api(`/api/complaints/${complaintId}/remarks`, {
+      method: 'POST', token: admin.token, body: { text: 'ok' },
+    })
+    assert.equal(tooShort.status, 400)
+    assert.ok(tooShort.data.errors.text)
+
+    const first = await api(`/api/complaints/${complaintId}/remarks`, {
+      method: 'POST', token: admin.token,
+      body: { text: 'Technician will visit tomorrow morning.' },
+    })
+    assert.equal(first.status, 201, JSON.stringify(first.data))
+    assert.equal(first.data.complaint.adminRemarks.length, 1)
+    assert.equal(first.data.complaint.adminRemarks[0].author, 'Remark Admin')
+    assert.equal(first.data.complaint.adminRemarks[0].authorId, admin.user._id)
+    assert.ok(first.data.complaint.adminRemarks[0].id)
+    assert.ok(first.data.complaint.adminRemarks[0].createdAt)
+
+    const second = await api(`/api/complaints/${complaintId}/remarks`, {
+      method: 'POST', token: admin.token, body: { text: 'Spare projector arranged meanwhile.' },
+    })
+    assert.equal(second.status, 201)
+    assert.equal(second.data.complaint.adminRemarks.length, 2)
+
+    // The student reads the remarks on their own complaint.
+    const seen = await api(`/api/complaints/${complaintId}`, { token: student.token })
+    assert.equal(seen.status, 200)
+    assert.equal(seen.data.complaint.adminRemarks.length, 2)
+    assert.equal(seen.data.complaint.adminRemarks[1].text, 'Spare projector arranged meanwhile.')
+
+    const missing = await api('/api/complaints/11111111-1111-4111-8111-111111111111/remarks', {
+      method: 'POST', token: admin.token, body: { text: 'Valid remark text' },
+    })
+    assert.equal(missing.status, 404)
+    const badId = await api('/api/complaints/not-a-uuid/remarks', {
+      method: 'POST', token: admin.token, body: { text: 'Valid remark text' },
+    })
+    assert.equal(badId.status, 400)
+  })
+
+  it('feedback review: admin note and reviewed flag persist', async () => {
+    const student = await registerAndLogin({
+      fullName: 'Review Student', email: 'review-student@campus.edu', password: 'password123',
+    })
+    const admin = await registerAndLogin({
+      fullName: 'Review Admin', email: 'review-admin@campus.edu', password: 'password123', role: 'admin',
+    })
+    const created = await api('/api/complaints', {
+      method: 'POST', token: student.token,
+      body: {
+        title: 'Water cooler leaking',
+        description: 'Water is pooling under the cooler near the stairs.',
+        category: 'Plumbing', location: 'Block C, Ground Floor', priority: 'low',
+      },
+    })
+    assert.equal(created.status, 201, JSON.stringify(created.data))
+    const complaintId = created.data.complaint._id
+    await query("UPDATE complaints SET status = 'resolved' WHERE id = $1", [complaintId])
+
+    const feedback = await api('/api/feedback', {
+      method: 'POST', token: student.token,
+      body: { complaint: complaintId, rating: 4, comments: 'Fixed the same day.' },
+    })
+    assert.equal(feedback.status, 201, JSON.stringify(feedback.data))
+    const feedbackId = feedback.data.feedback._id
+    assert.equal(feedback.data.feedback.adminNote, '')
+    assert.equal(feedback.data.feedback.reviewed, false)
+
+    const forbidden = await api(`/api/feedback/${feedbackId}/review`, {
+      method: 'PATCH', token: student.token, body: { adminNote: 'Nope', reviewed: true },
+    })
+    assert.equal(forbidden.status, 403)
+
+    const badType = await api(`/api/feedback/${feedbackId}/review`, {
+      method: 'PATCH', token: admin.token, body: { reviewed: 'yes' },
+    })
+    assert.equal(badType.status, 400)
+
+    const reviewed = await api(`/api/feedback/${feedbackId}/review`, {
+      method: 'PATCH', token: admin.token,
+      body: { adminNote: 'Verified with plumbing team.', reviewed: true },
+    })
+    assert.equal(reviewed.status, 200, JSON.stringify(reviewed.data))
+    assert.equal(reviewed.data.feedback.adminNote, 'Verified with plumbing team.')
+    assert.equal(reviewed.data.feedback.reviewed, true)
+
+    const list = await api('/api/feedback?limit=100', { token: admin.token })
+    assert.equal(list.status, 200)
+    const stored = list.data.feedback.find((item) => item._id === feedbackId)
+    assert.ok(stored)
+    assert.equal(stored.adminNote, 'Verified with plumbing team.')
+    assert.equal(stored.reviewed, true)
+
+    const missing = await api('/api/feedback/11111111-1111-4111-8111-111111111111/review', {
+      method: 'PATCH', token: admin.token, body: { reviewed: true },
+    })
+    assert.equal(missing.status, 404)
+  })
+
+  it('system settings: admin saves and loads, others are rejected', async () => {
+    const student = await registerAndLogin({
+      fullName: 'Settings Student', email: 'settings-student@campus.edu', password: 'password123',
+    })
+    const admin = await registerAndLogin({
+      fullName: 'Settings Admin', email: 'settings-admin@campus.edu', password: 'password123', role: 'admin',
+    })
+
+    assert.equal((await api('/api/settings', { token: student.token })).status, 403)
+    assert.equal(
+      (await api('/api/settings', { method: 'PUT', token: student.token, body: { settings: {} } })).status,
+      403
+    )
+
+    const initial = await api('/api/settings', { token: admin.token })
+    assert.equal(initial.status, 200, JSON.stringify(initial.data))
+    assert.equal(typeof initial.data.settings, 'object')
+
+    const saved = await api('/api/settings', {
+      method: 'PUT', token: admin.token,
+      body: {
+        settings: {
+          appName: 'FixIt Test Portal',
+          supportEmail: 'help@campus.edu',
+          compactTableView: true,
+          complaintCategories: ['Electrical', 'Plumbing'],
+        },
+      },
+    })
+    assert.equal(saved.status, 200, JSON.stringify(saved.data))
+    assert.equal(saved.data.settings.appName, 'FixIt Test Portal')
+
+    const loaded = await api('/api/settings', { token: admin.token })
+    assert.equal(loaded.status, 200)
+    assert.equal(loaded.data.settings.appName, 'FixIt Test Portal')
+    assert.equal(loaded.data.settings.compactTableView, true)
+    assert.deepEqual(loaded.data.settings.complaintCategories, ['Electrical', 'Plumbing'])
+    assert.ok(loaded.data.updatedAt)
+
+    const notObject = await api('/api/settings', {
+      method: 'PUT', token: admin.token, body: { settings: 'not-an-object' },
+    })
+    // A bare non-object body is rejected; {settings: <string>} is not a
+    // settings object either, so it must not be stored.
+    assert.equal(notObject.status, 400)
+
+    const tooBig = await api('/api/settings', {
+      method: 'PUT', token: admin.token,
+      body: { settings: { systemDescription: 'x'.repeat(21000) } },
+    })
+    assert.equal(tooBig.status, 400)
+  })
+
+  it('contact messages: public submit stores, admin lists, validation enforced', async () => {
+    const student = await registerAndLogin({
+      fullName: 'Contact Student', email: 'contact-student@campus.edu', password: 'password123',
+    })
+    const admin = await registerAndLogin({
+      fullName: 'Contact Admin', email: 'contact-admin@campus.edu', password: 'password123', role: 'admin',
+    })
+
+    const invalid = await api('/api/contact', {
+      method: 'POST',
+      body: { fullName: 'A', email: 'not-an-email', subject: 'Hi', message: 'short' },
+    })
+    assert.equal(invalid.status, 400)
+    assert.ok(invalid.data.errors.email)
+    assert.ok(invalid.data.errors.message)
+
+    const subject = `Library wifi question ${Date.now()}`
+    const submitted = await api('/api/contact', {
+      method: 'POST',
+      body: {
+        fullName: 'Visitor One',
+        email: 'visitor.one@gmail.com',
+        subject,
+        message: 'The library wifi keeps disconnecting on the second floor.',
+      },
+    })
+    assert.equal(submitted.status, 201, JSON.stringify(submitted.data))
+    assert.equal(submitted.data.contactMessage.subject, subject)
+
+    assert.equal((await api('/api/contact')).status, 401)
+    assert.equal((await api('/api/contact', { token: student.token })).status, 403)
+
+    const list = await api('/api/contact', { token: admin.token })
+    assert.equal(list.status, 200, JSON.stringify(list.data))
+    assert.ok(list.data.count >= 1)
+    assert.equal(list.data.messages[0].subject, subject)
+    assert.equal(list.data.messages[0].fullName, 'Visitor One')
+    assert.equal(list.data.messages[0].email, 'visitor.one@gmail.com')
+  })
+
 })

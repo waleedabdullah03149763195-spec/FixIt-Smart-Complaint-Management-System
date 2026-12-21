@@ -7,11 +7,13 @@ import { connectDB } from './config/db.js'
 import { errorHandler, notFound } from './middleware/errorHandler.js'
 import authRoutes from './routes/authRoutes.js'
 import complaintRoutes from './routes/complaintRoutes.js'
+import contactRoutes from './routes/contactRoutes.js'
 import feedbackRoutes from './routes/feedbackRoutes.js'
 import healthRoutes from './routes/healthRoutes.js'
 import notificationRoutes from './routes/notificationRoutes.js'
 import rbacRoutes from './routes/rbacRoutes.js'
 import reportRoutes from './routes/reportRoutes.js'
+import settingsRoutes from './routes/settingsRoutes.js'
 import taskRoutes from './routes/taskRoutes.js'
 
 export function createApp() {
@@ -72,6 +74,8 @@ export function createApp() {
   app.use('/api/reports', reportRoutes)
   app.use('/api/tasks', taskRoutes)
   app.use('/api/rbac', rbacRoutes)
+  app.use('/api/settings', settingsRoutes)
+  app.use('/api/contact', contactRoutes)
 
   // Error Handling Middleware
   app.use(notFound)

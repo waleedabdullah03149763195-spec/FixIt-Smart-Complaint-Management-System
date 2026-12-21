@@ -6,7 +6,7 @@
   background:
     radial-gradient(720px 340px at 85% -10%, rgba(37, 99, 235, 0.14), transparent 60%),
     radial-gradient(560px 300px at -5% 90%, rgba(14, 165, 233, 0.1), transparent 60%),
-    linear-gradient(180deg, #eef4ff 0%, #f8fbff 45%, #ffffff 100%);
+    linear-gradient(180deg, #eef4ff 0%, #f5f9ff 45%, #ffffff 100%);
 }
 
 .about-hero__content {
@@ -55,7 +55,7 @@
   border: 1px solid var(--border);
   border-radius: 24px;
   padding: 1.6rem 1.5rem 1.5rem;
-  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.16), 0 4px 14px rgba(37, 99, 235, 0.08);
+  box-shadow: 0 24px 60px rgba(8, 23, 51, 0.16), 0 4px 14px rgba(37, 99, 235, 0.08);
   transition: transform 0.25s ease, box-shadow 0.25s ease;
 }
 
@@ -64,12 +64,12 @@
   position: absolute;
   inset: 0 0 auto;
   height: 4px;
-  background: linear-gradient(90deg, var(--primary), #0ea5e9, #6366f1);
+  background: linear-gradient(90deg, var(--primary), #38bdf8, #1e7fe0);
 }
 
 .about-visual-card:hover {
   transform: translateY(-3px);
-  box-shadow: 0 30px 70px rgba(15, 23, 42, 0.18), 0 6px 18px rgba(37, 99, 235, 0.1);
+  box-shadow: 0 30px 70px rgba(8, 23, 51, 0.18), 0 6px 18px rgba(37, 99, 235, 0.1);
 }
 
 .about-visual-card__header {
@@ -117,7 +117,7 @@
   padding: 0.95rem 1rem;
   border-radius: 14px;
   border: 1px solid var(--border);
-  background: linear-gradient(180deg, #f0f6ff, #fcfdff);
+  background: linear-gradient(180deg, #f0f6ff, #fbfdff);
   color: var(--primary);
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
@@ -160,7 +160,7 @@
 .about-story__panel {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #f5f9ff 100%);
   border: 1px solid var(--border);
   border-left: 4px solid var(--primary);
   border-radius: var(--radius);
@@ -182,7 +182,7 @@
 
 /* ===== Mission & Vision ===== */
 .about-mission {
-  background: linear-gradient(180deg, #f8fafc 0%, #eef4ff 100%);
+  background: linear-gradient(180deg, #f4f8ff 0%, #eef4ff 100%);
 }
 
 .about-mission__grid {
@@ -207,14 +207,14 @@
   position: absolute;
   inset: 0 0 auto;
   height: 3px;
-  background: linear-gradient(90deg, var(--primary), #0ea5e9);
+  background: linear-gradient(90deg, var(--primary), #38bdf8);
   opacity: 0;
   transition: opacity 0.25s ease;
 }
 
 .about-mission__card:hover {
   transform: translateY(-6px);
-  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.12);
+  box-shadow: 0 18px 40px rgba(8, 23, 51, 0.12);
   border-color: #bfdbfe;
 }
 

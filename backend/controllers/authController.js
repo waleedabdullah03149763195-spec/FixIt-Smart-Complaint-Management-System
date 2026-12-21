@@ -25,6 +25,7 @@ import {
   validateUserData,
 } from '../models/User.js'
 import { createHttpError } from '../middleware/errorHandler.js'
+import { query } from '../config/db.js'
 import { emailError, nameError, passwordError, phoneError } from '../utils/validation.js'
 
 
@@ -1162,4 +1163,34 @@ export async function resetPassword(req, res, next) {
   } catch (error) {
     return next(error)
   }
+}
+
+/**
+ * PATCH /api/rbac/departments  (admin only)
+ * Departments are derived from user accounts; renaming updates every
+ * account in that department in one go.
+ */
+export async function renameDepartment(req, res, next) {
+  try {
+    const from = String(req.body?.from || '').trim()
+    const to = String(req.body?.to || '').trim()
+    if (from.length < 2 || to.length < 3 || to.length > 120) {
+      return next(createHttpError(400, 'Enter a complete new department name (at least 3 characters).'))
+    }
+    if (from.toLowerCase() === to.toLowerCase()) {
+      return next(createHttpError(400, 'The new name is the same as the current department name.'))
+    }
+    const result = await query(
+      'UPDATE users SET department = $1 WHERE department = $2',
+      [to, from]
+    )
+    if (result.rowCount === 0) {
+      return next(createHttpError(404, 'No accounts found in that department.'))
+    }
+    return res.status(200).json({
+      success: true,
+      message: `Department renamed to ${to} (${result.rowCount} account${result.rowCount === 1 ? '' : 's'} updated).`,
+      from, to, updated: result.rowCount,
+    })
+  } catch (error) { return next(error) }
 }

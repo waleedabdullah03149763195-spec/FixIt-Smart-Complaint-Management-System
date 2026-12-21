@@ -23,6 +23,14 @@ export async function getAllFeedback(params = {}) {
   })
 }
 
+/** Save the admin internal note / reviewed flag (admin only). */
+export async function reviewFeedback(feedbackId, { adminNote, reviewed }) {
+  return apiRequest(`/feedback/${encodeURIComponent(feedbackId)}/review`, {
+    method: 'PATCH',
+    body: { adminNote, reviewed },
+  })
+}
+
 export async function getFeedbackById(feedbackId) {
   return apiRequest(`/feedback/${encodeURIComponent(feedbackId)}`)
 }

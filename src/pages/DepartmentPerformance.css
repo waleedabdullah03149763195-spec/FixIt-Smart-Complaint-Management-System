@@ -6,7 +6,7 @@
 .manager-layout {
   display: flex;
   min-height: 100vh;
-  background: #f4f6fa;
+  background: #eef5ff;
   color: var(--slate);
   position: relative;
 }
@@ -22,9 +22,9 @@
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  background: #ede9fe;
-  color: #5b21b6;
-  border: 1px solid #ddd6fe;
+  background: #dbeafe;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
   font-size: 0.65rem;
   font-weight: 800;
   text-transform: uppercase;
@@ -38,9 +38,9 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  background: #f1f5f9;
-  color: #334155;
-  border: 1px solid #cbd5e1;
+  background: #eaf2fe;
+  color: #24365e;
+  border: 1px solid #c3d7f2;
   font-size: 0.74rem;
   font-weight: 700;
   padding: 0.35rem 0.75rem;
@@ -79,9 +79,9 @@
   gap: 1rem;
   padding: 0.85rem 1.2rem;
   border-radius: 12px;
-  background: #f5f3ff;
-  border: 1px solid #ddd6fe;
-  color: #4c1d95;
+  background: #f4f8ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
   font-size: 0.84rem;
   font-weight: 500;
   flex-wrap: wrap;
@@ -95,7 +95,7 @@
   border: 1px solid var(--border);
   border-radius: 14px;
   padding: 1.15rem 1.4rem;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.02);
+  box-shadow: 0 2px 10px rgba(8, 23, 51, 0.02);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -130,7 +130,7 @@
   border: 1px solid var(--border);
   border-radius: 16px;
   padding: 1.25rem 1.4rem;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+  box-shadow: 0 4px 14px rgba(8, 23, 51, 0.03);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -166,7 +166,7 @@
   font-size: 0.77rem;
   color: var(--muted);
   padding-top: 0.55rem;
-  border-top: 1px solid #f1f5f9;
+  border-top: 1px solid #eaf2fe;
 }
 
 /* ==========================================================================
@@ -185,8 +185,8 @@
   gap: 0.85rem;
   height: 230px;
   padding: 1.5rem 0.5rem 0;
-  border-bottom: 2px solid #e2e8f0;
-  background-image: linear-gradient(to top, #f1f5f9 1px, transparent 1px);
+  border-bottom: 2px solid #dbe7f5;
+  background-image: linear-gradient(to top, #eaf2fe 1px, transparent 1px);
   background-size: 100% 46px;
   min-width: 400px;
 }
@@ -219,7 +219,7 @@
 }
 
 .perf-bar--total {
-  background: linear-gradient(180deg, #6366f1 0%, #4338ca 100%);
+  background: linear-gradient(180deg, #1e7fe0 0%, #1d4ed8 100%);
 }
 
 .perf-bar--resolved {
@@ -268,9 +268,9 @@
 }
 
 .ranking-card:hover {
-  border-color: #a78bfa;
+  border-color: #7dd3fc;
   transform: translateY(-2px);
-  box-shadow: 0 6px 18px rgba(109, 40, 217, 0.08);
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.08);
 }
 
 .ranking-card-head {
@@ -297,9 +297,9 @@
 }
 
 .rank-medal--silver {
-  background: #f1f5f9;
-  color: #334155;
-  border: 1px solid #cbd5e1;
+  background: #eaf2fe;
+  color: #24365e;
+  border: 1px solid #c3d7f2;
 }
 
 .rank-medal--bronze {
@@ -309,9 +309,9 @@
 }
 
 .rank-medal--other {
-  background: #f8fafc;
+  background: #f4f8ff;
   color: var(--muted);
-  border: 1px solid #e2e8f0;
+  border: 1px solid #dbe7f5;
 }
 
 .ranking-rate-display {
@@ -323,7 +323,7 @@
 
 .ranking-progress-track {
   height: 8px;
-  background: #f1f5f9;
+  background: #eaf2fe;
   border-radius: 999px;
   overflow: hidden;
 }
@@ -439,7 +439,7 @@
   width: 68px;
   height: 68px;
   border-radius: 50%;
-  background: #f1f5f9;
+  background: #eaf2fe;
   color: var(--muted);
   display: grid;
   place-items: center;
@@ -474,7 +474,7 @@
   border: 1px solid var(--border);
   border-radius: 16px;
   padding: 1.5rem;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+  box-shadow: 0 4px 14px rgba(8, 23, 51, 0.03);
 }
 
 .report-panel-header {
@@ -518,7 +518,7 @@
   top: -36px;
   left: 50%;
   transform: translateX(-50%);
-  background: #1e293b;
+  background: #0c1e42;
   color: white;
   padding: 0.4rem 0.75rem;
   border-radius: 8px;
@@ -539,7 +539,7 @@
   transform: translateX(-50%);
   border-width: 5px 5px 0;
   border-style: solid;
-  border-color: #1e293b transparent transparent;
+  border-color: #0c1e42 transparent transparent;
 }
 
 .reports-chart-legend {
@@ -548,7 +548,7 @@
   gap: 1rem;
   flex-wrap: wrap;
   padding-top: 0.75rem;
-  border-top: 1px solid #f1f5f9;
+  border-top: 1px solid #eaf2fe;
 }
 
 .legend-chip {
@@ -585,8 +585,8 @@
 }
 
 .metric-icon--indigo {
-  background: #e0e7ff;
-  color: #4f46e5;
+  background: #dbeafe;
+  color: #2563eb;
 }
 
 .metric-icon--amber {

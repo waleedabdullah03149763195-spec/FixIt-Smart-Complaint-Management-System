@@ -94,7 +94,7 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  background: #f1f5f9;
+  background: #eaf2fe;
   border-radius: 12px;
   padding: 0.25rem;
 }
@@ -121,7 +121,7 @@
 .notif-filter-pill--active {
   background: var(--white);
   color: var(--primary);
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 1px 4px rgba(8, 23, 51, 0.08);
 }
 
 .notif-pill-count {
@@ -129,7 +129,7 @@
   font-weight: 700;
   padding: 0.1rem 0.45rem;
   border-radius: 999px;
-  background: #e2e8f0;
+  background: #dbe7f5;
   color: var(--slate);
 }
 
@@ -195,7 +195,7 @@
 
 .notif-card:hover {
   box-shadow: var(--shadow-md);
-  border-color: #cbd5e1;
+  border-color: #c3d7f2;
 }
 
 /* Unread Differentiation */
@@ -246,9 +246,9 @@
 }
 
 .notif-icon-box--feedback {
-  background: #f5f3ff;
-  color: #7c3aed;
-  border: 1px solid #ddd6fe;
+  background: #f4f8ff;
+  color: #1e7fe0;
+  border: 1px solid #bfdbfe;
 }
 
 .notif-icon-box--status {
@@ -264,9 +264,9 @@
 }
 
 .notif-icon-box--announcement {
-  background: #f8fafc;
-  color: #0284c7;
-  border: 1px solid #e2e8f0;
+  background: #f4f8ff;
+  color: #1e7fe0;
+  border: 1px solid #dbe7f5;
 }
 
 /* Content */
@@ -370,9 +370,9 @@
 }
 
 .notif-mark-btn:hover {
-  background: #f8fafc;
+  background: #f4f8ff;
   color: var(--navy);
-  border-color: #cbd5e1;
+  border-color: #c3d7f2;
 }
 
 .notif-delete-btn {
@@ -413,7 +413,7 @@
   width: 68px;
   height: 68px;
   border-radius: 50%;
-  background: #f1f5f9;
+  background: #eaf2fe;
   color: var(--muted);
   display: grid;
   place-items: center;

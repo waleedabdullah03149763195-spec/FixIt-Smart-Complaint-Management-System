@@ -27,6 +27,7 @@ import {
   X,
 } from 'lucide-react'
 import { getMyTasks, updateTaskStatus } from '../services/taskService'
+import { BarChart, DonutChart, HorizontalBars } from '../components/Charts'
 import './TechnicianDashboard.css'
 import { useAuth } from '../context/AuthContext'
 
@@ -183,6 +184,33 @@ function TechnicianDashboard() {
       todaysTasks,
     }
   }, [tasks])
+
+  // Chart data from my real assigned tasks.
+  const taskStatusSegments = [
+    { label: 'Assigned', color: '#f59e0b', value: tasks.filter((t) => t.status === 'Assigned' || t.status === 'Pending').length },
+    { label: 'In Progress', color: '#2563eb', value: tasks.filter((t) => t.status === 'In Progress').length },
+    { label: 'Completed', color: '#059669', value: tasks.filter((t) => t.status === 'Completed').length },
+    { label: 'Rejected', color: '#dc2626', value: tasks.filter((t) => t.status === 'Rejected').length },
+  ]
+  const taskPriorityBars = [
+    { label: 'Urgent', color: '#dc2626' },
+    { label: 'High', color: '#f59e0b' },
+    { label: 'Medium', color: '#38bdf8' },
+    { label: 'Low', color: '#5b6b82' },
+  ].map((entry) => ({
+    ...entry,
+    value: tasks.filter((t) => t.priority === entry.label).length,
+  }))
+  const taskCategoryBars = Object.entries(
+    tasks.reduce((acc, task) => {
+      const name = task.category || 'General'
+      acc[name] = (acc[name] || 0) + 1
+      return acc
+    }, {})
+  )
+    .map(([label, value]) => ({ label, value }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 6)
 
   // Filtered Assigned Tasks Table
   const filteredTasks = useMemo(() => {
@@ -511,7 +539,7 @@ function TechnicianDashboard() {
                   {userInitials}
                 </div>
                 <span className="profile-menu-name">{displayName}</span>
-                <ChevronDown size={14} color="#64748b" />
+                <ChevronDown size={14} color="#5b6b82" />
               </button>
 
               {profileDropdownOpen && (
@@ -694,13 +722,13 @@ function TechnicianDashboard() {
               <div className="tech-metric-top">
                 <div>
                   <span className="tech-metric-label">Today’s Tasks</span>
-                  <div className="tech-metric-value" style={{ color: '#7c3aed' }}>
+                  <div className="tech-metric-value" style={{ color: '#1e7fe0' }}>
                     {metrics.todaysCount}
                   </div>
                 </div>
                 <div
                   className="tech-metric-icon"
-                  style={{ background: '#f5f3ff', color: '#7c3aed' }}
+                  style={{ background: '#f4f8ff', color: '#1e7fe0' }}
                 >
                   <CalendarClock size={20} />
                 </div>
@@ -708,6 +736,44 @@ function TechnicianDashboard() {
               <div className="tech-metric-sub">Scheduled for today’s shift</div>
             </div>
           </section>
+
+          {/* Charts from my real tasks */}
+          <div className="fx-charts-grid">
+            <div className="fx-chart-card">
+              <div className="fx-chart-card__header">
+                <h2 className="fx-chart-card__title">My Tasks by Status</h2>
+                <span className="fx-chart-card__sub">{metrics.totalAssigned} total</span>
+              </div>
+              <DonutChart
+                title="My tasks by status"
+                data={taskStatusSegments}
+                centerLabel="Tasks"
+                emptyText="No tasks assigned to you yet."
+              />
+            </div>
+            <div className="fx-chart-card">
+              <div className="fx-chart-card__header">
+                <h2 className="fx-chart-card__title">My Tasks by Priority</h2>
+                <span className="fx-chart-card__sub">Urgent to low</span>
+              </div>
+              <BarChart
+                title="My tasks by priority"
+                data={taskPriorityBars}
+                emptyText="No tasks assigned to you yet."
+              />
+            </div>
+            <div className="fx-chart-card fx-chart-card--wide">
+              <div className="fx-chart-card__header">
+                <h2 className="fx-chart-card__title">Workload by Category</h2>
+                <span className="fx-chart-card__sub">Assigned tasks</span>
+              </div>
+              <HorizontalBars
+                title="My tasks by category"
+                data={taskCategoryBars}
+                emptyText="No tasks assigned to you yet."
+              />
+            </div>
+          </div>
 
           {/* ================================================================
               3. Today's Tasks Queue + Recent Activity Timeline

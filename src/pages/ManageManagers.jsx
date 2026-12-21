@@ -231,7 +231,7 @@ function ManageManagers() {
             autoComplete="off"
             name="staff-initial-password"
           />
-          <span style={{ fontSize: '0.74rem', color: '#64748b' }}>
+          <span style={{ fontSize: '0.74rem', color: '#5b6b82' }}>
             Default password: <strong>{values.password || 'first name + 1234'}</strong> — they can change it in Settings after signing in.
           </span>
           {errors.password && <span style={{ fontSize: '0.74rem', color: '#dc2626' }}>{errors.password}</span>}
@@ -271,7 +271,7 @@ function ManageManagers() {
       >
         <div className="sidebar-header">
           <Link to="/" className="sidebar-logo">
-            <span className="sidebar-logo__icon" style={{ background: '#0284c7' }}>
+            <span className="sidebar-logo__icon" style={{ background: '#1e7fe0' }}>
               <ShieldCheck size={20} strokeWidth={2.4} />
             </span>
             <span>FixIt <span className="admin-portal-badge">Admin</span></span>
@@ -304,7 +304,7 @@ function ManageManagers() {
         </nav>
         <div className="sidebar-footer">
           <div className="sidebar-user">
-            <div className="sidebar-avatar" style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}>
+            <div className="sidebar-avatar" style={{ background: 'linear-gradient(135deg, #1e7fe0, #2563eb)' }}>
               {userInitials}
             </div>
             <div className="sidebar-user__info">
@@ -326,7 +326,7 @@ function ManageManagers() {
                 Manage Managers{' '}
                 <span className="admin-portal-badge">{managers.length} MANAGERS</span>
               </h1>
-              <p style={{ color: '#64748b', fontSize: '0.86rem' }}>
+              <p style={{ color: '#5b6b82', fontSize: '0.86rem' }}>
                 Department managers directory — add, edit and view manager accounts.
               </p>
             </div>
@@ -345,11 +345,11 @@ function ManageManagers() {
                 onClick={() => setProfileDropdownOpen((prev) => !prev)}
                 aria-expanded={profileDropdownOpen}
               >
-                <div className="profile-avatar-thumb" style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}>
+                <div className="profile-avatar-thumb" style={{ background: 'linear-gradient(135deg, #1e7fe0, #2563eb)' }}>
                   {userInitials}
                 </div>
                 <span className="profile-menu-name">{displayName}</span>
-                <ChevronDown size={14} color="#64748b" />
+                <ChevronDown size={14} color="#5b6b82" />
               </button>
               {profileDropdownOpen && (
                 <div className="profile-dropdown">
@@ -415,7 +415,7 @@ function ManageManagers() {
           </div>
 
           {isLoading ? (
-            <p style={{ textAlign: 'center', color: '#64748b', padding: '3rem 1rem' }}>Loading managers...</p>
+            <p style={{ textAlign: 'center', color: '#5b6b82', padding: '3rem 1rem' }}>Loading managers...</p>
           ) : filteredManagers.length === 0 ? (
             <div style={{ background: '#ffffff', border: '1px solid var(--border)', borderRadius: '16px', padding: '4rem 1.5rem', textAlign: 'center' }}>
               <Users size={36} style={{ color: '#94a3b8', margin: '0 auto 0.75rem' }} />
@@ -442,15 +442,15 @@ function ManageManagers() {
                     </div>
                     <div className="tech-card__info" style={{ marginTop: '1rem' }}>
                       <div className="tech-info-row">
-                        <Building2 size={14} color="#64748b" />
+                        <Building2 size={14} color="#5b6b82" />
                         <span>{manager.department}</span>
                       </div>
                       <div className="tech-info-row">
-                        <Mail size={14} color="#64748b" />
+                        <Mail size={14} color="#5b6b82" />
                         <span style={{ fontSize: '0.8rem', color: 'var(--slate)' }}>{manager.email}</span>
                       </div>
                       <div className="tech-info-row">
-                        <Phone size={14} color="#64748b" />
+                        <Phone size={14} color="#5b6b82" />
                         <span style={{ fontSize: '0.8rem', color: 'var(--slate)' }}>{manager.phone}</span>
                       </div>
                     </div>

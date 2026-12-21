@@ -63,3 +63,8 @@ export async function removeDemoData() {
 export async function deleteUserAccount(userId) {
   return apiRequest(`/rbac/users/${encodeURIComponent(userId)}`, { method: 'DELETE' })
 }
+
+/** Rename a department across all its accounts (admin only). */
+export async function renameDepartment(from, to) {
+  return apiRequest('/rbac/departments', { method: 'PATCH', body: { from, to } })
+}

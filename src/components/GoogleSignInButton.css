@@ -7,7 +7,7 @@
   align-items: center;
   gap: 0.75rem;
   margin-bottom: 1rem;
-  color: #64748b;
+  color: #5b6b82;
   font-size: 0.85rem;
 }
 
@@ -16,7 +16,7 @@
   content: '';
   flex: 1;
   height: 1px;
-  background: #e2e8f0;
+  background: #dbe7f5;
 }
 
 .google-signin__button {

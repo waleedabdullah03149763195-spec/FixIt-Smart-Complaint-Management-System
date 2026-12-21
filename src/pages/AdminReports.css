@@ -6,7 +6,7 @@
 .admin-reports-layout {
   display: flex;
   min-height: 100vh;
-  background: #f4f6fa;
+  background: #eef5ff;
   color: var(--slate);
   position: relative;
 }
@@ -57,8 +57,8 @@
 }
 
 .btn-report-outline:hover {
-  background: #f8fafc;
-  border-color: #cbd5e1;
+  background: #f4f8ff;
+  border-color: #c3d7f2;
   transform: translateY(-1px);
 }
 
@@ -162,14 +162,14 @@
   font-size: 0.84rem;
   font-weight: 600;
   color: var(--slate);
-  background: #f1f5f9;
+  background: #eaf2fe;
   border: 1px solid transparent;
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
 .btn-clear-filters:hover:not(:disabled) {
-  background: #e2e8f0;
+  background: #dbe7f5;
   color: var(--navy);
 }
 
@@ -214,7 +214,7 @@
   border: 1px solid var(--border);
   border-radius: 16px;
   padding: 1.35rem 1.45rem;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+  box-shadow: 0 4px 14px rgba(8, 23, 51, 0.03);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -224,7 +224,7 @@
 
 .report-kpi-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 8px 24px rgba(8, 23, 51, 0.06);
 }
 
 .report-kpi-top {
@@ -269,7 +269,7 @@
   font-size: 0.78rem;
   color: var(--muted);
   padding-top: 0.65rem;
-  border-top: 1px solid #f1f5f9;
+  border-top: 1px solid #eaf2fe;
 }
 
 .kpi-trend-badge {
@@ -314,7 +314,7 @@
   background: #ffffff;
   border: 1px solid var(--border);
   border-radius: 16px;
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.03);
+  box-shadow: 0 4px 16px rgba(8, 23, 51, 0.03);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -323,7 +323,7 @@
 .report-panel-header {
   padding: 1.15rem 1.5rem;
   border-bottom: 1px solid var(--border);
-  background: #fafbfc;
+  background: #fbfdff;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -371,8 +371,8 @@
   height: 235px;
   min-width: 420px;
   padding: 1.5rem 0.5rem 0;
-  border-bottom: 2px solid #e2e8f0;
-  background-image: linear-gradient(to top, #f1f5f9 1px, transparent 1px);
+  border-bottom: 2px solid #dbe7f5;
+  background-image: linear-gradient(to top, #eaf2fe 1px, transparent 1px);
   background-size: 100% 48px;
 }
 
@@ -404,7 +404,7 @@
 }
 
 .trend-bar--logged {
-  background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+  background: linear-gradient(180deg, #38bdf8 0%, #1d4ed8 100%);
 }
 
 .trend-bar--resolved {
@@ -435,7 +435,7 @@
   pointer-events: none;
   transition: all 0.18s ease;
   z-index: 15;
-  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.22);
+  box-shadow: 0 6px 14px rgba(8, 23, 51, 0.22);
 }
 
 .trends-col:hover .trends-tooltip {
@@ -537,8 +537,8 @@
   justify-content: space-between;
   padding: 0.7rem 0.9rem;
   border-radius: 10px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: #f4f8ff;
+  border: 1px solid #dbe7f5;
 }
 
 .comparison-stat-left {
@@ -579,7 +579,7 @@
   height: 12px;
   border-radius: 999px;
   overflow: hidden;
-  background: #f1f5f9;
+  background: #eaf2fe;
   gap: 2px;
 }
 
@@ -624,7 +624,7 @@
 
 .dept-report-track {
   height: 10px;
-  background: #f1f5f9;
+  background: #eaf2fe;
   border-radius: 999px;
   overflow: hidden;
   display: flex;
@@ -650,8 +650,8 @@
 .priority-metric-box {
   padding: 0.95rem 1rem;
   border-radius: 12px;
-  border: 1px solid #e2e8f0;
-  background: #fafbfc;
+  border: 1px solid #dbe7f5;
+  background: #fbfdff;
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
@@ -680,7 +680,7 @@
 
 .priority-mini-bar {
   height: 6px;
-  background: #e2e8f0;
+  background: #dbe7f5;
   border-radius: 999px;
   overflow: hidden;
 }
@@ -704,7 +704,7 @@
   background: #ffffff;
   border: 1px solid var(--border);
   border-radius: 16px;
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.03);
+  box-shadow: 0 4px 16px rgba(8, 23, 51, 0.03);
   overflow: hidden;
 }
 
@@ -719,7 +719,7 @@
   flex: 1;
   height: 8px;
   border-radius: 999px;
-  background: #f1f5f9;
+  background: #eaf2fe;
   overflow: hidden;
 }
 
@@ -767,7 +767,7 @@
 
 .reports-empty-state {
   background: #ffffff;
-  border: 1px dashed #cbd5e1;
+  border: 1px dashed #c3d7f2;
   border-radius: 16px;
   padding: 3rem 1.5rem;
   text-align: center;
@@ -858,7 +858,7 @@
 
   .reports-header-bar {
     position: static !important;
-    border-bottom: 2px solid #0f172a;
+    border-bottom: 2px solid #081733;
     padding: 0 0 0.75rem 0;
   }
 
@@ -871,8 +871,8 @@
     display: flex !important;
     justify-content: space-between;
     font-size: 0.82rem;
-    color: #334155;
-    border-bottom: 1px solid #cbd5e1;
+    color: #24365e;
+    border-bottom: 1px solid #c3d7f2;
     padding-bottom: 0.5rem;
   }
 

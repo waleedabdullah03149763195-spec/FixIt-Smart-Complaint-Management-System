@@ -6,7 +6,7 @@
 .admin-complaints-layout {
   display: flex;
   min-height: 100vh;
-  background: #f4f6fa;
+  background: #eef5ff;
   color: var(--slate);
   position: relative;
 }
@@ -66,7 +66,7 @@
 }
 
 .stat-strip-box:hover {
-  border-color: #cbd5e1;
+  border-color: #c3d7f2;
   transform: translateY(-1px);
 }
 
@@ -187,9 +187,9 @@
   align-items: center;
   gap: 0.35rem;
   padding: 0.58rem 0.9rem;
-  background: #f8fafc;
-  color: #64748b;
-  border: 1px dashed #cbd5e1;
+  background: #f4f8ff;
+  color: #5b6b82;
+  border: 1px dashed #c3d7f2;
   border-radius: 10px;
   font-size: 0.82rem;
   font-weight: 600;
@@ -198,7 +198,7 @@
 }
 
 .btn-clear-filters:hover {
-  background: #f1f5f9;
+  background: #eaf2fe;
   color: var(--navy);
   border-color: #94a3b8;
 }
@@ -234,14 +234,14 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--muted);
-  background: #f8fafc;
+  background: #f4f8ff;
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
 }
 
 .manage-complaints-table td {
   padding: 1rem 1.25rem;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid #eaf2fe;
   color: var(--slate);
   vertical-align: middle;
 }
@@ -251,7 +251,7 @@
 }
 
 .manage-complaints-table tbody tr:hover {
-  background-color: #fafcff;
+  background-color: #fbfdff;
 }
 
 /* Cell content helpers */
@@ -360,9 +360,9 @@
 }
 
 .badge-priority--low {
-  background: #f1f5f9;
-  color: #64748b;
-  border: 1px solid #e2e8f0;
+  background: #eaf2fe;
+  color: #5b6b82;
+  border: 1px solid #dbe7f5;
 }
 
 /* Action button cluster */
@@ -387,8 +387,8 @@
 }
 
 .btn-action-icon:hover {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
+  background: #eaf2fe;
+  border-color: #c3d7f2;
   color: var(--navy);
   transform: translateY(-1px);
 }
@@ -404,13 +404,13 @@
 }
 
 .btn-action-remarks {
-  color: #7c3aed;
-  background: #f5f3ff;
-  border-color: #ddd6fe;
+  color: #1e7fe0;
+  background: #f4f8ff;
+  border-color: #bfdbfe;
 }
 
 .btn-action-remarks:hover {
-  background: #ede9fe;
+  background: #dbeafe;
 }
 
 /* ==========================================================================
@@ -423,7 +423,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  background: #fafbfc;
+  background: #fbfdff;
   flex-wrap: wrap;
 }
 
@@ -456,8 +456,8 @@
 }
 
 .btn-pagination:hover:not(:disabled) {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
+  background: #eaf2fe;
+  border-color: #c3d7f2;
   color: var(--navy);
 }
 
@@ -485,8 +485,8 @@
 }
 
 .remark-bubble {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: #f4f8ff;
+  border: 1px solid #dbe7f5;
   border-radius: 10px;
   padding: 0.75rem 0.9rem;
   font-size: 0.84rem;

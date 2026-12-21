@@ -43,7 +43,7 @@
 
 .mobile-menu-btn {
   display: none;
-  background: #f1f5f9;
+  background: #eaf2fe;
   border: 1px solid var(--border);
   border-radius: 8px;
   width: 38px;
@@ -56,7 +56,7 @@
 }
 
 .mobile-menu-btn:hover {
-  background: #e2e8f0;
+  background: #dbe7f5;
 }
 
 .header-greeting h1 {
@@ -101,8 +101,8 @@
 }
 
 .header-icon-btn:hover {
-  background: #f8fafc;
-  border-color: #cbd5e1;
+  background: #f4f8ff;
+  border-color: #c3d7f2;
   color: var(--primary);
   transform: translateY(-1px);
 }
@@ -124,8 +124,8 @@
 }
 
 .profile-menu-trigger:hover {
-  border-color: #cbd5e1;
-  background: #f8fafc;
+  border-color: #c3d7f2;
+  background: #f4f8ff;
 }
 
 .profile-avatar-thumb {
@@ -221,7 +221,7 @@
 }
 
 .profile-dropdown__item:hover {
-  background: #f1f5f9;
+  background: #eaf2fe;
   color: var(--navy);
 }
 
@@ -314,7 +314,7 @@
 
 .profile-hero__cover {
   height: 120px;
-  background: linear-gradient(135deg, #1e293b 0%, #0f172a 40%, #0284c7 100%);
+  background: linear-gradient(135deg, #0c1e42 0%, #081733 40%, #1e7fe0 100%);
   position: relative;
 }
 
@@ -379,7 +379,7 @@
 .avatar-hover-overlay {
   position: absolute;
   inset: 0;
-  background: rgba(15, 23, 42, 0.6);
+  background: rgba(8, 23, 51, 0.6);
   backdrop-filter: blur(2px);
   display: flex;
   flex-direction: column;
@@ -492,8 +492,8 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
+  background: #eaf2fe;
+  border: 1px solid #dbe7f5;
   padding: 0.2rem 0.55rem;
   border-radius: 6px;
   font-family: monospace;
@@ -516,7 +516,7 @@
 
 .id-chip-copy:hover {
   color: var(--primary);
-  background: #e2e8f0;
+  background: #dbe7f5;
 }
 
 /* Hero right actions */
@@ -563,8 +563,8 @@
 }
 
 .btn-cancel-edit:hover {
-  background: #f8fafc;
-  border-color: #cbd5e1;
+  background: #f4f8ff;
+  border-color: #c3d7f2;
 }
 
 .btn-reset-avatar {
@@ -573,9 +573,9 @@
   gap: 0.35rem;
   padding: 0.4rem 0.75rem;
   font-size: 0.78rem;
-  color: #64748b;
-  background: #f8fafc;
-  border: 1px dashed #cbd5e1;
+  color: #5b6b82;
+  background: #f4f8ff;
+  border: 1px dashed #c3d7f2;
   border-radius: 6px;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -642,10 +642,10 @@
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-  background: #f8fafc;
+  background: #f4f8ff;
   padding: 0.9rem 1.15rem;
   border-radius: 10px;
-  border: 1px solid #f1f5f9;
+  border: 1px solid #eaf2fe;
 }
 
 .profile-detail-item--full {
@@ -756,10 +756,10 @@
 }
 
 .form-input:disabled {
-  background: #f1f5f9;
-  color: #64748b;
+  background: #eaf2fe;
+  color: #5b6b82;
   cursor: not-allowed;
-  border-color: #e2e8f0;
+  border-color: #dbe7f5;
 }
 
 .field-error-msg {
@@ -831,8 +831,8 @@
 }
 
 .stat-mini-box {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: #f4f8ff;
+  border: 1px solid #dbe7f5;
   border-radius: 10px;
   padding: 0.85rem 1rem;
   display: flex;
@@ -857,13 +857,13 @@
 
 /* Campus badge info card */
 .campus-id-card {
-  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  background: linear-gradient(135deg, #081733 0%, #0c1e42 100%);
   color: #ffffff;
   border-radius: 14px;
   padding: 1.35rem;
   position: relative;
   overflow: hidden;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.15);
+  box-shadow: 0 6px 18px rgba(8, 23, 51, 0.15);
 }
 
 .campus-id-pattern {
@@ -888,7 +888,7 @@
   font-weight: 800;
   font-size: 1rem;
   letter-spacing: 0.05em;
-  color: #38bdf8;
+  color: #7dd3fc;
   display: flex;
   align-items: center;
   gap: 0.35rem;
@@ -925,14 +925,14 @@
   padding-top: 0.85rem;
   border-top: 1px solid rgba(255, 255, 255, 0.12);
   font-size: 0.74rem;
-  color: #cbd5e1;
+  color: #c3d7f2;
 }
 
 .campus-id-barcode {
   font-family: monospace;
   letter-spacing: 0.15em;
   font-weight: 700;
-  color: #e2e8f0;
+  color: #dbe7f5;
 }
 
 /* Security quick link card */
@@ -947,8 +947,8 @@
   align-items: center;
   justify-content: space-between;
   padding: 0.75rem 0.9rem;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: #f4f8ff;
+  border: 1px solid #dbe7f5;
   border-radius: 10px;
   text-decoration: none;
   color: var(--navy);
@@ -958,8 +958,8 @@
 }
 
 .security-link-item:hover {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
+  background: #eaf2fe;
+  border-color: #c3d7f2;
   color: var(--primary);
   transform: translateX(2px);
 }

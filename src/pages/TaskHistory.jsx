@@ -470,7 +470,7 @@ function TaskHistory() {
                   {userInitials}
                 </div>
                 <span className="profile-menu-name">{displayName}</span>
-                <ChevronDown size={14} color="#64748b" />
+                <ChevronDown size={14} color="#5b6b82" />
               </button>
 
               {profileDropdownOpen && (
@@ -576,7 +576,7 @@ function TaskHistory() {
               <div className="history-stat-top">
                 <div>
                   <span className="history-stat-label">Status Updates</span>
-                  <div className="history-stat-val" style={{ color: '#7c3aed' }}>
+                  <div className="history-stat-val" style={{ color: '#1e7fe0' }}>
                     {stats.statusUpdatesCount}
                   </div>
                 </div>

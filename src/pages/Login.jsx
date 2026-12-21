@@ -14,7 +14,9 @@ import {
   Mail,
   Shield,
   User,
+  ShieldCheck,
   Wrench,
+  Zap,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import {
@@ -278,15 +280,21 @@ function Login() {
             <Wrench size={18} strokeWidth={2.4} />
           </span>
           <span>FixIt</span>
+          <span className="auth-tagline">Report · Track · Resolve</span>
         </Link>
 
         <div className="login-branding__content">
           <p className="login-branding__eyebrow">Smart Maintenance Platform</p>
-          <h1>Welcome Back!</h1>
+          <h1>Smart Complaint &amp; Maintenance Management</h1>
           <p className="login-branding__description">
-            Sign in to manage your complaints and maintenance requests.
+            A better campus, together. Report issues, track progress and get them resolved.
           </p>
 
+          <ul className="auth-features">
+            <li><span className="auth-features__icon"><Zap size={17} /></span>Fast Complaint Submission</li>
+            <li><span className="auth-features__icon"><ShieldCheck size={17} /></span>Real-Time Tracking</li>
+            <li><span className="auth-features__icon"><CheckCircle2 size={17} /></span>Transparent Process</li>
+          </ul>
           <div className="login-visual" aria-hidden="true">
             <div className="login-visual__card">
               <div className="login-visual__header">
@@ -321,8 +329,9 @@ function Login() {
       <section className="login-panel">
         <div className="login-panel__inner">
           <div className="login-panel__header">
-            <h2>Sign in to FixIt</h2>
-            <p>Enter your details to continue to your account.</p>
+            <div className="auth-avatar-badge" aria-hidden="true"><User size={26} /></div>
+            <h2>Welcome Back!</h2>
+            <p>Sign in to your FixIt account</p>
           </div>
 
           <div className="login-demo-roles" aria-label="Portal selector">

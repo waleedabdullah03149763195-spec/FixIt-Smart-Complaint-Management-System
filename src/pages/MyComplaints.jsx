@@ -351,7 +351,7 @@ function MyComplaints() {
               <Menu size={20} />
             </button>
             <div className="header-greeting">
-              <h1>My Complaints 📋</h1>
+              <h1>My Complaints</h1>
               <p>Track, filter, and monitor resolution progress across all your requests.</p>
             </div>
           </div>
@@ -394,7 +394,7 @@ function MyComplaints() {
                       </button>
                     </div>
                     {notifications.length === 0 ? (
-                      <p style={{ fontSize: '0.82rem', color: '#64748b', padding: '0.5rem 0' }}>
+                      <p style={{ fontSize: '0.82rem', color: '#5b6b82', padding: '0.5rem 0' }}>
                         No notifications.
                       </p>
                     ) : (

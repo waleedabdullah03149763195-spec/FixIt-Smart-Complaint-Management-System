@@ -24,6 +24,7 @@ import {
   X,
 } from 'lucide-react'
 import { getOverviewReport, getComplaintsReport } from '../services/reportService'
+import { BarChart, DonutChart, HorizontalBars } from '../components/Charts'
 import './DepartmentPerformance.css'
 import { useAuth } from '../context/AuthContext'
 
@@ -31,22 +32,22 @@ import { useAuth } from '../context/AuthContext'
 const CATEGORY_COLORS = {
   'Electrical': '#2563eb',
   'Plumbing': '#0891b2',
-  'IT Support': '#7c3aed',
+  'IT Support': '#1e7fe0',
   'Civil Maintenance': '#d97706',
   'Cleaning': '#059669',
   'General Maintenance': '#475569',
   'Electrical & Power': '#2563eb',
   'Plumbing & Water': '#0891b2',
-  'IT & Audio-Visual': '#7c3aed',
+  'IT & Audio-Visual': '#1e7fe0',
   'Civil & Structural': '#d97706',
   'Sanitation & Waste Management': '#059669',
   'Furniture & Carpentry': '#475569',
   'HVAC & Air Conditioning': '#dc2626',
-  'Elevators & Campus Mobility': '#9333ea',
-  'Other Campus Facilities': '#64748b',
+  'Elevators & Campus Mobility': '#337cea',
+  'Other Campus Facilities': '#5b6b82',
 }
 
-const DEFAULT_CATEGORY_COLOR = '#64748b'
+const DEFAULT_CATEGORY_COLOR = '#5b6b82'
 
 const DATE_RANGES = [
   { value: '30d', label: 'Last 30 Days' },
@@ -241,6 +242,29 @@ function DepartmentPerformance() {
     }
   }, [overviewData, complaintsReport, departmentData])
 
+  // Chart data: status donut + monthly volume from the complaints report.
+  const statusSegments = useMemo(() => {
+    const meta = [
+      ['pending', 'Pending', '#f59e0b'],
+      ['approved', 'Approved', '#38bdf8'],
+      ['assigned', 'Assigned', '#2563eb'],
+      ['in-progress', 'In Progress', '#1d4ed8'],
+      ['resolved', 'Resolved', '#059669'],
+      ['rejected', 'Rejected', '#dc2626'],
+    ]
+    const byStatus = complaintsReport?.byStatus || {}
+    return meta.map(([key, label, color]) => ({ label, color, value: byStatus[key] || 0 }))
+  }, [complaintsReport])
+
+  const monthlyBars = useMemo(
+    () =>
+      (complaintsReport?.monthly || []).map((row) => ({
+        label: row.label || row.month || '',
+        value: row.count || 0,
+      })),
+    [complaintsReport]
+  )
+
   // Client-side Export CSV
   const handleExportCSV = () => {
     if (filteredDepartments.length === 0) {
@@ -308,7 +332,7 @@ function DepartmentPerformance() {
       >
         <div className="sidebar-header">
           <Link to="/" className="sidebar-logo">
-            <span className="sidebar-logo__icon" style={{ background: '#6d28d9' }}>
+            <span className="sidebar-logo__icon" style={{ background: '#2563eb' }}>
               <Shield size={19} strokeWidth={2.4} />
             </span>
             <span>
@@ -365,7 +389,7 @@ function DepartmentPerformance() {
           <div className="sidebar-user">
             <div
               className="sidebar-avatar"
-              style={{ background: 'linear-gradient(135deg, #7c3aed, #5b21b6)' }}
+              style={{ background: 'linear-gradient(135deg, #1e7fe0, #1d4ed8)' }}
             >{userInitials}</div>
             <div className="sidebar-user__info">
               <span className="sidebar-user__name">{displayName}</span>
@@ -438,10 +462,10 @@ function DepartmentPerformance() {
               >
                 <div
                   className="profile-avatar-thumb"
-                  style={{ background: 'linear-gradient(135deg, #7c3aed, #5b21b6)' }}
+                  style={{ background: 'linear-gradient(135deg, #1e7fe0, #1d4ed8)' }}
                 >{userInitials}</div>
                 <span className="profile-menu-name">{displayName}</span>
-                <ChevronDown size={14} color="#64748b" />
+                <ChevronDown size={14} color="#5b6b82" />
               </button>
 
               {profileDropdownOpen && (
@@ -537,7 +561,7 @@ function DepartmentPerformance() {
 
             <div className="dept-perf-toolbar-right">
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                <Calendar size={15} color="#64748b" />
+                <Calendar size={15} color="#5b6b82" />
                 <select
                   className="table-filter-select"
                   value={dateRange}
@@ -658,14 +682,14 @@ function DepartmentPerformance() {
                       <span className="dept-perf-kpi-label">Largest Category</span>
                       <div
                         className="dept-perf-kpi-value"
-                        style={{ fontSize: '1.15rem', color: '#6d28d9', marginTop: '0.2rem' }}
+                        style={{ fontSize: '1.15rem', color: '#2563eb', marginTop: '0.2rem' }}
                       >
                         {summaryStats.topDept?.name || 'N/A'}
                       </div>
                     </div>
                     <div
                       className="report-kpi-icon"
-                      style={{ background: '#f5f3ff', color: '#6d28d9' }}
+                      style={{ background: '#f4f8ff', color: '#2563eb' }}
                     >
                       <Trophy size={21} />
                     </div>
@@ -675,6 +699,53 @@ function DepartmentPerformance() {
                   </div>
                 </div>
               </section>
+
+              {/* Charts from the real complaints report */}
+              <div className="fx-charts-grid">
+                <div className="fx-chart-card">
+                  <div className="fx-chart-card__header">
+                    <h2 className="fx-chart-card__title">Complaint Volume by Category</h2>
+                    <span className="fx-chart-card__sub">Share of total</span>
+                  </div>
+                  <HorizontalBars
+                    title="Complaint volume by category"
+                    data={filteredDepartments.map((dept) => ({
+                      label: dept.name,
+                      value: dept.total,
+                      color: dept.color,
+                      detail: `(${dept.shareOfTotal}%)`,
+                    }))}
+                    emptyText="No category data for this range."
+                  />
+                </div>
+                <div className="fx-chart-card">
+                  <div className="fx-chart-card__header">
+                    <h2 className="fx-chart-card__title">Complaints by Status</h2>
+                    <span className="fx-chart-card__sub">
+                      {summaryStats.avgResolutionRate}% resolved
+                    </span>
+                  </div>
+                  <DonutChart
+                    title="Complaints by status"
+                    data={statusSegments}
+                    centerLabel="Complaints"
+                    emptyText="No complaints in this range."
+                  />
+                </div>
+                {monthlyBars.length > 0 && (
+                  <div className="fx-chart-card fx-chart-card--wide">
+                    <div className="fx-chart-card__header">
+                      <h2 className="fx-chart-card__title">Monthly Complaint Volume</h2>
+                      <span className="fx-chart-card__sub">Logged per month</span>
+                    </div>
+                    <BarChart
+                      title="Monthly complaint volume"
+                      data={monthlyBars}
+                      emptyText="No monthly data available."
+                    />
+                  </div>
+                )}
+              </div>
 
               {/* ================================================================
                   3. Category Performance Table

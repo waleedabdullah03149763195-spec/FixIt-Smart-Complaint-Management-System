@@ -471,7 +471,7 @@ function UserSettings() {
               <Menu size={20} />
             </button>
             <div className="header-greeting">
-              <h1>Settings & Preferences ⚙️</h1>
+              <h1>Settings & Preferences</h1>
               <p>Configure account localization, alerts, security, and privacy.</p>
             </div>
           </div>
@@ -492,7 +492,7 @@ function UserSettings() {
                 >
                   <div className="profile-avatar-thumb">{getUserInitials()}</div>
                   <span className="profile-menu-name">{userName.split(' ')[0]}</span>
-                  <ChevronDown size={14} color="#64748b" />
+                  <ChevronDown size={14} color="#5b6b82" />
                 </button>
 
                 {profileDropdownOpen && (
@@ -804,7 +804,7 @@ function UserSettings() {
               <div className="settings-card__header">
                 <div className="settings-card__header-left">
                   <h3 className="settings-card__title">
-                    <Bell size={18} style={{ color: '#0284c7' }} />
+                    <Bell size={18} style={{ color: '#1e7fe0' }} />
                     <span>Notification & Alert Preferences</span>
                   </h3>
                   <p className="settings-card__desc">
@@ -975,7 +975,7 @@ function UserSettings() {
                       </div>
                       <div className="theme-card-meta">
                         <span className="theme-card-title">
-                          <Moon size={15} style={{ color: '#38bdf8' }} />
+                          <Moon size={15} style={{ color: '#7dd3fc' }} />
                           <span>Dark Night</span>
                         </span>
                         {settings.theme === 'dark' && (
@@ -1002,7 +1002,7 @@ function UserSettings() {
                       </div>
                       <div className="theme-card-meta">
                         <span className="theme-card-title">
-                          <SunMoon size={15} style={{ color: '#6366f1' }} />
+                          <SunMoon size={15} style={{ color: '#1e7fe0' }} />
                           <span>System Default</span>
                         </span>
                         {settings.theme === 'system' && (
@@ -1202,8 +1202,8 @@ function UserSettings() {
                 {/* Change Password Form */}
                 <div
                   style={{
-                    background: '#f8fafc',
-                    border: '1px solid #e2e8f0',
+                    background: '#f4f8ff',
+                    border: '1px solid #dbe7f5',
                     borderRadius: '12px',
                     padding: '1.5rem',
                   }}

@@ -42,6 +42,8 @@ export function toFeedbackJSON(row) {
     rating: row.rating,
     comments: row.comments ?? '',
     suggestion: row.suggestion ?? '',
+    adminNote: row.admin_note ?? '',
+    reviewed: Boolean(row.reviewed),
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
   }
@@ -115,10 +117,36 @@ export async function findFeedback(filter = {}, page = 1, limit = 20) {
   }
 }
 
+/** Save the admin review (note and/or reviewed flag); null if not found. */
+export async function updateFeedbackReview(id, { adminNote, reviewed } = {}) {
+  const sets = []
+  const params = []
+  let i = 1
+  if (adminNote !== undefined) {
+    sets.push(`admin_note = $${i}`)
+    params.push(adminNote)
+    i += 1
+  }
+  if (reviewed !== undefined) {
+    sets.push(`reviewed = $${i}`)
+    params.push(reviewed)
+    i += 1
+  }
+  if (sets.length === 0) return findFeedbackById(id)
+  params.push(id)
+  const result = await query(
+    `UPDATE feedback SET ${sets.join(', ')} WHERE id = $${i} RETURNING id`,
+    params
+  )
+  if (!result.rows[0]) return null
+  return findFeedbackById(id)
+}
+
 export default {
   toFeedbackJSON,
   createFeedback,
   findFeedbackById,
   findFeedbackByComplaintAndUser,
   findFeedback,
+  updateFeedbackReview,
 }

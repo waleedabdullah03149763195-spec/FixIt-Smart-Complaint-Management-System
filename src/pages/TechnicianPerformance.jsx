@@ -26,6 +26,7 @@ import {
   X,
 } from 'lucide-react'
 import { getTechniciansReport } from '../services/reportService'
+import { BarChart, DonutChart, HorizontalBars } from '../components/Charts'
 import './TechnicianPerformance.css'
 import { useAuth } from '../context/AuthContext'
 
@@ -226,19 +227,22 @@ function TechnicianPerformance() {
     setSortBy('rate-desc')
   }
 
-  // Donut Math for Completed vs Pending Tasks Chart
-  const donutRadius = 64
-  const donutCircumference = 2 * Math.PI * donutRadius
-  const completedRatio = summaryStats.totalAssignedComplaints > 0
-    ? summaryStats.totalResolvedComplaints / summaryStats.totalAssignedComplaints
-    : 0
-  const pendingRatio = summaryStats.totalAssignedComplaints > 0
-    ? summaryStats.totalInProgressComplaints / summaryStats.totalAssignedComplaints
-    : 0
-  const completedDash = completedRatio * donutCircumference
-  const pendingDash = pendingRatio * donutCircumference
-
-  const maxTechAssigned = Math.max(10, ...filteredTechnicians.map((t) => t.assigned))
+  // Donut segments from the real summary counts. "Other" is whatever is
+  // neither resolved nor in progress (e.g. assigned, awaiting start).
+  const taskSegments = [
+    { label: 'Completed', color: '#059669', value: summaryStats.totalResolvedComplaints },
+    { label: 'In Progress', color: '#f59e0b', value: summaryStats.totalInProgressComplaints },
+    {
+      label: 'Assigned / Other',
+      color: '#2563eb',
+      value: Math.max(
+        0,
+        summaryStats.totalAssignedComplaints -
+          summaryStats.totalResolvedComplaints -
+          summaryStats.totalInProgressComplaints
+      ),
+    },
+  ]
 
   // Export CSV function
   const handleExportCSV = () => {
@@ -318,7 +322,7 @@ function TechnicianPerformance() {
       >
         <div className="sidebar-header">
           <Link to="/" className="sidebar-logo">
-            <span className="sidebar-logo__icon" style={{ background: '#6d28d9' }}>
+            <span className="sidebar-logo__icon" style={{ background: '#2563eb' }}>
               <Shield size={19} strokeWidth={2.4} />
             </span>
             <span>
@@ -390,7 +394,7 @@ function TechnicianPerformance() {
           <div className="sidebar-user">
             <div
               className="sidebar-avatar"
-              style={{ background: 'linear-gradient(135deg, #7c3aed, #5b21b6)' }}
+              style={{ background: 'linear-gradient(135deg, #1e7fe0, #1d4ed8)' }}
             >
               {userInitials}
             </div>
@@ -457,12 +461,12 @@ function TechnicianPerformance() {
               >
                 <div
                   className="profile-avatar-thumb"
-                  style={{ background: 'linear-gradient(135deg, #7c3aed, #5b21b6)' }}
+                  style={{ background: 'linear-gradient(135deg, #1e7fe0, #1d4ed8)' }}
                 >
                   {userInitials}
                 </div>
                 <span className="profile-menu-name">{displayName}</span>
-                <ChevronDown size={14} color="#64748b" />
+                <ChevronDown size={14} color="#5b6b82" />
               </button>
 
               {profileDropdownOpen && (
@@ -719,69 +723,33 @@ function TechnicianPerformance() {
               3. Technician Comparison Chart & Completed vs Pending Chart
               ================================================================ */}
           {filteredTechnicians.length > 0 && (
-            <section className="tech-perf-charts-grid" aria-label="Technician comparison charts">
-              {/* Technician Comparison Bar Chart */}
+            <>
+            <section className="fx-charts-grid" aria-label="Technician comparison charts">
               <div className="report-panel-card">
                 <div className="report-panel-header">
                   <h2 className="report-panel-title">
-                    <BarChart3 size={18} style={{ color: '#4f46e5' }} />
-                    <span>Technician Comparison Chart (Live Data)</span>
+                    <BarChart3 size={18} style={{ color: '#2563eb' }} />
+                    <span>Technician Comparison (Live Data)</span>
                   </h2>
-                  <span className="report-panel-sub">Assigned vs Completed vs Pending</span>
+                  <span className="report-panel-sub">Assigned vs Completed vs In Progress</span>
                 </div>
-
                 <div className="report-panel-body">
-                  <div className="trends-chart-scroll">
-                    <div className="perf-chart-stage">
-                      {filteredTechnicians.map((tech) => {
-                        const totalH = `${Math.max(8, (tech.assigned / maxTechAssigned) * 100)}%`
-                        const resolvedH = `${Math.max(6, (tech.resolvedCount / maxTechAssigned) * 100)}%`
-                        const inProgressH = `${Math.max(4, (tech.inProgressCount / maxTechAssigned) * 100)}%`
-
-                        return (
-                          <div key={tech.id} className="perf-chart-col">
-                            <div className="trends-tooltip">
-                              {tech.name}: {tech.resolvedCount}/{tech.assigned} resolved (
-                              {tech.completionRate}%)
-                            </div>
-                            <div className="perf-chart-bars">
-                              <div className="perf-bar perf-bar--total" style={{ height: totalH }} />
-                              <div
-                                className="perf-bar perf-bar--resolved"
-                                style={{ height: resolvedH }}
-                              />
-                              <div
-                                className="perf-bar perf-bar--pending"
-                                style={{ height: inProgressH }}
-                              />
-                            </div>
-                            <span className="perf-chart-label">
-                              {tech.name.split(' ')[0]}
-                            </span>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="reports-chart-legend">
-                    <div className="legend-chip">
-                      <span className="legend-swatch" style={{ background: '#4f46e5' }} />
-                      <span>Assigned</span>
-                    </div>
-                    <div className="legend-chip">
-                      <span className="legend-swatch" style={{ background: '#059669' }} />
-                      <span>Completed</span>
-                    </div>
-                    <div className="legend-chip">
-                      <span className="legend-swatch" style={{ background: '#d97706' }} />
-                      <span>In Progress</span>
-                    </div>
-                  </div>
+                  <BarChart
+                    title="Technician comparison: assigned, completed and in-progress tasks"
+                    data={filteredTechnicians.map((tech) => ({
+                      label: tech.name.split(' ')[0],
+                      values: [tech.assigned, tech.resolvedCount, tech.inProgressCount],
+                    }))}
+                    series={[
+                      { label: 'Assigned', color: '#2563eb' },
+                      { label: 'Completed', color: '#059669' },
+                      { label: 'In Progress', color: '#f59e0b' },
+                    ]}
+                    emptyText="No technician data available."
+                  />
                 </div>
               </div>
 
-              {/* Completed vs Pending Task Donut Chart */}
               <div className="report-panel-card">
                 <div className="report-panel-header">
                   <h2 className="report-panel-title">
@@ -792,95 +760,41 @@ function TechnicianPerformance() {
                     {summaryStats.totalAssignedComplaints} Total Tasks
                   </span>
                 </div>
+                <div className="report-panel-body">
+                  <DonutChart
+                    title="Tasks by completion status"
+                    data={taskSegments}
+                    centerLabel="Tasks"
+                    centerValue={`${summaryStats.overallCompletionRate}%`}
+                    emptyText="No tasks assigned yet."
+                  />
+                </div>
+              </div>
 
-                <div className="report-panel-body comparison-body">
-                  <div className="donut-hero-row">
-                    <div
-                      className="donut-svg-wrap"
-                      role="img"
-                      aria-label={`${summaryStats.overallCompletionRate} percent tasks completed`}
-                    >
-                      <svg width="170" height="170" viewBox="0 0 170 170">
-                        <circle
-                          cx="85"
-                          cy="85"
-                          r={donutRadius}
-                          fill="transparent"
-                          stroke="#f1f5f9"
-                          strokeWidth="18"
-                        />
-                        <circle
-                          cx="85"
-                          cy="85"
-                          r={donutRadius}
-                          fill="transparent"
-                          stroke="#10b981"
-                          strokeWidth="18"
-                          strokeDasharray={`${completedDash} ${donutCircumference}`}
-                          strokeDashoffset={0}
-                          transform="rotate(-90 85 85)"
-                        />
-                        <circle
-                          cx="85"
-                          cy="85"
-                          r={donutRadius}
-                          fill="transparent"
-                          stroke="#f59e0b"
-                          strokeWidth="18"
-                          strokeDasharray={`${pendingDash} ${donutCircumference}`}
-                          strokeDashoffset={-completedDash}
-                          transform="rotate(-90 85 85)"
-                        />
-                      </svg>
-                      <div className="donut-center-label">
-                        <span className="donut-center-pct">
-                          {summaryStats.overallCompletionRate}%
-                        </span>
-                        <span className="donut-center-caption">Completed</span>
-                      </div>
-                    </div>
-
-                    <div className="comparison-breakdown-list">
-                      <div className="comparison-stat-row">
-                        <div className="comparison-stat-left">
-                          <span
-                            className="comparison-dot"
-                            style={{ background: '#10b981' }}
-                          />
-                          <span>Completed Tasks</span>
-                        </div>
-                        <div className="comparison-stat-right">
-                          <span className="comparison-stat-count">
-                            {summaryStats.totalResolvedComplaints}
-                          </span>
-                          <span className="comparison-stat-pct">
-                            {summaryStats.overallCompletionRate}%
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="comparison-stat-row">
-                        <div className="comparison-stat-left">
-                          <span
-                            className="comparison-dot"
-                            style={{ background: '#f59e0b' }}
-                          />
-                          <span>In Progress Tasks</span>
-                        </div>
-                        <div className="comparison-stat-right">
-                          <span className="comparison-stat-count">
-                            {summaryStats.totalInProgressComplaints}
-                          </span>
-                          <span className="comparison-stat-pct">
-                            {Math.max(0, 100 - summaryStats.overallCompletionRate).toFixed(1)}%
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+              <div className="report-panel-card--wide">
+                <div className="report-panel-header">
+                  <h2 className="report-panel-title">
+                    <BarChart3 size={18} style={{ color: '#1d4ed8' }} />
+                    <span>Completion Rate by Technician</span>
+                  </h2>
+                  <span className="report-panel-sub">Resolved share of assigned tasks</span>
+                </div>
+                <div className="report-panel-body">
+                  <HorizontalBars
+                    title="Completion rate by technician"
+                    max={100}
+                    valueSuffix="%"
+                    data={filteredTechnicians.slice(0, 8).map((tech) => ({
+                      label: tech.name,
+                      value: tech.completionRate,
+                      detail: `(${tech.resolvedCount}/${tech.assigned} resolved)`,
+                    }))}
+                    emptyText="No technician data available."
+                  />
                 </div>
               </div>
             </section>
+            </>
           )}
 
           {/* ================================================================
@@ -889,7 +803,7 @@ function TechnicianPerformance() {
           <section className="admin-table-card" aria-label="Technician performance directory">
             <div className="report-panel-header">
               <h2 className="report-panel-title">
-                <HardHat size={18} style={{ color: '#6d28d9' }} />
+                <HardHat size={18} style={{ color: '#2563eb' }} />
                 <span>Technician Scorecard Directory (Live Data)</span>
               </h2>
               <span className="report-panel-sub">
