@@ -33,6 +33,8 @@ import './AdminReports.css'
 import { useAuth } from '../context/AuthContext'
 import { BarChart, DonutChart, HorizontalBars } from '../components/Charts'
 import { datedFilename, downloadCsv, downloadPdfReport } from '../utils/exportReport'
+import { getAllComplaints, normalizeComplaintForUI } from '../services/complaintService'
+import { filterByRange } from '../utils/dateRange'
 
 // Department definitions
 const DEPARTMENTS = [
@@ -83,6 +85,7 @@ function AdminReports() {
   const [overviewData, setOverviewData] = useState(null)
   const [complaintsData, setComplaintsData] = useState(null)
   const [techniciansData, setTechniciansData] = useState(null)
+  const [allComplaints, setAllComplaints] = useState([])
 
   // Filters
   const [dateRange, setDateRange] = useState('6m')
@@ -96,15 +99,18 @@ function AdminReports() {
         setIsLoading(true)
         setError(null)
         
-        const [overviewResult, complaintsResult, techniciansResult] = await Promise.all([
+        const [overviewResult, complaintsResult, techniciansResult, allResult] = await Promise.all([
           getOverviewReport(),
           getComplaintsReport(),
-          getTechniciansReport()
+          getTechniciansReport(),
+          getAllComplaints(),
         ])
         
         setOverviewData(overviewResult?.overview || null)
         setComplaintsData(complaintsResult?.report || null)
         setTechniciansData(techniciansResult || null)
+        const list = Array.isArray(allResult?.complaints) ? allResult.complaints : []
+        setAllComplaints(list.map(normalizeComplaintForUI).filter(Boolean))
         
       } catch (err) {
         console.error('Error fetching report data:', err)
@@ -138,62 +144,90 @@ function AdminReports() {
     showToast('info', 'Filters reset to defaults')
   }
 
-  // Calculate summary statistics
+  // Complaints inside the selected date range (and department, when chosen).
+  // Every number, chart and export below is derived from this set, so the
+  // date-range dropdown actually changes the report.
+  const filteredComplaints = useMemo(() => {
+    const ranged = filterByRange(allComplaints, dateRange)
+    if (departmentFilter === 'All') return ranged
+    return ranged.filter(
+      (c) => c.category === departmentFilter || c.department === departmentFilter
+    )
+  }, [allComplaints, dateRange, departmentFilter])
+
   const summaryStats = useMemo(() => {
-    if (!overviewData) {
-      return {
-        totalComplaints: 0,
-        resolvedComplaints: 0,
-        unresolvedComplaints: 0,
-        resolutionRate: 0,
-        avgResolutionHours: 0,
-        totalUsers: 0,
-        totalTechnicians: 0,
+    const total = filteredComplaints.length
+    const resolved = filteredComplaints.filter((c) => c.status === 'Resolved').length
+    const durations = filteredComplaints
+      .filter((c) => c.status === 'Resolved' && c.date && c.updatedAt)
+      .map((c) => (new Date(c.updatedAt) - new Date(c.date)) / 3600000)
+      .filter((h) => Number.isFinite(h) && h >= 0)
+    return {
+      totalComplaints: total,
+      resolvedComplaints: resolved,
+      unresolvedComplaints: filteredComplaints.filter(
+        (c) => c.status !== 'Resolved' && c.status !== 'Rejected'
+      ).length,
+      resolutionRate: total > 0 ? Math.round((resolved / total) * 100) : 0,
+      avgResolutionHours: durations.length
+        ? Math.round((durations.reduce((a, b) => a + b, 0) / durations.length) * 10) / 10
+        : 0,
+      totalUsers: overviewData?.totalUsers || 0,
+      totalTechnicians: overviewData?.totalTechnicians || 0,
+    }
+  }, [filteredComplaints, overviewData])
+
+  const processedData = useMemo(() => {
+    const byStatus = {}
+    const catCounts = new Map()
+    const monthCounts = new Map()
+    for (const c of filteredComplaints) {
+      const key = c.status.toLowerCase().replace(' ', '-')
+      byStatus[key] = (byStatus[key] || 0) + 1
+      const cat = c.category || 'Uncategorized'
+      catCounts.set(cat, (catCounts.get(cat) || 0) + 1)
+      const created = c.date ? new Date(c.date) : null
+      if (created && !Number.isNaN(created.getTime())) {
+        const mk = `${created.getFullYear()}-${created.getMonth()}`
+        const entry = monthCounts.get(mk) || {
+          label: created.toLocaleDateString('en-US', { month: 'short', year: '2-digit' }),
+          sort: created.getFullYear() * 12 + created.getMonth(),
+          count: 0,
+        }
+        entry.count += 1
+        monthCounts.set(mk, entry)
       }
     }
-
     return {
-      totalComplaints: overviewData.totalComplaints || 0,
-      resolvedComplaints: overviewData.resolvedComplaints || 0,
-      unresolvedComplaints:
-        (overviewData.pendingComplaints || 0) +
-        (overviewData.inProgressComplaints || 0) +
-        (overviewData.assignedComplaints || 0),
-      resolutionRate: overviewData.totalComplaints > 0 
-        ? Math.round((overviewData.resolvedComplaints / overviewData.totalComplaints) * 100)
-        : 0,
-      avgResolutionHours: overviewData.averageResolutionTimeHours || 0,
-      totalUsers: overviewData.totalUsers || 0,
-      totalTechnicians: overviewData.totalTechnicians || 0,
+      categories: [...catCounts.entries()]
+        .map(([category, count]) => ({ category, count }))
+        .sort((a, b) => b.count - a.count),
+      monthly: [...monthCounts.values()].sort((a, b) => a.sort - b.sort),
+      byStatus,
     }
-  }, [overviewData])
+  }, [filteredComplaints])
 
-  // Process complaints data for charts
-  const processedData = useMemo(() => {
-    if (!complaintsData) return { categories: [], monthly: [] }
-    
-    return {
-      categories: complaintsData.byCategory || [],
-      monthly: complaintsData.monthly || [],
-      byStatus: complaintsData.byStatus || {},
-    }
-  }, [complaintsData])
-
-  // Process technicians data
+  // Technician workload counted from the filtered complaints (by name).
   const processedTechnicians = useMemo(() => {
     if (!techniciansData?.technicians) return []
-    
-    return techniciansData.technicians.map(tech => ({
-      id: tech._id,
-      name: tech.fullName,
-      department: tech.department,
-      totalAssigned: tech.totalAssigned || 0,
-      assignedCount: tech.assignedCount || 0,
-      inProgressCount: tech.inProgressCount || 0,
-      resolvedCount: tech.resolvedCount || 0,
-      activeWorkload: tech.activeWorkload || 0,
-    }))
-  }, [techniciansData])
+    return techniciansData.technicians.map((tech) => {
+      const mine = filteredComplaints.filter(
+        (c) => c.technician?.name && c.technician.name === tech.fullName
+      )
+      const assignedCount = mine.filter((c) => c.status === 'Assigned').length
+      const inProgressCount = mine.filter((c) => c.status === 'In Progress').length
+      return {
+        id: tech._id,
+        name: tech.fullName,
+        department: tech.department,
+        totalAssigned: mine.length,
+        assignedCount,
+        inProgressCount,
+        resolvedCount: mine.filter((c) => c.status === 'Resolved').length,
+        activeWorkload: assignedCount + inProgressCount,
+      }
+    })
+  }, [techniciansData, filteredComplaints])
 
   // Export the loaded report data as a real CSV download
   const handleExportCSV = () => {

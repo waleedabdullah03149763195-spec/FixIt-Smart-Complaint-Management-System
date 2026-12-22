@@ -40,6 +40,7 @@ import {
 } from '../services/complaintService'
 import { BarChart, DonutChart, HorizontalBars, TrendChart } from '../components/Charts'
 import { datedFilename, downloadCsv, downloadPdfReport } from '../utils/exportReport'
+import { filterByRange, trendBuckets } from '../utils/dateRange'
 
 // Presentation-only palette for the category chart (not data).
 const CHART_COLORS = ['#2563eb', '#38bdf8', '#1d4ed8', '#0ea5e9', '#93c5fd', '#081733']
@@ -97,7 +98,7 @@ function AdminDashboard() {
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
   const [priorityFilter, setPriorityFilter] = useState('All')
-  const [dateRange, setDateRange] = useState('This Month')
+  const [dateRange, setDateRange] = useState('All Academic Year')
   const [toastMessage, setToastMessage] = useState(null)
 
   // Real data from the API (no hardcoded complaints or activity).
@@ -156,9 +157,16 @@ function AdminDashboard() {
     })
   }, [complaints])
 
+  // Complaints inside the selected date range (by created date). Every KPI,
+  // chart, table row and export below is derived from this set.
+  const rangedComplaints = useMemo(
+    () => filterByRange(displayComplaints, dateRange),
+    [displayComplaints, dateRange]
+  )
+
   // Filtered complaints calculation
   const filteredComplaints = useMemo(() => {
-    return displayComplaints.filter((item) => {
+    return rangedComplaints.filter((item) => {
       const matchesSearch =
         item.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
         item.shortId.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -171,20 +179,23 @@ function AdminDashboard() {
 
       return matchesSearch && matchesStatus && matchesPriority
     })
-  }, [displayComplaints, searchQuery, statusFilter, priorityFilter])
+  }, [rangedComplaints, searchQuery, statusFilter, priorityFilter])
 
-  // KPI numbers: prefer the overview report, fall back to the loaded list.
+  // KPI numbers from the complaints inside the selected date range.
+  // totalTechnicians stays system-wide from the overview report.
   const kpis = useMemo(() => {
-    const total = overview?.totalComplaints ?? complaints.length
-    const pending = overview?.pendingComplaints ?? complaints.filter((c) => c.status === 'Pending').length
-    const inProgress =
-      overview?.inProgressComplaints ??
-      complaints.filter((c) => c.status === 'In Progress').length
-    const resolved = overview?.resolvedComplaints ?? complaints.filter((c) => c.status === 'Resolved').length
-    const urgentUnassigned = complaints.filter(
-      (c) => c.priority === 'Urgent' && !c.assignedTechnician && c.status !== 'Resolved' && c.status !== 'Rejected'
+    const total = rangedComplaints.length
+    const pending = rangedComplaints.filter((c) => c.status === 'Pending').length
+    const inProgress = rangedComplaints.filter((c) => c.status === 'In Progress').length
+    const resolved = rangedComplaints.filter((c) => c.status === 'Resolved').length
+    const urgentUnassigned = rangedComplaints.filter(
+      (c) => c.priority === 'Urgent' && !c.assignedTech && c.status !== 'Resolved' && c.status !== 'Rejected'
     ).length
     const resolutionRate = total > 0 ? Math.round((resolved / total) * 100) : 0
+    const durations = rangedComplaints
+      .filter((c) => c.status === 'Resolved' && c.date && c.updatedAt)
+      .map((c) => (new Date(c.updatedAt) - new Date(c.date)) / 3600000)
+      .filter((h) => Number.isFinite(h) && h >= 0)
     return {
       total,
       pending,
@@ -193,50 +204,27 @@ function AdminDashboard() {
       urgentUnassigned,
       resolutionRate,
       totalTechnicians: overview?.totalTechnicians ?? 0,
-      averageResolutionTimeHours: overview?.averageResolutionTimeHours ?? null,
+      averageResolutionTimeHours: durations.length
+        ? Math.round((durations.reduce((a, b) => a + b, 0) / durations.length) * 10) / 10
+        : null,
     }
-  }, [overview, complaints])
+  }, [overview, rangedComplaints])
 
-  // Monthly trend for the last 6 months, derived from the real complaints:
-  // logged = created in that month; resolved = marked resolved in that month.
-  const monthlyTrend = useMemo(() => {
-    const months = []
-    const now = new Date()
-    for (let i = 5; i >= 0; i -= 1) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
-      months.push({
-        key: `${d.getFullYear()}-${d.getMonth()}`,
-        label: d.toLocaleDateString('en-US', { month: 'short' }),
-        logged: 0,
-        resolved: 0,
-      })
-    }
-    const byKey = new Map(months.map((m) => [m.key, m]))
-    for (const c of complaints) {
-      const created = c.date ? new Date(c.date) : null
-      if (created && !Number.isNaN(created.getTime())) {
-        const entry = byKey.get(`${created.getFullYear()}-${created.getMonth()}`)
-        if (entry) entry.logged += 1
-      }
-      if (c.status === 'Resolved') {
-        const updated = c.updatedAt ? new Date(c.updatedAt) : null
-        if (updated && !Number.isNaN(updated.getTime())) {
-          const entry = byKey.get(`${updated.getFullYear()}-${updated.getMonth()}`)
-          if (entry) entry.resolved += 1
-        }
-      }
-    }
-    return months
-  }, [complaints])
+  // Trend buckets follow the selected range: Today = 2-hour buckets,
+  // Week/Month/30 Days = daily, All Academic Year = monthly (last 12).
+  const monthlyTrend = useMemo(
+    () => trendBuckets(displayComplaints, dateRange),
+    [displayComplaints, dateRange]
+  )
 
   // Complaints by category, from the real complaint list.
   const categoryBreakdown = useMemo(() => {
     const counts = new Map()
-    for (const c of complaints) {
+    for (const c of rangedComplaints) {
       const name = c.category || 'Uncategorized'
       counts.set(name, (counts.get(name) || 0) + 1)
     }
-    const total = complaints.length || 1
+    const total = rangedComplaints.length || 1
     return [...counts.entries()]
       .map(([name, count], i) => ({
         name,
@@ -246,18 +234,18 @@ function AdminDashboard() {
       }))
       .sort((a, b) => b.count - a.count)
       .slice(0, 6)
-  }, [complaints])
+  }, [rangedComplaints])
 
   // Priority distribution, from the real complaint list.
   const priorityCounts = useMemo(() => {
     const counts = { Urgent: 0, High: 0, Medium: 0, Low: 0 }
-    for (const c of complaints) {
+    for (const c of rangedComplaints) {
       if (Object.prototype.hasOwnProperty.call(counts, c.priority)) {
         counts[c.priority] += 1
       }
     }
     return counts
-  }, [complaints])
+  }, [rangedComplaints])
 
   // Status donut segments, from the real complaint list.
   const statusSegments = useMemo(() => {
@@ -272,14 +260,14 @@ function AdminDashboard() {
     return meta.map(([label, color]) => ({
       label,
       color,
-      value: complaints.filter((c) => c.status === label).length,
+      value: rangedComplaints.filter((c) => c.status === label).length,
     }))
-  }, [complaints])
+  }, [rangedComplaints])
 
   // Activity feed derived from real complaint data — recent submissions,
   // dispatches and resolutions. Never invented names or events.
   const activities = useMemo(() => {
-    const sorted = [...displayComplaints]
+    const sorted = [...rangedComplaints]
       .sort(
         (a, b) =>
           new Date(b.updatedAt || b.date || 0) - new Date(a.updatedAt || a.date || 0)
@@ -321,7 +309,7 @@ function AdminDashboard() {
         time: formatRelativeTime(c.date),
       }
     })
-  }, [displayComplaints])
+  }, [rangedComplaints])
 
   // Open Assign Modal for a ticket
   const handleOpenAssignModal = (ticket) => {
@@ -360,7 +348,7 @@ function AdminDashboard() {
 
   // Real client-side exports of the loaded complaints (CSV + PDF).
   const complaintExportRows = () =>
-    displayComplaints.map((c) => [
+    rangedComplaints.map((c) => [
       c.shortId,
       c.title,
       c.category || 'Uncategorized',
@@ -379,7 +367,7 @@ function AdminDashboard() {
     ])
     setToastMessage({
       type: 'success',
-      text: `Exported ${displayComplaints.length} complaints to ${filename}.`,
+      text: `Exported ${rangedComplaints.length} complaints (${dateRange}) to ${filename}.`,
     })
     setTimeout(() => setToastMessage(null), 4000)
   }
@@ -388,7 +376,7 @@ function AdminDashboard() {
     const filename = downloadPdfReport({
       filename: datedFilename('fixit-admin-report', 'pdf'),
       title: 'Admin Operations Report',
-      subtitle: trendRangeLabel,
+      subtitle: `${dateRange} — ${trendRangeLabel}`,
       summary: [
         `Total complaints: ${kpis.total}  |  Pending: ${kpis.pending}  |  In progress: ${kpis.inProgress}  |  Resolved: ${kpis.resolved} (${kpis.resolutionRate}%)`,
         `Urgent unassigned: ${kpis.urgentUnassigned}  |  Technicians: ${kpis.totalTechnicians}`,
@@ -974,7 +962,7 @@ function AdminDashboard() {
               </div>
               <div className="analytics-card__body">
                 <TrendChart
-                  title="Complaints logged vs resolved, last 6 months"
+                  title={`Complaints logged vs resolved, ${dateRange}`}
                   data={monthlyTrend.map((m) => ({
                     label: m.label,
                     values: [m.logged, m.resolved],
@@ -983,7 +971,7 @@ function AdminDashboard() {
                     { label: 'Complaints Logged', color: '#2563eb' },
                     { label: 'Complaints Resolved', color: '#059669' },
                   ]}
-                  emptyText="No complaints logged in the last 6 months."
+                  emptyText={`No complaints logged in ${dateRange}.`}
                 />
               </div>
             </div>
@@ -1117,12 +1105,12 @@ function AdminDashboard() {
                     </tr>
                   </thead>
                   <tbody>
-                    {complaints.length === 0 ? (
+                    {rangedComplaints.length === 0 ? (
                       <tr>
                         <td colSpan={7} style={{ textAlign: 'center', padding: '2.5rem 1rem' }}>
                           <AlertCircle size={28} style={{ color: '#94a3b8', margin: '0 auto 0.5rem' }} />
                           <p style={{ fontWeight: 600, color: 'var(--navy)' }}>
-                            No complaints yet.
+                            No complaints in {dateRange}.
                           </p>
                           <p style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
                             Complaints submitted by users will appear here.
