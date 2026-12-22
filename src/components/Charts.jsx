@@ -290,17 +290,26 @@ export function TrendChart({ data, series, title = 'Trend chart', emptyText }) {
             </g>
           )
         })}
-        {rows.map((row, i) => (
-          <text
-            key={`${row.label}-${i}`}
-            x={plot.x + i * stepX}
-            y={plot.y + plot.height + 22}
-            textAnchor="middle"
-            className="fx-chart-axis"
-          >
-            {row.label}
-          </text>
-        ))}
+        {rows.map((row, i) => {
+          // Show at most ~7 x-axis labels so daily views (e.g. Last 30
+          // Days) never overlap; every data point/dot stays plotted.
+          const labelStep = Math.max(1, Math.ceil(rows.length / 7))
+          const showLabel =
+            i % labelStep === 0 ||
+            (i === rows.length - 1 && i % labelStep >= Math.ceil(labelStep / 2))
+          if (!showLabel) return null
+          return (
+            <text
+              key={`${row.label}-${i}`}
+              x={plot.x + i * stepX}
+              y={plot.y + plot.height + 22}
+              textAnchor={i === 0 ? 'start' : i === rows.length - 1 ? 'end' : 'middle'}
+              className="fx-chart-axis"
+            >
+              {row.label}
+            </text>
+          )
+        })}
       </svg>
       <Legend items={seriesList} />
     </div>
